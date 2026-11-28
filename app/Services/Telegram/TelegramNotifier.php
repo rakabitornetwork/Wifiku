@@ -8,6 +8,7 @@ use App\Models\Outage;
 use App\Models\Router;
 use App\Models\WhatsappMessage;
 use App\Services\Settings\SettingService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -30,6 +31,25 @@ class TelegramNotifier
     public function routerRecovered(Router $router, ?int $downMinutes): void
     {
         $this->send('alert_router', "🟢 Router pulih: {$router->name} ({$router->host})".($downMinutes !== null ? "\nSempat putus ±{$downMinutes} menit." : ''));
+    }
+
+    /**
+     * Banyak pelanggan aktif terputus bersamaan pada satu router: indikasi gangguan jaringan, bukan sekadar ONT mati.
+     *
+     * @param  Collection<int, Customer>  $customers
+     */
+    public function pppoeDropped(Router $router, Collection $customers): void
+    {
+        $customers->load('odp:id,code,name');
+
+        $byOdp = $customers->groupBy(fn (Customer $customer): string => $customer->odp ? "{$customer->odp->code} · {$customer->odp->name}" : 'Tanpa ODP')
+            ->map(fn (Collection $group): int => $group->count())
+            ->sortDesc()
+            ->take(5)
+            ->map(fn (int $count, string $odp): string => "• {$odp}: {$count}")
+            ->implode("\n");
+
+        $this->send('alert_pppoe', "📉 {$customers->count()} pelanggan terputus bersamaan di {$router->name}\nSesi PPPoE hilang dalam 1 menit terakhir.\n{$byOdp}");
     }
 
     public function outageOpened(Outage $outage): void

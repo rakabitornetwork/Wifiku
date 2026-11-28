@@ -54,6 +54,8 @@ class Customer extends Model
             'promise_to_pay_until' => 'date',
             'isolated_at' => 'datetime',
             'router_synced_at' => 'datetime',
+            'pppoe_online' => 'boolean',
+            'pppoe_changed_at' => 'datetime',
         ];
     }
 

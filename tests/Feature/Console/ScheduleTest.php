@@ -20,6 +20,7 @@ class ScheduleTest extends TestCase
             'due-date-reminders' => '10 9 * * *',
             'check-routers' => '*/5 * * * *',
             'sync-isolation-status' => '*/5 * * * *',
+            'sync-pppoe-sessions' => '* * * * *',
             'expire-vouchers' => '*/5 * * * *',
             'fetch-ont-rx-power' => '0 * * * *',
             'generate-vpn-invoices' => '5 8 * * *',

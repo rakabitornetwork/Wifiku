@@ -10,6 +10,7 @@ export type Widgets = {
     overdue?: { count: number; total: number; items: { invoice_number: string; customer: string; customer_code: string; outstanding: number; days_late: number }[] };
     upcoming?: { count: number; total: number; items: { invoice_number: string; customer: string; outstanding: number; due_in_days: number }[] };
     routers_offline?: { total: number; offline: number; items: { name: string; host: string; offline_since: string | null; error: string | null }[] };
+    pppoe_offline?: { tracked: number; offline: number; routers: { name: string; offline: number; tracked: number }[]; items: { name: string; code: string; router: string | null; since: string | null }[] };
     voucher_today?: { count: number; revenue: number; yesterday_revenue: number; revenue_change: number | null; top_profiles: { name: string; count: number }[] };
     weak_signal?: { count: number; critical: number; items: { customer: string; serial_number: string; rx_power: number; level: 'warning' | 'critical' }[] };
     attention?: { key: string; label: string; value: number; tone: 'red' | 'amber' | 'blue' | 'green'; href: string; hint: string | null }[];
@@ -425,6 +426,50 @@ export function RoutersOfflineWidget({ data }: { data: NonNullable<Widgets['rout
                         ))}
                     </ul>
                     <ViewAll href="/routers">Kelola router</ViewAll>
+                </>
+            )}
+        </Card>
+    );
+}
+
+export function PppoeOfflineWidget({ data }: { data: NonNullable<Widgets['pppoe_offline']> }) {
+    return (
+        <Card className="flex min-w-0 flex-col">
+            <CardHeader
+                title="Pelanggan terputus"
+                description={data.tracked === 0 ? 'Menunggu pembacaan sesi PPPoE dari router.' : data.offline > 0 ? `${data.offline} dari ${data.tracked} pelanggan aktif tidak punya sesi PPPoE` : `${data.tracked} pelanggan aktif terpantau`}
+            />
+            {data.items.length === 0 ? (
+                <EmptyNote>{data.tracked === 0 ? 'Belum ada data sesi.' : 'Semua pelanggan aktif tersambung.'}</EmptyNote>
+            ) : (
+                <>
+                    {data.routers.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 border-b px-6 py-3">
+                            {data.routers.map((router) => (
+                                <span key={router.name} className="num rounded-full bg-rose-500/12 px-2.5 py-1 text-xs font-semibold text-rose-600 dark:text-rose-300">
+                                    {router.name}: {router.offline}/{router.tracked}
+                                </span>
+                            ))}
+                        </div>
+                    )}
+                    <ul className="flex-1 divide-y divide-border/70">
+                        {data.items.map((item) => (
+                            <li key={item.code} className="row-in flex items-center gap-3 px-6 py-3 text-sm">
+                                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-300">
+                                    <WifiOff className="size-[18px]" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                    <div className="truncate font-semibold">{item.name}</div>
+                                    <div className="num truncate text-xs text-muted-foreground">
+                                        {item.code}
+                                        {item.router ? ` · ${item.router}` : ''}
+                                    </div>
+                                </div>
+                                <span className="shrink-0 text-right text-xs font-semibold whitespace-nowrap text-rose-600 dark:text-rose-400">{offlineFor(item.since)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                    <ViewAll href="/customers">Lihat pelanggan</ViewAll>
                 </>
             )}
         </Card>

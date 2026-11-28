@@ -12,6 +12,7 @@ use App\Jobs\GenieAcs\FetchOntRxPowerJob;
 use App\Jobs\Network\CheckRouterStatusJob;
 use App\Jobs\Network\ProcessOverdueCustomersJob;
 use App\Jobs\Network\SyncIsolationStatusJob;
+use App\Jobs\Network\SyncPppoeSessionsJob;
 use App\Jobs\Voucher\ExpireVouchersJob;
 use App\Jobs\Vpn\ExpirePendingVpnAccountsJob;
 use App\Jobs\Vpn\ExpireVpnAccountsJob;
@@ -43,6 +44,11 @@ Schedule::call(function (): void {
 Schedule::call(function (): void {
     Router::query()->where('status', RouterStatus::Online)->each(fn (Router $router) => SyncIsolationStatusJob::dispatch($router));
 })->everyFiveMinutes()->name('sync-isolation-status')->onOneServer();
+
+// Status online/offline PPPoE tiap pelanggan dibaca tiap menit dari router yang terjangkau.
+Schedule::call(function (): void {
+    Router::query()->where('status', RouterStatus::Online)->each(fn (Router $router) => SyncPppoeSessionsJob::dispatch($router));
+})->everyMinute()->name('sync-pppoe-sessions')->onOneServer();
 
 Schedule::job(new ExpireVouchersJob)->everyFiveMinutes()->name('expire-vouchers')->onOneServer();
 

@@ -66,6 +66,10 @@ class DashboardWidgets
             $widgets['routers_offline'] = $this->routersOffline();
         }
 
+        if ($user->can(Permissions::CUSTOMERS_VIEW)) {
+            $widgets['pppoe_offline'] = $this->pppoeOffline();
+        }
+
         if ($user->can(Permissions::VOUCHERS_MANAGE) || $user->can(Permissions::REPORTS_VIEW)) {
             $widgets['voucher_today'] = $this->voucherToday($now);
         }
@@ -210,6 +214,50 @@ class DashboardWidgets
             ])->all();
 
         return ['total' => Router::count(), 'offline' => (clone $offline)->count(), 'items' => $items];
+    }
+
+    /**
+     * Pelanggan aktif yang sesi PPPoE-nya terputus menurut pembacaan terakhir. Router offline tidak dihitung karena
+     * datanya basi dan sudah tampil di widget router offline.
+     *
+     * @return array{tracked: int, offline: int, routers: list<array{name: string, offline: int, tracked: int}>, items: list<array{name: string, code: string, router: string|null, since: string|null}>}
+     */
+    private function pppoeOffline(): array
+    {
+        $tracked = Customer::query()
+            ->where('status', CustomerStatus::Active)
+            ->whereNotNull('pppoe_online')
+            ->whereHas('router', fn ($query) => $query->where('status', RouterStatus::Online));
+
+        $offline = (clone $tracked)->where('pppoe_online', false);
+
+        $perRouter = (clone $tracked)
+            ->selectRaw('router_id, count(*) as tracked, sum(case when pppoe_online = 0 then 1 else 0 end) as offline')
+            ->groupBy('router_id')
+            ->havingRaw('sum(case when pppoe_online = 0 then 1 else 0 end) > 0')
+            ->orderByDesc('offline')
+            ->limit(5)
+            ->get();
+
+        $names = Router::query()->whereIn('id', $perRouter->pluck('router_id'))->pluck('name', 'id');
+
+        $routers = $perRouter
+            ->map(fn ($row): array => ['name' => (string) $names->get($row->router_id), 'offline' => (int) $row->offline, 'tracked' => (int) $row->tracked])
+            ->all();
+
+        $items = (clone $offline)
+            ->with('router:id,name')
+            ->orderByDesc('pppoe_changed_at')
+            ->limit(6)
+            ->get(['id', 'name', 'customer_code', 'router_id', 'pppoe_changed_at'])
+            ->map(fn (Customer $customer): array => [
+                'name' => $customer->name,
+                'code' => $customer->customer_code,
+                'router' => $customer->router?->name,
+                'since' => $customer->pppoe_changed_at?->toIso8601String(),
+            ])->all();
+
+        return ['tracked' => (clone $tracked)->count(), 'offline' => (clone $offline)->count(), 'routers' => $routers, 'items' => $items];
     }
 
     /**

@@ -88,6 +88,24 @@ class MikrotikService
     }
 
     /**
+     * Sesi PPPoE yang sedang tersambung, dikunci per username.
+     *
+     * @return array<string, array{address: string|null, uptime: string|null}>
+     */
+    public function activePppSessions(): array
+    {
+        $sessions = [];
+
+        foreach ($this->client()->command('/ppp/active/print') as $row) {
+            if (isset($row['name'])) {
+                $sessions[$row['name']] = ['address' => $row['address'] ?? null, 'uptime' => $row['uptime'] ?? null];
+            }
+        }
+
+        return $sessions;
+    }
+
+    /**
      * Profile PPP yang sedang dipakai tiap secret, dikunci per username.
      *
      * @return array<string, string>

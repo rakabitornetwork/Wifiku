@@ -400,6 +400,12 @@ export default function Notifications({
                                 onChange={(on) => setField('telegram.alert_router', on ? '1' : '0')}
                                 hint="Hanya saat status berubah, bukan tiap pengecekan."
                             />
+                            <Toggle
+                                label="Pelanggan terputus bersamaan"
+                                checked={value('telegram.alert_pppoe') !== '0'}
+                                onChange={(on) => setField('telegram.alert_pppoe', on ? '1' : '0')}
+                                hint="Bila 3 pelanggan aktif atau lebih putus sesi PPPoE dalam satu menit di satu router."
+                            />
                             <Toggle label="Gangguan ODP baru" checked={value('telegram.alert_outage') !== '0'} onChange={(on) => setField('telegram.alert_outage', on ? '1' : '0')} />
                             <Toggle
                                 label="Pesan WhatsApp gagal"
