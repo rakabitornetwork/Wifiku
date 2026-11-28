@@ -90,9 +90,9 @@ class DashboardWidgetsTest extends TestCase
 
     public function test_overdue_widget_lists_the_longest_overdue_first_and_skips_paid_or_not_yet_due(): void
     {
-        $late = Invoice::factory()->create(['total' => 120000, 'amount_paid' => 20000, 'status' => InvoiceStatus::Partial, 'due_date' => now()->subDays(10), 'period_start' => now()->subMonths(3)->startOfMonth()]);
-        Invoice::factory()->create(['total' => 90000, 'status' => InvoiceStatus::Unpaid, 'due_date' => now()->subDays(3), 'period_start' => now()->subMonths(2)->startOfMonth()]);
-        Invoice::factory()->create(['status' => InvoiceStatus::Unpaid, 'due_date' => now()->addDays(5), 'period_start' => now()->subMonth()->startOfMonth()]);
+        $late = Invoice::factory()->create(['total' => 120000, 'amount_paid' => 20000, 'status' => InvoiceStatus::Partial, 'due_date' => now()->subDays(10), 'period_start' => now()->startOfMonth()->subMonths(3)]);
+        Invoice::factory()->create(['total' => 90000, 'status' => InvoiceStatus::Unpaid, 'due_date' => now()->subDays(3), 'period_start' => now()->startOfMonth()->subMonths(2)]);
+        Invoice::factory()->create(['status' => InvoiceStatus::Unpaid, 'due_date' => now()->addDays(5), 'period_start' => now()->startOfMonth()->subMonth()]);
         Invoice::factory()->create(['status' => InvoiceStatus::Paid, 'due_date' => now()->subDays(20), 'period_start' => now()->startOfMonth()]);
 
         $this->actingAs($this->owner())->get('/dashboard')->assertInertia(fn (Assert $page) => $page
@@ -140,11 +140,11 @@ class DashboardWidgetsTest extends TestCase
 
     public function test_upcoming_widget_lists_invoices_due_today_through_three_days_ahead_only(): void
     {
-        $today = Invoice::factory()->create(['total' => 80000, 'status' => InvoiceStatus::Unpaid, 'due_date' => now(), 'period_start' => now()->subMonths(3)->startOfMonth()]);
-        Invoice::factory()->create(['total' => 90000, 'status' => InvoiceStatus::Partial, 'amount_paid' => 40000, 'due_date' => now()->addDays(3), 'period_start' => now()->subMonths(2)->startOfMonth()]);
-        Invoice::factory()->create(['status' => InvoiceStatus::Unpaid, 'due_date' => now()->addDays(4), 'period_start' => now()->subMonth()->startOfMonth()]);
+        $today = Invoice::factory()->create(['total' => 80000, 'status' => InvoiceStatus::Unpaid, 'due_date' => now(), 'period_start' => now()->startOfMonth()->subMonths(3)]);
+        Invoice::factory()->create(['total' => 90000, 'status' => InvoiceStatus::Partial, 'amount_paid' => 40000, 'due_date' => now()->addDays(3), 'period_start' => now()->startOfMonth()->subMonths(2)]);
+        Invoice::factory()->create(['status' => InvoiceStatus::Unpaid, 'due_date' => now()->addDays(4), 'period_start' => now()->startOfMonth()->subMonth()]);
         Invoice::factory()->create(['status' => InvoiceStatus::Unpaid, 'due_date' => now()->subDay(), 'period_start' => now()->startOfMonth()]);
-        Invoice::factory()->create(['status' => InvoiceStatus::Paid, 'due_date' => now()->addDay(), 'period_start' => now()->subMonths(4)->startOfMonth()]);
+        Invoice::factory()->create(['status' => InvoiceStatus::Paid, 'due_date' => now()->addDay(), 'period_start' => now()->startOfMonth()->subMonths(4)]);
 
         $this->actingAs($this->owner())->get('/dashboard')->assertInertia(fn (Assert $page) => $page
             ->where('widgets.upcoming.count', 2)

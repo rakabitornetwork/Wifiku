@@ -116,7 +116,7 @@ class ChatBotTest extends TestCase
     public function test_billing_shows_outstanding_invoices_and_the_public_payment_link(): void
     {
         $customer = $this->customer();
-        Invoice::factory()->create(['customer_id' => $customer->id, 'total' => 150000, 'amount_paid' => 50000, 'status' => InvoiceStatus::Partial, 'due_date' => now()->subDays(2), 'period_start' => now()->subMonth()->startOfMonth()]);
+        Invoice::factory()->create(['customer_id' => $customer->id, 'total' => 150000, 'amount_paid' => 50000, 'status' => InvoiceStatus::Partial, 'due_date' => now()->subDays(2), 'period_start' => now()->startOfMonth()->subMonth()]);
 
         $reply = $this->say('1');
 

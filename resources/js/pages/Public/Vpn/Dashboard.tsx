@@ -9,6 +9,7 @@ import { Card, CardHeader, StatCard } from '@/Components/ui/Card';
 import { Field, Input } from '@/Components/ui/Field';
 import { Modal } from '@/Components/ui/Modal';
 import { cn, formatDate, formatRupiah } from '@/lib/utils';
+import { copyText } from '@/lib/clipboard';
 
 type Forward = { name: string; public_port: number; target_port: number };
 
@@ -46,7 +47,7 @@ function CopyValue({ label, value, secret = false }: { label: string; value: str
     const [shown, setShown] = useState(false);
 
     const copy = () => {
-        navigator.clipboard?.writeText(value);
+        copyText(value, label);
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
     };
@@ -156,7 +157,7 @@ export default function Dashboard({ company, member, accounts, maxAccounts, pric
                                                     <button
                                                         key={forward.public_port}
                                                         type="button"
-                                                        onClick={() => navigator.clipboard?.writeText(`${account.host}:${forward.public_port}`)}
+                                                        onClick={() => copyText(`${account.host}:${forward.public_port}`, 'Alamat')}
                                                         title="Klik untuk menyalin"
                                                         className="col-span-3 grid cursor-copy grid-cols-subgrid items-center rounded px-1 text-left hover:bg-muted"
                                                     >
@@ -256,7 +257,7 @@ export default function Dashboard({ company, member, accounts, maxAccounts, pric
                 title={script?.title ?? ''}
                 description="Tempel di New Terminal pada Winbox router MikroTik Anda."
                 footer={
-                    <Button variant="outline" onClick={() => script?.text && navigator.clipboard?.writeText(script.text)} disabled={!script?.text}>
+                    <Button variant="outline" onClick={() => script?.text && copyText(script.text, 'Script')} disabled={!script?.text}>
                         <Copy className="size-4" /> Salin
                     </Button>
                 }

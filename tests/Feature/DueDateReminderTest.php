@@ -61,10 +61,10 @@ class DueDateReminderTest extends TestCase
     {
         Queue::fake();
         $paid = $this->invoice(['status' => InvoiceStatus::Paid, 'amount_paid' => 150000], ['customer_code' => 'TT-A']);
-        $tomorrow = $this->invoice(['due_date' => now()->addDay(), 'period_start' => now()->subMonth()->startOfMonth()], ['customer_code' => 'TT-B']);
-        $yesterday = $this->invoice(['due_date' => now()->subDay(), 'period_start' => now()->subMonths(2)->startOfMonth()], ['customer_code' => 'TT-C']);
-        $promised = $this->invoice(['period_start' => now()->subMonths(3)->startOfMonth()], ['customer_code' => 'TT-D', 'promise_to_pay_until' => now()->addDays(3)]);
-        $cancelled = $this->invoice(['status' => InvoiceStatus::Cancelled, 'period_start' => now()->subMonths(4)->startOfMonth()], ['customer_code' => 'TT-E']);
+        $tomorrow = $this->invoice(['due_date' => now()->addDay(), 'period_start' => now()->startOfMonth()->subMonth()], ['customer_code' => 'TT-B']);
+        $yesterday = $this->invoice(['due_date' => now()->subDay(), 'period_start' => now()->startOfMonth()->subMonths(2)], ['customer_code' => 'TT-C']);
+        $promised = $this->invoice(['period_start' => now()->startOfMonth()->subMonths(3)], ['customer_code' => 'TT-D', 'promise_to_pay_until' => now()->addDays(3)]);
+        $cancelled = $this->invoice(['status' => InvoiceStatus::Cancelled, 'period_start' => now()->startOfMonth()->subMonths(4)], ['customer_code' => 'TT-E']);
 
         app()->call([new SendDueDateRemindersJob, 'handle']);
 

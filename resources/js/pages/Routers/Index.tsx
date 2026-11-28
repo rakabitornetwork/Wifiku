@@ -17,6 +17,7 @@ import { EmptyState, Table, TableWrap, Td, SortTh, Th } from '@/Components/ui/Ta
 import { formatDate } from '@/lib/utils';
 import type { Paginated } from '@/types';
 import { useServerSort } from '@/Hooks/useSort';
+import { copyText } from '@/lib/clipboard';
 
 type RouterRow = {
     id: number;
@@ -256,7 +257,7 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
                 title={`Script on-login · ${script?.router.name ?? ''}`}
                 description="Tempel di IP > Hotspot > User Profiles > (profil voucher) > Scripts > On Login. Login pertama voucher akan mengaktifkan masa berlakunya."
                 footer={
-                    <Button variant="outline" onClick={() => script?.text && navigator.clipboard?.writeText(script.text)} disabled={!script?.text}>
+                    <Button variant="outline" onClick={() => script?.text && copyText(script.text, 'Script')} disabled={!script?.text}>
                         <Copy className="size-4" /> Salin
                     </Button>
                 }
@@ -288,7 +289,7 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
                     <div key={item.label} className="mb-4">
                         <div className="mb-1.5 flex items-center justify-between">
                             <span className="text-sm font-semibold">{item.label}</span>
-                            <Button variant="outline" size="sm" onClick={() => item.text && navigator.clipboard?.writeText(item.text)} disabled={!item.text}>
+                            <Button variant="outline" size="sm" onClick={() => item.text && copyText(item.text, `Script ${item.label}`)} disabled={!item.text}>
                                 <Copy className="size-4" /> Salin
                             </Button>
                         </div>

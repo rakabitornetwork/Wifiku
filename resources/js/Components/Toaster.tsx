@@ -25,6 +25,19 @@ export function Toaster() {
         });
     }, []);
 
+    useEffect(() => {
+        const onToast = (event: Event) => {
+            const toast = (event as CustomEvent<Toast>).detail;
+            const id = Date.now() + Math.random();
+            setItems((current) => [...current, { ...toast, id }]);
+            window.setTimeout(() => setItems((current) => current.filter((item) => item.id !== id)), 3000);
+        };
+
+        window.addEventListener('app:toast', onToast);
+
+        return () => window.removeEventListener('app:toast', onToast);
+    }, []);
+
     return (
         <div className="pointer-events-none fixed right-4 bottom-4 z-[60] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2" aria-live="polite">
             {items.map((item) => (

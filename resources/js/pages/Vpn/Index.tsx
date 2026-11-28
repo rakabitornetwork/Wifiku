@@ -15,6 +15,7 @@ import { EmptyState, SortTh, Table, TableWrap, Td, Th } from '@/Components/ui/Ta
 import { useServerSort } from '@/Hooks/useSort';
 import { formatDate, formatRupiah } from '@/lib/utils';
 import type { Paginated } from '@/types';
+import { copyText } from '@/lib/clipboard';
 
 type Forward = { name: string; public_port: string; target_port: string };
 
@@ -432,7 +433,7 @@ export default function VpnIndex({ accounts, servers, routers, search, serverId,
                                                         <button
                                                             key={forward.public_port}
                                                             type="button"
-                                                            onClick={() => navigator.clipboard?.writeText(`${account.server.public_host}:${forward.public_port}`)}
+                                                            onClick={() => copyText(`${account.server.public_host}:${forward.public_port}`, 'Alamat')}
                                                             title={`Salin ${account.server.public_host}:${forward.public_port} → ${account.remote_address}:${forward.target_port}`}
                                                             className="col-span-3 grid cursor-copy grid-cols-subgrid items-center rounded px-1 text-left hover:bg-muted"
                                                         >
@@ -765,7 +766,7 @@ export default function VpnIndex({ accounts, servers, routers, search, serverId,
                 title={scripts?.title ?? ''}
                 description={activeTab?.hint}
                 footer={
-                    <Button variant="outline" onClick={() => activeTab?.text && navigator.clipboard?.writeText(activeTab.text)} disabled={!activeTab?.text}>
+                    <Button variant="outline" onClick={() => activeTab?.text && copyText(activeTab.text, 'Script')} disabled={!activeTab?.text}>
                         <Copy className="size-4" /> Salin
                     </Button>
                 }

@@ -64,7 +64,7 @@ class VpnMemberBillingTest extends TestCase
     public function test_lists_open_invoices_and_history_of_only_the_members_own_accounts(): void
     {
         $open = $this->invoice($this->account, ['period_start' => now()->startOfMonth()]);
-        $paid = $this->invoice($this->account, ['status' => InvoiceStatus::Paid, 'amount_paid' => 25000, 'paid_at' => now(), 'period_start' => now()->subMonth()->startOfMonth()]);
+        $paid = $this->invoice($this->account, ['status' => InvoiceStatus::Paid, 'amount_paid' => 25000, 'paid_at' => now(), 'period_start' => now()->startOfMonth()->subMonth()]);
         $foreign = $this->invoice(VpnAccount::factory()->create(['vpn_member_id' => VpnMember::factory()->create()->id]));
         Payment::create(['invoice_id' => $paid->id, 'customer_id' => null, 'method' => PaymentMethod::Cash, 'merchant_ref' => 'CASH-1', 'amount' => 25000, 'status' => PaymentStatus::Paid, 'paid_at' => now()]);
 
@@ -127,7 +127,7 @@ class VpnMemberBillingTest extends TestCase
     {
         $this->gateway();
         $paid = $this->invoice($this->account, ['status' => InvoiceStatus::Paid, 'amount_paid' => 25000]);
-        $open = $this->invoice($this->account, ['period_start' => now()->addMonth()->startOfMonth()]);
+        $open = $this->invoice($this->account, ['period_start' => now()->startOfMonth()->addMonth()]);
         $this->actingAs($this->member, 'member');
 
         $this->post('/vpn-tunnel/tagihan/bayar', ['invoice_number' => $paid->invoice_number, 'channel' => 'QRIS'])->assertSessionHasErrors('invoice_number');
@@ -149,7 +149,7 @@ class VpnMemberBillingTest extends TestCase
     public function test_history_is_paginated(): void
     {
         foreach (range(1, 12) as $month) {
-            $this->invoice($this->account, ['status' => InvoiceStatus::Paid, 'period_start' => now()->subMonths($month)->startOfMonth()]);
+            $this->invoice($this->account, ['status' => InvoiceStatus::Paid, 'period_start' => now()->startOfMonth()->subMonths($month)]);
         }
 
         $this->actingAs($this->member, 'member')->get('/vpn-tunnel/tagihan')->assertInertia(

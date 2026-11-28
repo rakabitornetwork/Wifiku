@@ -208,7 +208,7 @@ class CustomerPortalTest extends TestCase
     {
         $customer = $this->customer();
         $mine = Invoice::factory()->create(['customer_id' => $customer->id, 'total' => 150000]);
-        Invoice::factory()->create(['customer_id' => $customer->id, 'status' => InvoiceStatus::Cancelled, 'period_start' => now()->subMonth()->startOfMonth()]);
+        Invoice::factory()->create(['customer_id' => $customer->id, 'status' => InvoiceStatus::Cancelled, 'period_start' => now()->startOfMonth()->subMonth()]);
         $other = Invoice::factory()->create(['total' => 999000]);
         $this->login($customer);
 
