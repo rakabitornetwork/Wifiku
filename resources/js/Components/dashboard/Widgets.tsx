@@ -1,8 +1,11 @@
 import { Link } from '@inertiajs/react';
+import { useState } from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, CheckCircle2, ChevronRight, Megaphone, MessageSquareWarning, PhoneOff, Radio, Ticket, UserPlus, WifiOff, type LucideIcon } from 'lucide-react';
 
 import { Card, CardHeader } from '@/Components/ui/Card';
-import { cn, formatRupiah } from '@/lib/utils';
+import { cn, formatBytes, formatRupiah } from '@/lib/utils';
+
+export type UsageRow = { name: string; code: string | null; router: string | null; download: number; upload: number; total: number };
 
 export type Widgets = {
     finance?: { trend: { month: string; revenue: number; expenses: number; net_profit: number }[]; current: { revenue: number; expenses: number; net_profit: number }; revenue_change: number | null };
@@ -10,6 +13,7 @@ export type Widgets = {
     overdue?: { count: number; total: number; items: { invoice_number: string; customer: string; customer_code: string; outstanding: number; days_late: number }[] };
     upcoming?: { count: number; total: number; items: { invoice_number: string; customer: string; outstanding: number; due_in_days: number }[] };
     pppoe_offline?: { tracked: number; offline: number; routers: { name: string; offline: number; tracked: number }[]; items: { name: string; code: string; router: string | null; since: string | null }[] };
+    usage_ranking?: Record<'day' | 'week' | 'month', { idle: number; top: UsageRow[]; bottom: UsageRow[] }>;
     voucher_today?: { count: number; revenue: number; yesterday_revenue: number; revenue_change: number | null; top_profiles: { name: string; count: number }[] };
     weak_signal?: { count: number; critical: number; items: { customer: string; serial_number: string; rx_power: number; level: 'warning' | 'critical' }[] };
     attention?: { key: string; label: string; value: number; tone: 'red' | 'amber' | 'blue' | 'green'; href: string; hint: string | null }[];
@@ -442,6 +446,85 @@ export function PppoeOfflineWidget({ data }: { data: NonNullable<Widgets['pppoe_
                     <ViewAll href="/customers/offline">Lihat semua yang terputus</ViewAll>
                 </>
             )}
+        </Card>
+    );
+}
+
+const usagePeriods = [
+    { key: 'day', label: 'Harian', caption: 'hari ini' },
+    { key: 'week', label: 'Mingguan', caption: 'minggu ini (Senin sampai sekarang)' },
+    { key: 'month', label: 'Bulanan', caption: 'bulan ini' },
+] as const;
+
+function UsageList({ title, rows, tone }: { title: string; rows: UsageRow[]; tone: 'high' | 'low' }) {
+    const max = Math.max(1, ...rows.map((row) => row.total));
+
+    return (
+        <div className="min-w-0">
+            <div className={cn('flex items-center gap-1.5 px-6 pt-4 pb-2 text-xs font-semibold', tone === 'high' ? 'text-indigo-700 dark:text-indigo-300' : 'text-emerald-700 dark:text-emerald-300')}>
+                {tone === 'high' ? <ArrowUpRight className="size-3.5" /> : <ArrowDownRight className="size-3.5" />} {title}
+            </div>
+            {rows.length === 0 ? (
+                <p className="px-6 pb-5 text-sm text-muted-foreground">Belum ada data pemakaian.</p>
+            ) : (
+                <ul className="divide-y divide-border/70">
+                    {rows.map((row, index) => (
+                        <li key={`${row.code}-${index}`} className="row-in px-6 py-2.5 text-sm">
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="min-w-0 truncate font-medium">
+                                    <span className="num mr-2 text-xs text-muted-foreground">{index + 1}</span>
+                                    {row.name}
+                                </span>
+                                <span className="num shrink-0 font-semibold whitespace-nowrap">{formatBytes(row.total)}</span>
+                            </div>
+                            <div className="mt-1 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                                <span className="num truncate">{[row.code, row.router].filter(Boolean).join(' · ')}</span>
+                                <span className="num shrink-0 whitespace-nowrap">
+                                    ↓ {formatBytes(row.download)} · ↑ {formatBytes(row.upload)}
+                                </span>
+                            </div>
+                            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
+                                <div className={cn('h-full rounded-full', tone === 'high' ? 'bg-indigo-500' : 'bg-emerald-500')} style={{ width: `${Math.max(3, (row.total / max) * 100)}%` }} />
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+export function UsageRankingWidget({ data }: { data: NonNullable<Widgets['usage_ranking']> }) {
+    const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
+    const current = usagePeriods.find((item) => item.key === period)!;
+    const ranking = data[period];
+
+    return (
+        <Card className="flex min-w-0 flex-col">
+            <CardHeader
+                title="Pemakaian bandwidth"
+                description={`Pelanggan dengan pemakaian tertinggi dan terendah ${current.caption}.${ranking.idle > 0 ? ` ${ranking.idle} pelanggan aktif belum memakai sama sekali.` : ''}`}
+                action={
+                    <div className="inline-flex rounded-lg border bg-muted/50 p-0.5" role="tablist" aria-label="Periode">
+                        {usagePeriods.map((item) => (
+                            <button
+                                key={item.key}
+                                type="button"
+                                role="tab"
+                                aria-selected={period === item.key}
+                                onClick={() => setPeriod(item.key)}
+                                className={cn('rounded-md px-3 py-1 text-xs font-semibold transition', period === item.key ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+                            >
+                                {item.label}
+                            </button>
+                        ))}
+                    </div>
+                }
+            />
+            <div className="grid gap-x-2 md:grid-cols-2 md:divide-x">
+                <UsageList title="Tertinggi" rows={ranking.top} tone="high" />
+                <UsageList title="Terendah (yang memakai)" rows={ranking.bottom} tone="low" />
+            </div>
         </Card>
     );
 }

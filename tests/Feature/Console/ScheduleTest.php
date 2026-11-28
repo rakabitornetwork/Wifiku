@@ -21,6 +21,7 @@ class ScheduleTest extends TestCase
             'check-routers' => '*/5 * * * *',
             'sync-isolation-status' => '*/5 * * * *',
             'sync-pppoe-sessions' => '* * * * *',
+            'prune-daily-usages' => '15 3 * * *',
             'expire-vouchers' => '*/5 * * * *',
             'fetch-ont-rx-power' => '0 * * * *',
             'generate-vpn-invoices' => '5 8 * * *',

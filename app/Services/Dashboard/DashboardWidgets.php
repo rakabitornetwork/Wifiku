@@ -12,6 +12,8 @@ use App\Enums\VoucherStatus;
 use App\Enums\WhatsappMessageStatus;
 use App\Models\Asset;
 use App\Models\Customer;
+use App\Models\CustomerDailyUsage;
+use App\Models\CustomerUsage;
 use App\Models\Invoice;
 use App\Models\Outage;
 use App\Models\Router;
@@ -21,6 +23,7 @@ use App\Models\WhatsappMessage;
 use App\Services\Reports\ProfitLossReport;
 use App\Support\Permissions;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
 
@@ -64,6 +67,7 @@ class DashboardWidgets
 
         if ($user->can(Permissions::CUSTOMERS_VIEW)) {
             $widgets['pppoe_offline'] = $this->pppoeOffline();
+            $widgets['usage_ranking'] = $this->usageRanking();
         }
 
         if ($user->can(Permissions::VOUCHERS_MANAGE) || $user->can(Permissions::REPORTS_VIEW)) {
@@ -230,6 +234,58 @@ class DashboardWidgets
             ])->all();
 
         return ['tracked' => (clone $tracked)->count(), 'offline' => (clone $offline)->count(), 'routers' => $routers, 'items' => $items];
+    }
+
+    /**
+     * Pelanggan dengan pemakaian bandwidth tertinggi dan terendah hari ini, minggu ini (Senin sampai sekarang), dan
+     * bulan ini menurut WIB. Peringkat terendah hanya memuat yang benar-benar memakai; jumlah yang tidak memakai
+     * sama sekali dilaporkan terpisah agar daftar tidak penuh angka nol.
+     *
+     * @return array<string, array{idle: int, top: list<array<string, mixed>>, bottom: list<array<string, mixed>>}>
+     */
+    private function usageRanking(): array
+    {
+        $now = now(CustomerUsage::TIMEZONE);
+        $activeCustomers = Customer::query()->where('status', CustomerStatus::Active)->count();
+
+        $periods = [
+            'day' => CustomerDailyUsage::query()->where('date', $now->toDateString()),
+            'week' => CustomerDailyUsage::query()->whereBetween('date', [$now->copy()->startOfWeek()->toDateString(), $now->toDateString()]),
+            'month' => CustomerUsage::query()->where('month', CustomerUsage::currentMonth()),
+        ];
+
+        return collect($periods)->map(function ($query) use ($activeCustomers): array {
+            $totals = $query
+                ->selectRaw('customer_id, sum(download_bytes) as download, sum(upload_bytes) as upload, sum(download_bytes + upload_bytes) as total')
+                ->groupBy('customer_id')
+                ->havingRaw('sum(download_bytes + upload_bytes) > 0');
+
+            $pick = fn (string $direction): array => $this->rankedUsage((clone $totals)->orderBy('total', $direction)->limit(5)->get());
+
+            return [
+                'idle' => max(0, $activeCustomers - (clone $totals)->get()->count()),
+                'top' => $pick('desc'),
+                'bottom' => $pick('asc'),
+            ];
+        })->all();
+    }
+
+    /**
+     * @param  Collection<int, mixed>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function rankedUsage(Collection $rows): array
+    {
+        $customers = Customer::query()->with('router:id,name')->whereIn('id', $rows->pluck('customer_id'))->get(['id', 'name', 'customer_code', 'router_id'])->keyBy('id');
+
+        return $rows->map(fn ($row): array => [
+            'name' => $customers->get($row->customer_id)?->name ?? '-',
+            'code' => $customers->get($row->customer_id)?->customer_code,
+            'router' => $customers->get($row->customer_id)?->router?->name,
+            'download' => (int) $row->download,
+            'upload' => (int) $row->upload,
+            'total' => (int) $row->total,
+        ])->all();
     }
 
     /**

@@ -17,6 +17,8 @@ use App\Jobs\Voucher\ExpireVouchersJob;
 use App\Jobs\Vpn\ExpirePendingVpnAccountsJob;
 use App\Jobs\Vpn\ExpireVpnAccountsJob;
 use App\Models\Asset;
+use App\Models\CustomerDailyUsage;
+use App\Models\CustomerUsage;
 use App\Models\Router;
 use App\Services\GenieAcs\GenieAcsService;
 use Illuminate\Foundation\Inspiring;
@@ -49,6 +51,11 @@ Schedule::call(function (): void {
 Schedule::call(function (): void {
     Router::query()->where('status', RouterStatus::Online)->each(fn (Router $router) => SyncPppoeSessionsJob::dispatch($router));
 })->everyMinute()->name('sync-pppoe-sessions')->onOneServer();
+
+// Pemakaian harian lama dibuang; total bulanan tetap tersimpan di customer_usages.
+Schedule::call(function (): void {
+    CustomerDailyUsage::query()->where('date', '<', now(CustomerUsage::TIMEZONE)->subDays(CustomerDailyUsage::RETENTION_DAYS)->toDateString())->delete();
+})->dailyAt('03:15')->name('prune-daily-usages')->onOneServer();
 
 Schedule::job(new ExpireVouchersJob)->everyFiveMinutes()->name('expire-vouchers')->onOneServer();
 

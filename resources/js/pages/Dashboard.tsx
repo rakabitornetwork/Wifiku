@@ -1,6 +1,6 @@
 import { AlertTriangle, Receipt, Router, Ticket, UserCheck, Users } from 'lucide-react';
 
-import { ActivityWidget, AttentionWidget, CollectionWidget, FinanceWidget, OverdueWidget, PppoeOfflineWidget, UpcomingWidget, VoucherTodayWidget, WeakSignalWidget, type Widgets } from '@/Components/dashboard/Widgets';
+import { ActivityWidget, AttentionWidget, CollectionWidget, FinanceWidget, OverdueWidget, PppoeOfflineWidget, UsageRankingWidget, UpcomingWidget, VoucherTodayWidget, WeakSignalWidget, type Widgets } from '@/Components/dashboard/Widgets';
 import { PageHeader } from '@/Components/PageHeader';
 import { Card, CardHeader, StatCard } from '@/Components/ui/Card';
 import { StatusBadge } from '@/Components/ui/Badge';
@@ -50,6 +50,12 @@ export default function Dashboard({ stats, widgets, routers }: Props) {
                     {widgets.pppoe_offline && <PppoeOfflineWidget data={widgets.pppoe_offline} />}
                     {widgets.upcoming && <UpcomingWidget data={widgets.upcoming} />}
                     {widgets.voucher_today && <VoucherTodayWidget data={widgets.voucher_today} />}
+                </div>
+            )}
+
+            {widgets.usage_ranking && (
+                <div className="mt-4">
+                    <UsageRankingWidget data={widgets.usage_ranking} />
                 </div>
             )}
 

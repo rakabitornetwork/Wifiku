@@ -4,6 +4,7 @@ namespace App\Actions\Router;
 
 use App\Enums\CustomerStatus;
 use App\Models\Customer;
+use App\Models\CustomerDailyUsage;
 use App\Models\CustomerUsage;
 use App\Models\Router;
 use App\Services\Mikrotik\MikrotikService;
@@ -25,20 +26,23 @@ class RecordPppoeUsage
     {
         $counters = MikrotikService::forRouter($router)->pppoeInterfaceCounters();
         $month = CustomerUsage::currentMonth();
+        $today = CustomerDailyUsage::today();
 
         Customer::query()
             ->where('router_id', $router->id)
             ->whereIn('status', [CustomerStatus::Active, CustomerStatus::Isolated])
             ->whereNotNull('pppoe_username')
             ->select(['id', 'pppoe_username'])
-            ->chunkById(200, function (Collection $customers) use ($counters, $month): void {
+            ->chunkById(200, function (Collection $customers) use ($counters, $month, $today): void {
                 $ids = $customers->pluck('id');
                 $current = CustomerUsage::query()->whereIn('customer_id', $ids)->where('month', $month)->get()->keyBy('customer_id');
                 $previous = CustomerUsage::query()->whereIn('customer_id', $ids)->where('month', '<', $month)->orderByDesc('month')->get()->unique('customer_id')->keyBy('customer_id');
 
-                DB::transaction(function () use ($customers, $counters, $month, $current, $previous): void {
+                $daily = CustomerDailyUsage::query()->whereIn('customer_id', $ids)->where('date', $today)->get()->keyBy('customer_id');
+
+                DB::transaction(function () use ($customers, $counters, $month, $today, $current, $previous, $daily): void {
                     foreach ($customers as $customer) {
-                        $this->record($customer, $counters[$customer->pppoe_username] ?? null, $month, $current->get($customer->id), $previous->get($customer->id));
+                        $this->record($customer, $counters[$customer->pppoe_username] ?? null, $month, $current->get($customer->id), $previous->get($customer->id), $daily->get($customer->id), $today);
                     }
                 });
             });
@@ -47,7 +51,7 @@ class RecordPppoeUsage
     /**
      * @param  array{rx: int, tx: int}|null  $counter
      */
-    private function record(Customer $customer, ?array $counter, string $month, ?CustomerUsage $usage, ?CustomerUsage $previous): void
+    private function record(Customer $customer, ?array $counter, string $month, ?CustomerUsage $usage, ?CustomerUsage $previous, ?CustomerDailyUsage $daily, string $today): void
     {
         if ($usage === null) {
             if ($counter === null && $previous === null) {
@@ -86,6 +90,14 @@ class RecordPppoeUsage
 
         if ($usage->isDirty() || ! $usage->exists) {
             $usage->save();
+        }
+
+        if ($upload + $download > 0) {
+            $daily ??= new CustomerDailyUsage(['customer_id' => $customer->id, 'date' => $today]);
+            $daily->fill([
+                'upload_bytes' => (int) $daily->upload_bytes + $upload,
+                'download_bytes' => (int) $daily->download_bytes + $download,
+            ])->save();
         }
     }
 

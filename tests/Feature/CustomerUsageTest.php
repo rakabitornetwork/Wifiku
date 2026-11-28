@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Actions\Router\RecordPppoeUsage;
 use App\Enums\CustomerStatus;
 use App\Models\Customer;
+use App\Models\CustomerDailyUsage;
 use App\Models\CustomerUsage;
 use App\Models\Router;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -136,5 +137,44 @@ class CustomerUsageTest extends TestCase
             ->assertOk()->assertJson(['rx_bps' => 2_000_000, 'tx_bps' => 9_000_000, 'interface' => '<pppoe-salsa@net>']);
 
         $this->assertSame('<pppoe-salsa@net>', collect($fake->commands)->firstWhere('path', '/interface/monitor-traffic')['attributes']['interface']);
+    }
+
+    public function test_daily_usage_accumulates_per_day_in_wib(): void
+    {
+        $this->travelTo(now(CustomerUsage::TIMEZONE)->setDate(2026, 11, 29)->setTime(23, 58));
+        $this->counters(1_000, 10_000);
+        $this->poll();
+        $this->counters(2_000, 30_000);
+        $this->poll();
+
+        $this->travelTo(now(CustomerUsage::TIMEZONE)->setDate(2026, 11, 30)->setTime(0, 1));
+        $this->counters(2_500, 40_000);
+        $this->poll();
+
+        $this->assertSame(20_000, CustomerDailyUsage::where('date', '2026-11-29')->value('download_bytes'));
+        $this->assertSame(10_000, CustomerDailyUsage::where('date', '2026-11-30')->value('download_bytes'));
+    }
+
+    public function test_dashboard_ranks_highest_and_lowest_usage_per_period_and_skips_idle_customers(): void
+    {
+        $today = CustomerDailyUsage::today();
+        $names = ['Besar' => 900, 'Sedang' => 500, 'Kecil' => 100];
+
+        foreach ($names as $name => $bytes) {
+            $customer = Customer::factory()->create(['router_id' => $this->router->id, 'status' => CustomerStatus::Active, 'name' => $name]);
+            CustomerDailyUsage::create(['customer_id' => $customer->id, 'date' => $today, 'download_bytes' => $bytes, 'upload_bytes' => 10]);
+            CustomerDailyUsage::create(['customer_id' => $customer->id, 'date' => '2020-01-01', 'download_bytes' => 99_999, 'upload_bytes' => 0]);
+            CustomerUsage::create(['customer_id' => $customer->id, 'month' => CustomerUsage::currentMonth(), 'download_bytes' => $bytes * 10, 'upload_bytes' => 0]);
+        }
+
+        $this->actingAs($this->owner())->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('widgets.usage_ranking.day.top.0.name', 'Besar')
+            ->where('widgets.usage_ranking.day.top.0.total', 910)
+            ->where('widgets.usage_ranking.day.bottom.0.name', 'Kecil')
+            ->has('widgets.usage_ranking.day.top', 3)
+            ->where('widgets.usage_ranking.day.idle', 1)
+            ->where('widgets.usage_ranking.week.top.0.name', 'Besar')
+            ->where('widgets.usage_ranking.month.top.0.total', 9_000)
+            ->where('widgets.usage_ranking.month.bottom.0.name', 'Kecil'));
     }
 }
