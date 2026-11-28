@@ -32,7 +32,16 @@ class TelegramClient
 
     public function isEnabled(): bool
     {
-        return $this->settings->get('telegram', 'enabled') === '1' && $this->isConfigured();
+        return $this->settings->get('telegram', 'enabled') === '1' && $this->isConfigured() && ! $this->isBlockedHere();
+    }
+
+    /**
+     * Salinan aplikasi di mesin lokal sering memakai data dan token produksi; tanpa pengaman ini ia ikut mengirim
+     * pesan ke chat dan pelanggan yang sama dengan server asli. Aktifkan dengan TELEGRAM_ALLOW_LOCAL=true di .env.
+     */
+    public function isBlockedHere(): bool
+    {
+        return app()->environment('local') && ! config('services.telegram.allow_local');
     }
 
     /**
@@ -72,6 +81,10 @@ class TelegramClient
      */
     public function sendTo(string $chatId, string $text, ?array $replyMarkup = null): void
     {
+        if ($this->isBlockedHere()) {
+            throw new TelegramDeliveryException('Pengiriman Telegram dimatikan di lingkungan lokal (set TELEGRAM_ALLOW_LOCAL=true di .env untuk mengizinkan).');
+        }
+
         $this->call('sendMessage', array_filter([
             'chat_id' => $chatId,
             'text' => Str::limit($text, 3900, '…'),

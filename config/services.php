@@ -18,6 +18,11 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    'telegram' => [
+        // Salinan lokal (APP_ENV=local) tidak boleh mengirim pesan lewat bot produksi kecuali sengaja diizinkan.
+        'allow_local' => (bool) env('TELEGRAM_ALLOW_LOCAL', false),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],
