@@ -60,6 +60,7 @@ use App\Http\Controllers\VpnServerController;
 use App\Http\Controllers\Webhooks\ChatWebhookController;
 use App\Http\Controllers\Webhooks\HotspotLoginWebhookController;
 use App\Http\Controllers\Webhooks\PaymentWebhookController;
+use App\Http\Controllers\Webhooks\PppoeEventWebhookController;
 use Illuminate\Support\Facades\Route;
 
 // Halaman utama: landing page perusahaan (publik). Panel admin dibuka lewat /login atau tombol Dashboard.
@@ -133,6 +134,7 @@ Route::post('/layanan-vpn/{account:portal_token}/pay', [VpnPortalController::cla
 
 Route::prefix('webhooks')->name('webhooks.')->group(function () {
     Route::post('/payment/{driver}', PaymentWebhookController::class)->middleware('throttle:120,1')->name('payment');
+    Route::match(['get', 'post'], '/pppoe/{router}', PppoeEventWebhookController::class)->middleware('throttle:600,1')->name('pppoe');
     Route::match(['get', 'post'], '/hotspot/{router}/login', HotspotLoginWebhookController::class)->middleware('throttle:600,1')->name('hotspot-login');
     Route::post('/chat/whatsapp/{secret}', [ChatWebhookController::class, 'whatsapp'])->middleware('throttle:300,1')->name('chat.whatsapp');
     Route::post('/chat/telegram', [ChatWebhookController::class, 'telegram'])->middleware('throttle:300,1')->name('chat.telegram');
@@ -171,6 +173,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/routers/{router}/traffic/interfaces', [RouterTrafficController::class, 'interfaces'])->middleware('throttle:30,1')->name('routers.traffic.interfaces');
         Route::get('/routers/{router}/traffic/stream', [RouterTrafficController::class, 'stream'])->middleware('throttle:20,1')->name('routers.traffic.stream');
         Route::get('/routers/{router}/traffic', [RouterTrafficController::class, 'sample'])->middleware('throttle:120,1')->name('routers.traffic.sample');
+        Route::get('/routers/{router}/pppoe-scripts', [RouterConnectionController::class, 'pppoeScripts'])->name('routers.pppoe-scripts');
         Route::get('/routers/{router}/hotspot-script', [RouterConnectionController::class, 'hotspotScript'])->name('routers.hotspot-script');
     });
 

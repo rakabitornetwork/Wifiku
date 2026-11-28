@@ -25,6 +25,14 @@ class RouterConnectionController extends Controller
     }
 
     /**
+     * Script on-up dan on-down untuk PPP Profile, berisi URL webhook dan token rahasia router ini.
+     */
+    public function pppoeScripts(Router $router): JsonResponse
+    {
+        return response()->json($router->pppoeEventScripts());
+    }
+
+    /**
      * Script on-login untuk Hotspot User Profile, berisi URL webhook dan token rahasia router ini.
      */
     public function hotspotScript(Router $router): JsonResponse

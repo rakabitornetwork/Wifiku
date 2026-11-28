@@ -1,5 +1,5 @@
 import { router as inertia, useForm } from '@inertiajs/react';
-import { Activity, Copy, Download, FileCode, Pencil, PlugZap, Plus } from 'lucide-react';
+import { Activity, Copy, Download, FileCode, Pencil, PlugZap, Plus, Radio } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 import { ConfirmDelete } from '@/Components/ConfirmDelete';
@@ -45,6 +45,7 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
     const [traffic, setTraffic] = useState<RouterRow | null>(null);
     const [checking, setChecking] = useState<number | null>(null);
     const [script, setScript] = useState<{ router: RouterRow; text: string | null } | null>(null);
+    const [pppoeScripts, setPppoeScripts] = useState<{ router: RouterRow; up: string | null; down: string | null } | null>(null);
     const form = useForm(emptyForm);
 
     const check = (router: RouterRow) =>
@@ -59,6 +60,19 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
             setScript({ router, text: data.script });
         } catch {
             setScript({ router, text: 'Gagal memuat script. Muat ulang halaman lalu coba lagi.' });
+        }
+    };
+
+    const openPppoeScripts = async (router: RouterRow) => {
+        setPppoeScripts({ router, up: null, down: null });
+
+        try {
+            const response = await fetch(`/routers/${router.id}/pppoe-scripts`, { headers: { Accept: 'application/json' } });
+            const data = (await response.json()) as { up: string; down: string };
+            setPppoeScripts({ router, up: data.up, down: data.down });
+        } catch {
+            const failed = 'Gagal memuat script. Muat ulang halaman lalu coba lagi.';
+            setPppoeScripts({ router, up: failed, down: failed });
         }
     };
 
@@ -160,6 +174,9 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
                                                 <Button variant="warning" size="icon" onClick={() => openScript(router)} aria-label="Script hotspot" title="Script on-login hotspot">
                                                     <FileCode className="size-4" />
                                                 </Button>
+                                                <Button variant="secondary" size="icon" onClick={() => openPppoeScripts(router)} aria-label="Script PPPoE" title="Script on-up / on-down PPPoE">
+                                                    <Radio className="size-4" />
+                                                </Button>
                                                 <Button variant="edit" size="icon" onClick={() => openEdit(router)} aria-label="Ubah">
                                                     <Pencil className="size-4" />
                                                 </Button>
@@ -248,6 +265,37 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
                     {script?.text ?? 'Memuat...'}
                 </pre>
                 <p className="mt-3 text-xs text-muted-foreground">Script berisi token rahasia router ini. Jangan dibagikan.</p>
+            </Modal>
+
+            <Modal
+                open={pppoeScripts !== null}
+                onClose={() => setPppoeScripts(null)}
+                size="lg"
+                title={`Script PPPoE · ${pppoeScripts?.router.name ?? ''}`}
+                description="Tempel di PPP > Profiles > (profil pelanggan) > Scripts. Status online/offline dan notifikasi Telegram diperbarui seketika saat pelanggan tersambung atau putus."
+                footer={
+                    <Button variant="close" onClick={() => setPppoeScripts(null)}>
+                        Tutup
+                    </Button>
+                }
+            >
+                {(
+                    [
+                        { label: 'On Up', text: pppoeScripts?.up },
+                        { label: 'On Down', text: pppoeScripts?.down },
+                    ] as const
+                ).map((item) => (
+                    <div key={item.label} className="mb-4">
+                        <div className="mb-1.5 flex items-center justify-between">
+                            <span className="text-sm font-semibold">{item.label}</span>
+                            <Button variant="outline" size="sm" onClick={() => item.text && navigator.clipboard?.writeText(item.text)} disabled={!item.text}>
+                                <Copy className="size-4" /> Salin
+                            </Button>
+                        </div>
+                        <pre className="max-h-40 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">{item.text ?? 'Memuat...'}</pre>
+                    </div>
+                ))}
+                <p className="text-xs text-muted-foreground">Script berisi token rahasia router ini. Jangan dibagikan. Pembacaan terjadwal tiap menit tetap berjalan sebagai cadangan bila webhook gagal.</p>
             </Modal>
         </>
     );

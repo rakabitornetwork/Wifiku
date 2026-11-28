@@ -79,6 +79,25 @@ class Router extends Model
     }
 
     /**
+     * Script on-up dan on-down PPP Profile yang memberi tahu aplikasi bahwa sesi PPPoE berubah, sehingga status
+     * pelanggan dibaca ulang dari router saat itu juga tanpa menunggu pembacaan terjadwal tiap menit.
+     *
+     * @return array{up: string, down: string}
+     */
+    public function pppoeEventScripts(): array
+    {
+        if (blank($this->webhook_token)) {
+            $this->forceFill(['webhook_token' => Str::random(40)])->save();
+        }
+
+        $url = route('webhooks.pppoe', $this).'?token='.$this->webhook_token;
+
+        return collect(['up', 'down'])
+            ->mapWithKeys(fn (string $event): array => [$event => ':do { /tool fetch url=("'.$url.'&event='.$event.'&user=" . $user) keep-result=no check-certificate=no } on-error={}'])
+            ->all();
+    }
+
+    /**
      * Apakah $profile adalah profile isolir router ini (huruf besar/kecil diabaikan: "isolir" = "ISOLIR").
      */
     public function isIsolirProfile(?string $profile): bool
