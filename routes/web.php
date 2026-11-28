@@ -14,6 +14,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerOfflineController;
 use App\Http\Controllers\CustomerPortalAuthController;
 use App\Http\Controllers\CustomerPortalController;
+use App\Http\Controllers\CustomerTrafficController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
@@ -216,6 +217,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:customers.view')->group(function () {
         Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
         Route::get('/customers/offline', CustomerOfflineController::class)->name('customers.offline');
+        Route::get('/customers/{customer}/traffic', [CustomerTrafficController::class, 'customerSample'])->middleware('throttle:120,1')->name('customers.traffic.sample');
+        Route::get('/customers/{customer}/traffic/stream', [CustomerTrafficController::class, 'customerStream'])->middleware('throttle:20,1')->name('customers.traffic.stream');
         Route::get('/customers/search', [CustomerController::class, 'search'])->name('customers.search');
     });
     Route::delete('/customers', [CustomerController::class, 'destroyMany'])->middleware('can:customers.manage')->name('customers.destroy-many');

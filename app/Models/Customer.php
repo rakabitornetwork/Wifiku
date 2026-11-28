@@ -68,6 +68,14 @@ class Customer extends Model
     }
 
     /**
+     * @return HasMany<CustomerUsage, $this>
+     */
+    public function usages(): HasMany
+    {
+        return $this->hasMany(CustomerUsage::class);
+    }
+
+    /**
      * @return BelongsTo<Package, $this>
      */
     public function package(): BelongsTo

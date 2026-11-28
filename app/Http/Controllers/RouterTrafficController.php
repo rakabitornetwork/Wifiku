@@ -33,8 +33,11 @@ class RouterTrafficController extends Controller
 
     public function sample(Request $request, Router $router): JsonResponse
     {
-        $interface = $this->validatedInterface($request);
+        return $this->sampleFor($router, $this->validatedInterface($request));
+    }
 
+    protected function sampleFor(Router $router, string $interface): JsonResponse
+    {
         try {
             $sample = MikrotikService::forRouter($router)->trafficSample($interface);
         } catch (MikrotikConnectionException|MikrotikCommandException $exception) {
@@ -50,8 +53,11 @@ class RouterTrafficController extends Controller
      */
     public function stream(Request $request, Router $router): JsonResponse|StreamedResponse
     {
-        $interface = $this->validatedInterface($request);
+        return $this->streamFor($router, $this->validatedInterface($request));
+    }
 
+    protected function streamFor(Router $router, string $interface): JsonResponse|StreamedResponse
+    {
         if (! $this->acquireStream()) {
             return response()->json(['error' => 'Terlalu banyak pemantauan yang sedang berjalan. Tutup jendela live trafik lain lalu coba lagi.'], 429);
         }
@@ -120,7 +126,7 @@ class RouterTrafficController extends Controller
      * @param  array{rx_bps: int, tx_bps: int, rx_pps: int, tx_pps: int}  $sample
      * @return array<string, mixed>
      */
-    private function payload(array $sample, string $interface): array
+    protected function payload(array $sample, string $interface): array
     {
         return [...$sample, 'interface' => $interface, 'at' => now()->toIso8601String()];
     }
@@ -128,7 +134,7 @@ class RouterTrafficController extends Controller
     /**
      * @param  array<string, mixed>  $data
      */
-    private function emit(string $event, array $data): void
+    protected function emit(string $event, array $data): void
     {
         echo "event: {$event}\ndata: ".json_encode($data, JSON_UNESCAPED_UNICODE)."\n\n";
 
@@ -142,7 +148,7 @@ class RouterTrafficController extends Controller
     /**
      * Batasi aliran serentak (tiap aliran menahan satu proses PHP). Hitungan berakhir sendiri bila proses mati mendadak.
      */
-    private function acquireStream(): bool
+    protected function acquireStream(): bool
     {
         Cache::add(self::STREAMS_KEY, 0, now()->addSeconds((int) config('traffic.stream_seconds') + 60));
 
@@ -155,14 +161,14 @@ class RouterTrafficController extends Controller
         return true;
     }
 
-    private function releaseStream(): void
+    protected function releaseStream(): void
     {
         if ((int) Cache::get(self::STREAMS_KEY, 0) > 0) {
             Cache::decrement(self::STREAMS_KEY);
         }
     }
 
-    private function failed(MikrotikConnectionException|MikrotikCommandException $exception): JsonResponse
+    protected function failed(MikrotikConnectionException|MikrotikCommandException $exception): JsonResponse
     {
         return response()->json(['error' => $exception->getMessage()], 422);
     }

@@ -1,0 +1,1 @@
+import{f as e}from"./jsx-runtime-CcjAtwmK.js";function t(){let t=e().props.auth?.user.permissions??[];return e=>t.includes(e)}export{t};

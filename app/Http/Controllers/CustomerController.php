@@ -8,6 +8,7 @@ use App\Actions\Customer\UpdateCustomer;
 use App\Enums\CustomerStatus;
 use App\Http\Requests\CustomerRequest;
 use App\Models\Customer;
+use App\Models\CustomerUsage;
 use App\Models\Odp;
 use App\Models\Package;
 use App\Models\Router;
@@ -36,6 +37,17 @@ class CustomerController extends Controller
             ->tap(fn (Builder $query) => $this->applySorting($query, $sort, $direction))
             ->paginate($this->perPage(15))
             ->withQueryString();
+
+        $usages = CustomerUsage::query()
+            ->whereIn('customer_id', $customers->pluck('id'))
+            ->where('month', CustomerUsage::currentMonth())
+            ->get()
+            ->keyBy('customer_id');
+
+        $customers->through(fn (Customer $customer): array => [
+            ...$customer->toArray(),
+            'usage' => ['download' => (int) ($usages->get($customer->id)?->download_bytes ?? 0), 'upload' => (int) ($usages->get($customer->id)?->upload_bytes ?? 0)],
+        ]);
 
         $status = CustomerStatus::tryFrom((string) $request->query('status'));
         $routerId = $request->integer('router_id') ?: null;

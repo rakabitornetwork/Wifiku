@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/Components/ui/Button';
 import { Field, Select } from '@/Components/ui/Field';
 import { Modal } from '@/Components/ui/Modal';
-import { cn } from '@/lib/utils';
+import { cn, formatBytes } from '@/lib/utils';
 
 type Iface = { name: string; type: string; running: boolean; comment: string | null };
 type Point = { rx: number; tx: number };
@@ -108,8 +108,9 @@ function Chart({ points }: { points: Point[] }) {
 }
 
 /** Live trafik satu interface router: cuplikan tiap 2 detik dari RouterOS, grafik 2 menit terakhir. */
-export function RouterTrafficModal({ router, onClose }: { router: { id: number; name: string } | null; onClose: () => void }) {
-    const routerId = router?.id ?? null;
+export function RouterTrafficModal({ router, customer, onClose }: { router?: { id: number; name: string } | null; customer?: { id: number; name: string; usage: { download: number; upload: number } } | null; onClose: () => void }) {
+    // Mode pelanggan: interface PPPoE ditentukan server dari username, jadi tidak ada daftar interface untuk dipilih.
+    const routerId = customer ? customer.id : (router?.id ?? null);
     const [interfaces, setInterfaces] = useState<Iface[]>([]);
     const [selected, setSelected] = useState('');
     const [points, setPoints] = useState<Point[]>([]);
@@ -127,6 +128,12 @@ export function RouterTrafficModal({ router, onClose }: { router: { id: number; 
         setPaused(false);
 
         if (routerId === null) {
+            return;
+        }
+
+        if (customer) {
+            setSelected('pppoe');
+
             return;
         }
 
@@ -159,23 +166,29 @@ export function RouterTrafficModal({ router, onClose }: { router: { id: number; 
             return;
         }
 
-        try {
-            localStorage.setItem(`router-traffic-${routerId}`, selected);
-        } catch {
-            // Tidak fatal: pilihan hanya tidak diingat.
+        if (!customer) {
+            try {
+                localStorage.setItem(`router-traffic-${routerId}`, selected);
+            } catch {
+                // Tidak fatal: pilihan hanya tidak diingat.
+            }
         }
 
         const stop = new AbortController();
         let current: AbortController | null = null;
         let timer: number | undefined;
         const sleep = (ms: number) => new Promise<void>((resolve) => (timer = window.setTimeout(resolve, ms)));
-        const url = (path: string) => `/routers/${routerId}/traffic${path}?interface=${encodeURIComponent(selected)}`;
+        const url = (path: string) => (customer ? `/customers/${routerId}/traffic${path}` : `/routers/${routerId}/traffic${path}?interface=${encodeURIComponent(selected)}`);
         const accept = { Accept: 'application/json' };
 
         const push = (data: { rx_bps: number; tx_bps: number }) => {
+            // Pada interface PPPoE, RX router adalah upload pelanggan dan TX adalah download pelanggan.
+            const first = customer ? data.tx_bps : data.rx_bps;
+            const second = customer ? data.rx_bps : data.tx_bps;
+
             setError(null);
-            setPoints((existing) => [...existing, { rx: data.rx_bps, tx: data.tx_bps }].slice(-POINTS));
-            setPeak((existing) => ({ rx: Math.max(existing.rx, data.rx_bps), tx: Math.max(existing.tx, data.tx_bps) }));
+            setPoints((existing) => [...existing, { rx: first, tx: second }].slice(-POINTS));
+            setPeak((existing) => ({ rx: Math.max(existing.rx, first), tx: Math.max(existing.tx, second) }));
         };
 
         const fail = async (response: Response): Promise<never> => {
@@ -328,7 +341,7 @@ export function RouterTrafficModal({ router, onClose }: { router: { id: number; 
             window.clearTimeout(timer);
             document.removeEventListener('visibilitychange', onVisibility);
         };
-    }, [routerId, selected, paused]);
+    }, [routerId, selected, paused, customer !== null && customer !== undefined]);
 
     const latest = points[points.length - 1];
     const live = !paused && error === null && points.length > 0;
@@ -336,11 +349,11 @@ export function RouterTrafficModal({ router, onClose }: { router: { id: number; 
 
     return (
         <Modal
-            open={router !== null}
+            open={routerId !== null}
             onClose={onClose}
             size="lg"
-            title={`Live trafik · ${router?.name ?? ''}`}
-            description="Cuplikan langsung dari router tiap 2 detik lewat satu koneksi. Pemantauan berhenti saat jendela ditutup atau tab disembunyikan."
+            title={customer ? `Live trafik · ${customer.name}` : `Live trafik · ${router?.name ?? ''}`}
+            description={customer ? 'Trafik sesi PPPoE pelanggan, cuplikan dari router tiap 2 detik. Berhenti saat jendela ditutup atau tab disembunyikan.' : 'Cuplikan langsung dari router tiap 2 detik lewat satu koneksi. Pemantauan berhenti saat jendela ditutup atau tab disembunyikan.'}
             footer={
                 <Button variant="close" onClick={onClose}>
                     Tutup
@@ -348,6 +361,7 @@ export function RouterTrafficModal({ router, onClose }: { router: { id: number; 
             }
         >
             <div className="flex flex-wrap items-end gap-3">
+                {!customer && (
                 <Field label="Interface" className="min-w-0 flex-1">
                     <Select
                         value={selected}
@@ -368,6 +382,7 @@ export function RouterTrafficModal({ router, onClose }: { router: { id: number; 
                         ))}
                     </Select>
                 </Field>
+                )}
                 <span className={cn('inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-semibold', live ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : paused ? 'text-muted-foreground' : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300')} role="status">
                     <span className="relative flex size-2">
                         {live && <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-70" />}
@@ -385,19 +400,34 @@ export function RouterTrafficModal({ router, onClose }: { router: { id: number; 
             <div className="mt-5 grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/10 p-4">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300">
-                        <ArrowDown className="size-3.5" /> Masuk (RX)
+                        <ArrowDown className="size-3.5" /> {customer ? 'Download' : 'Masuk (RX)'}
                     </div>
                     <div className="num mt-1.5 text-2xl font-semibold tracking-tight whitespace-nowrap">{latest ? formatBps(latest.rx) : '–'}</div>
                     <div className="num mt-0.5 text-xs whitespace-nowrap text-muted-foreground">puncak {peak.rx > 0 ? formatBps(peak.rx) : '–'}</div>
                 </div>
                 <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                        <ArrowUp className="size-3.5" /> Keluar (TX)
+                        <ArrowUp className="size-3.5" /> {customer ? 'Upload' : 'Keluar (TX)'}
                     </div>
                     <div className="num mt-1.5 text-2xl font-semibold tracking-tight whitespace-nowrap">{latest ? formatBps(latest.tx) : '–'}</div>
                     <div className="num mt-0.5 text-xs whitespace-nowrap text-muted-foreground">puncak {peak.tx > 0 ? formatBps(peak.tx) : '–'}</div>
                 </div>
             </div>
+
+            {customer && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/40 px-4 py-3 text-sm">
+                    <span className="font-medium">Pemakaian bulan ini</span>
+                    <span className="num flex items-center gap-4 font-semibold">
+                        <span className="inline-flex items-center gap-1 text-indigo-700 dark:text-indigo-300">
+                            <ArrowDown className="size-3.5" /> {formatBytes(customer.usage.download)}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
+                            <ArrowUp className="size-3.5" /> {formatBytes(customer.usage.upload)}
+                        </span>
+                    </span>
+                    <span className="w-full text-xs text-muted-foreground">Direset otomatis tiap tanggal 1 pukul 00.00 WIB.</span>
+                </div>
+            )}
 
             <div className="mt-5 rounded-xl border bg-card p-3">
                 {points.length === 0 ? (
@@ -410,10 +440,10 @@ export function RouterTrafficModal({ router, onClose }: { router: { id: number; 
                 )}
                 <div className="mt-2 flex justify-center gap-5 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-sm bg-indigo-500" /> Masuk (RX)
+                        <span className="size-2.5 rounded-sm bg-indigo-500" /> {customer ? 'Download' : 'Masuk (RX)'}
                     </span>
                     <span className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-sm bg-emerald-500" /> Keluar (TX)
+                        <span className="size-2.5 rounded-sm bg-emerald-500" /> {customer ? 'Upload' : 'Keluar (TX)'}
                     </span>
                 </div>
             </div>

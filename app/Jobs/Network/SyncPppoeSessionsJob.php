@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Network;
 
+use App\Actions\Router\RecordPppoeUsage;
 use App\Actions\Router\SyncPppoeSessions;
 use App\Models\Router;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -39,10 +40,16 @@ class SyncPppoeSessionsJob implements ShouldBeUnique, ShouldQueue
         return [(new WithoutOverlapping('router:'.$this->router->id))->releaseAfter(10)->expireAfter(45)];
     }
 
-    public function handle(SyncPppoeSessions $syncPppoeSessions): void
+    public function handle(SyncPppoeSessions $syncPppoeSessions, RecordPppoeUsage $recordPppoeUsage): void
     {
         try {
             $syncPppoeSessions->handle($this->router);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        try {
+            $recordPppoeUsage->handle($this->router);
         } catch (Throwable $exception) {
             report($exception);
         }

@@ -1,9 +1,10 @@
 import { Link, router } from '@inertiajs/react';
-import { CalendarClock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Activity, ArrowDown, ArrowUp, CalendarClock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { ConfirmDelete } from '@/Components/ConfirmDelete';
 import { PageHeader } from '@/Components/PageHeader';
+import { RouterTrafficModal } from '@/Components/RouterTrafficModal';
 import { PaymentExtensionModal } from '@/Components/PaymentExtensionModal';
 import { SearchInput } from '@/Components/SearchInput';
 import { StatusBadge } from '@/Components/ui/Badge';
@@ -16,7 +17,7 @@ import { EmptyState, Table, TableWrap, Td, SortTh, Th } from '@/Components/ui/Ta
 import type { Paginated } from '@/types';
 import { useCan } from '@/Hooks/useCan';
 import { useServerSort } from '@/Hooks/useSort';
-import { formatDate } from '@/lib/utils';
+import { formatBytes, formatDate } from '@/lib/utils';
 
 type CustomerRow = {
     id: number;
@@ -31,6 +32,7 @@ type CustomerRow = {
     router: { name: string } | null;
     package: { name: string } | null;
     odp: { name: string } | null;
+    usage: { download: number; upload: number };
 };
 
 type Props = {
@@ -44,6 +46,7 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
     const [selectAll, setSelectAll] = useState(false);
     const [confirming, setConfirming] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [live, setLive] = useState<{ id: number; name: string; usage: { download: number; upload: number } } | null>(null);
 
     // Pilihan hanya berlaku untuk halaman dan filter yang sedang dilihat.
     useEffect(() => {
@@ -162,6 +165,7 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
                                     <SortTh column="pppoe_username" state={sort}>Username PPPoE</SortTh>
                                     <SortTh column="package" state={sort}>Paket</SortTh>
                                     <SortTh column="router" state={sort}>Router / ODP</SortTh>
+                                    <Th>Pemakaian bulan ini</Th>
                                     <SortTh column="billing_day" state={sort}>Tagihan</SortTh>
                                     <SortTh column="status" state={sort}>Status</SortTh>
                                     <Th className="text-right">Aksi</Th>
@@ -189,6 +193,14 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
                                             {customer.router?.name}
                                             {customer.odp && <span className="text-muted-foreground"> · {customer.odp.name}</span>}
                                         </Td>
+                                        <Td className="num whitespace-nowrap">
+                                            <span className="inline-flex items-center gap-1 text-indigo-700 dark:text-indigo-300" title="Download (ke pelanggan)">
+                                                <ArrowDown className="size-3" /> {formatBytes(customer.usage.download)}
+                                            </span>
+                                            <span className="ml-3 inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300" title="Upload (dari pelanggan)">
+                                                <ArrowUp className="size-3" /> {formatBytes(customer.usage.upload)}
+                                            </span>
+                                        </Td>
                                         <Td className="num text-muted-foreground">
                                             {customer.billing_cycle === 'fixed' ? 'Tgl' : 'Anniv.'} {customer.billing_day}
                                         </Td>
@@ -200,6 +212,11 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
                                         </Td>
                                         <Td>
                                             <div className="flex justify-end gap-1">
+                                                {customer.status !== 'inactive' && (
+                                                    <Button variant="secondary" size="icon" onClick={() => setLive({ id: customer.id, name: customer.name, usage: customer.usage })} aria-label="Live trafik" title="Live trafik pelanggan">
+                                                        <Activity className="size-4" />
+                                                    </Button>
+                                                )}
                                                 {can('payments.collect') && customer.status !== 'inactive' && (
                                                     <Button variant="warning" size="icon" onClick={() => setExtending({ id: customer.id, name: customer.name })} aria-label="Perpanjangan pembayaran" title="Perpanjangan pembayaran (Janji Bayar)">
                                                         <CalendarClock className="size-4" />
@@ -225,6 +242,7 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
             </Card>
 
             <PaymentExtensionModal customer={extending} onClose={() => setExtending(null)} />
+            <RouterTrafficModal customer={live} onClose={() => setLive(null)} />
 
             <Modal
                 open={confirming}

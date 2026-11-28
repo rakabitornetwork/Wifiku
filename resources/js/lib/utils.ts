@@ -21,6 +21,20 @@ export function formatDate(value: string | null | undefined): string {
     return new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value));
 }
 
+/** 1_500_000_000 menjadi "1,4 GB" (basis 1024). */
+export function formatBytes(value: number): string {
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let size = Math.max(0, value);
+    let index = 0;
+
+    while (size >= 1024 && index < units.length - 1) {
+        size /= 1024;
+        index++;
+    }
+
+    return `${size.toLocaleString('id-ID', { maximumFractionDigits: index === 0 ? 0 : size >= 100 ? 0 : 1 })} ${units[index]}`;
+}
+
 export function formatDuration(minutes: number): string {
     if (minutes % 1440 === 0) {
         return `${minutes / 1440} hari`;

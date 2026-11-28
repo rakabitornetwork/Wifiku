@@ -78,6 +78,26 @@ class MikrotikService
     }
 
     /**
+     * Counter byte tiap sesi PPPoE yang sedang tersambung, dikunci per username. Interface dinamis `<pppoe-USER>`
+     * dibuat router per sesi dan counter-nya mulai dari nol tiap sesi baru. RX adalah data yang diterima router dari
+     * pelanggan (upload pelanggan), TX adalah yang dikirim ke pelanggan (download pelanggan).
+     *
+     * @return array<string, array{rx: int, tx: int}>
+     */
+    public function pppoeInterfaceCounters(): array
+    {
+        $counters = [];
+
+        foreach ($this->client()->command('/interface/print', [], ['type' => 'pppoe-in']) as $row) {
+            if (preg_match('/^<pppoe-(.+)>$/', (string) ($row['name'] ?? ''), $match) === 1) {
+                $counters[$match[1]] = ['rx' => (int) ($row['rx-byte'] ?? 0), 'tx' => (int) ($row['tx-byte'] ?? 0)];
+            }
+        }
+
+        return $counters;
+    }
+
+    /**
      * Seluruh PPP secret di router (untuk impor pelanggan).
      *
      * @return list<array<string, string>>
