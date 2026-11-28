@@ -80,7 +80,9 @@ class TelegramNotifier
             return '';
         }
 
-        return "\nSempat putus ±".max(1, (int) round($customer->pppoe_changed_at->diffInMinutes(now(), true))).' menit.';
+        $seconds = max(1, (int) $customer->pppoe_changed_at->diffInSeconds(now(), true));
+
+        return $seconds < 60 ? "\nSempat putus ±{$seconds} detik." : "\nSempat putus ±".(int) round($seconds / 60).' menit.';
     }
 
     public function outageOpened(Outage $outage): void

@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Jobs\Network\SyncPppoeSessionsJob;
+use App\Jobs\Network\AnnouncePppoeEventsJob;
+use App\Jobs\Notification\SendTelegramMessageJob;
 use App\Models\Customer;
 use App\Models\Router;
+use App\Services\Network\PppoeAnnouncer;
+use App\Services\Settings\SettingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\CreatesUsers;
@@ -15,16 +18,91 @@ class PppoeEventWebhookTest extends TestCase
     use CreatesUsers;
     use RefreshDatabase;
 
-    public function test_valid_event_for_a_customer_queues_a_resync_of_that_router(): void
+    private function enableTelegram(): void
+    {
+        $settings = new SettingService;
+        $settings->set('telegram', 'enabled', '1');
+        $settings->set('telegram', 'bot_token', '123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ', encrypted: true);
+        $settings->set('telegram', 'chat_id', '-100123456789');
+    }
+
+    private function event(Router $router, Customer $customer, string $event): void
+    {
+        $this->get("/webhooks/pppoe/{$router->id}?token=rahasia-token&event={$event}&user={$customer->pppoe_username}")->assertOk()->assertJson(['success' => true]);
+    }
+
+    private function announce(Router $router): void
+    {
+        (new AnnouncePppoeEventsJob($router))->handle(app(PppoeAnnouncer::class));
+    }
+
+    public function test_down_event_marks_the_customer_offline_and_announces_after_a_short_delay(): void
     {
         Queue::fake();
+        $this->enableTelegram();
+        $router = Router::factory()->create(['name' => 'ATNET', 'webhook_token' => 'rahasia-token']);
+        $customer = Customer::factory()->create(['router_id' => $router->id, 'pppoe_online' => true]);
+
+        $this->event($router, $customer, 'down');
+
+        $this->assertFalse($customer->fresh()->pppoe_online);
+        Queue::assertPushed(AnnouncePppoeEventsJob::class, 1);
+        Queue::assertNotPushed(SendTelegramMessageJob::class);
+
+        $this->announce($router);
+
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'Pelanggan terputus: '.$customer->name) && str_contains($job->text, 'ATNET'));
+    }
+
+    public function test_a_session_that_reconnects_within_seconds_is_still_reported_both_ways(): void
+    {
+        Queue::fake();
+        $this->enableTelegram();
         $router = Router::factory()->create(['webhook_token' => 'rahasia-token']);
-        $customer = Customer::factory()->create(['router_id' => $router->id]);
+        $customer = Customer::factory()->create(['router_id' => $router->id, 'pppoe_online' => true, 'pppoe_changed_at' => now()->subHour()]);
 
-        $this->get("/webhooks/pppoe/{$router->id}?token=rahasia-token&event=down&user={$customer->pppoe_username}")
-            ->assertOk()->assertJson(['success' => true]);
+        $this->event($router, $customer, 'down');
+        $this->travel(8)->seconds();
+        $this->event($router, $customer, 'up');
+        $this->announce($router);
 
-        Queue::assertPushed(SyncPppoeSessionsJob::class, fn ($job) => $job->router->is($router));
+        $this->assertTrue($customer->fresh()->pppoe_online);
+        Queue::assertPushed(SendTelegramMessageJob::class, 2);
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'tersambung kembali') && str_contains($job->text, 'detik'));
+    }
+
+    public function test_repeated_or_unknown_state_events_do_not_announce_again(): void
+    {
+        Queue::fake();
+        $this->enableTelegram();
+        $router = Router::factory()->create(['webhook_token' => 'rahasia-token']);
+        $customer = Customer::factory()->create(['router_id' => $router->id, 'pppoe_online' => true]);
+        $fresh = Customer::factory()->create(['router_id' => $router->id, 'pppoe_online' => null]);
+
+        $this->event($router, $customer, 'down');
+        $this->event($router, $customer, 'down');
+        $this->event($router, $fresh, 'up');
+        $this->announce($router);
+
+        Queue::assertPushed(SendTelegramMessageJob::class, 1);
+        $this->assertTrue($fresh->fresh()->pppoe_online);
+    }
+
+    public function test_many_events_at_once_are_summarised(): void
+    {
+        Queue::fake();
+        $this->enableTelegram();
+        $router = Router::factory()->create(['name' => 'ATNET', 'webhook_token' => 'rahasia-token']);
+
+        foreach (Customer::factory()->count(3)->create(['router_id' => $router->id, 'pppoe_online' => true]) as $customer) {
+            $this->event($router, $customer, 'down');
+        }
+
+        Queue::assertPushed(AnnouncePppoeEventsJob::class, 1);
+        $this->announce($router);
+
+        Queue::assertPushed(SendTelegramMessageJob::class, 1);
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, '3 pelanggan terputus'));
     }
 
     public function test_wrong_token_is_rejected(): void

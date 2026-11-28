@@ -6,7 +6,7 @@ use App\Enums\CustomerStatus;
 use App\Models\Customer;
 use App\Models\Router;
 use App\Services\Mikrotik\MikrotikService;
-use App\Services\Telegram\TelegramNotifier;
+use App\Services\Network\PppoeAnnouncer;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -16,10 +16,7 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class SyncPppoeSessions
 {
-    /** Jumlah pelanggan aktif yang terputus dalam satu pembacaan agar admin diberi peringatan. */
-    public const ALERT_THRESHOLD = 3;
-
-    public function __construct(private readonly TelegramNotifier $notifier) {}
+    public function __construct(private readonly PppoeAnnouncer $announcer) {}
 
     /**
      * @return int jumlah pelanggan aktif yang baru terputus pada pembacaan ini
@@ -69,30 +66,8 @@ class SyncPppoeSessions
                 }
             });
 
-        $this->announce($router, $dropped, $recovered);
+        $this->announcer->announce($router, $dropped, $recovered);
 
         return $dropped->count();
-    }
-
-    /**
-     * Sedikit pelanggan: satu pesan per pelanggan. Banyak sekaligus (router restart, kabel utama putus): satu ringkasan
-     * agar chat admin tidak banjir.
-     *
-     * @param  Collection<int, Customer>  $dropped
-     * @param  Collection<int, Customer>  $recovered
-     */
-    private function announce(Router $router, Collection $dropped, Collection $recovered): void
-    {
-        if ($dropped->count() >= self::ALERT_THRESHOLD) {
-            $this->notifier->pppoeDropped($router, $dropped);
-        } else {
-            $dropped->each(fn (Customer $customer) => $this->notifier->customerDisconnected($router, $customer));
-        }
-
-        if ($recovered->count() >= self::ALERT_THRESHOLD) {
-            $this->notifier->pppoeRecovered($router, $recovered);
-        } else {
-            $recovered->each(fn (Customer $customer) => $this->notifier->customerReconnected($router, $customer));
-        }
     }
 }
