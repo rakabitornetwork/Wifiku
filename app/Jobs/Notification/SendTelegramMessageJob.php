@@ -7,6 +7,7 @@ use App\Services\Telegram\TelegramDeliveryException;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Mengirim satu notifikasi admin ke Telegram lewat antrean agar proses yang memicunya (cek router, buat gangguan) tidak menunggu.
@@ -33,7 +34,15 @@ class SendTelegramMessageJob implements ShouldQueue
             return;
         }
 
-        $telegram->sendMessage($this->text);
+        try {
+            $telegram->sendMessage($this->text);
+        } catch (\Throwable $exception) {
+            Log::warning('Telegram admin: kirim gagal', ['attempt' => $this->attempts(), 'job' => $this->job?->getJobId(), 'pesan' => Str::limit(strtok($this->text, "\n") ?: '', 40), 'error' => Str::limit($exception->getMessage(), 160)]);
+
+            throw $exception;
+        }
+
+        Log::info('Telegram admin: terkirim', ['attempt' => $this->attempts(), 'job' => $this->job?->getJobId(), 'pesan' => Str::limit(strtok($this->text, "\n") ?: '', 40)]);
     }
 
     public function failed(?\Throwable $exception): void
