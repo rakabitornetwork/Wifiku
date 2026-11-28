@@ -11,6 +11,7 @@ use App\Http\Controllers\BotReplyController;
 use App\Http\Controllers\ChatWebhookSettingController;
 use App\Http\Controllers\CompanyLogoController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerOfflineController;
 use App\Http\Controllers\CustomerPortalAuthController;
 use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\DashboardController;
@@ -211,6 +212,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('can:customers.view')->group(function () {
         Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
+        Route::get('/customers/offline', CustomerOfflineController::class)->name('customers.offline');
         Route::get('/customers/search', [CustomerController::class, 'search'])->name('customers.search');
     });
     Route::delete('/customers', [CustomerController::class, 'destroyMany'])->middleware('can:customers.manage')->name('customers.destroy-many');

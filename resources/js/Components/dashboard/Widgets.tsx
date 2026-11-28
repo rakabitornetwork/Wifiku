@@ -9,7 +9,6 @@ export type Widgets = {
     collection?: { billed: number; collected: number; invoices: number; paid_invoices: number; percent: number };
     overdue?: { count: number; total: number; items: { invoice_number: string; customer: string; customer_code: string; outstanding: number; days_late: number }[] };
     upcoming?: { count: number; total: number; items: { invoice_number: string; customer: string; outstanding: number; due_in_days: number }[] };
-    routers_offline?: { total: number; offline: number; items: { name: string; host: string; offline_since: string | null; error: string | null }[] };
     pppoe_offline?: { tracked: number; offline: number; routers: { name: string; offline: number; tracked: number }[]; items: { name: string; code: string; router: string | null; since: string | null }[] };
     voucher_today?: { count: number; revenue: number; yesterday_revenue: number; revenue_change: number | null; top_profiles: { name: string; count: number }[] };
     weak_signal?: { count: number; critical: number; items: { customer: string; serial_number: string; rx_power: number; level: 'warning' | 'critical' }[] };
@@ -403,35 +402,6 @@ function offlineFor(since: string | null): string {
     return `Putus ${humanDuration(minutes)}`;
 }
 
-export function RoutersOfflineWidget({ data }: { data: NonNullable<Widgets['routers_offline']> }) {
-    return (
-        <Card className="flex min-w-0 flex-col">
-            <CardHeader title="Router offline" description={data.offline > 0 ? `${data.offline} dari ${data.total} router tidak terjangkau` : `${data.total} router dipantau`} />
-            {data.items.length === 0 ? (
-                <EmptyNote>Semua router terjangkau.</EmptyNote>
-            ) : (
-                <>
-                    <ul className="flex-1 divide-y divide-border/70">
-                        {data.items.map((item) => (
-                            <li key={item.host} className="row-in flex items-center gap-3 px-6 py-3 text-sm">
-                                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-300">
-                                    <WifiOff className="size-[18px]" />
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                    <div className="truncate font-semibold">{item.name}</div>
-                                    <div className="num truncate text-xs text-muted-foreground">{item.error ?? item.host}</div>
-                                </div>
-                                <span className="shrink-0 text-right text-xs font-semibold whitespace-nowrap text-rose-600 dark:text-rose-400">{offlineFor(item.offline_since)}</span>
-                            </li>
-                        ))}
-                    </ul>
-                    <ViewAll href="/routers">Kelola router</ViewAll>
-                </>
-            )}
-        </Card>
-    );
-}
-
 export function PppoeOfflineWidget({ data }: { data: NonNullable<Widgets['pppoe_offline']> }) {
     return (
         <Card className="flex min-w-0 flex-col">
@@ -469,7 +439,7 @@ export function PppoeOfflineWidget({ data }: { data: NonNullable<Widgets['pppoe_
                             </li>
                         ))}
                     </ul>
-                    <ViewAll href="/customers">Lihat pelanggan</ViewAll>
+                    <ViewAll href="/customers/offline">Lihat semua yang terputus</ViewAll>
                 </>
             )}
         </Card>

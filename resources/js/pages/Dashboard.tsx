@@ -1,6 +1,6 @@
 import { AlertTriangle, Receipt, Router, Ticket, UserCheck, Users } from 'lucide-react';
 
-import { ActivityWidget, AttentionWidget, CollectionWidget, FinanceWidget, OverdueWidget, PppoeOfflineWidget, RoutersOfflineWidget, UpcomingWidget, VoucherTodayWidget, WeakSignalWidget, type Widgets } from '@/Components/dashboard/Widgets';
+import { ActivityWidget, AttentionWidget, CollectionWidget, FinanceWidget, OverdueWidget, PppoeOfflineWidget, UpcomingWidget, VoucherTodayWidget, WeakSignalWidget, type Widgets } from '@/Components/dashboard/Widgets';
 import { PageHeader } from '@/Components/PageHeader';
 import { Card, CardHeader, StatCard } from '@/Components/ui/Card';
 import { StatusBadge } from '@/Components/ui/Badge';
@@ -45,15 +45,9 @@ export default function Dashboard({ stats, widgets, routers }: Props) {
                 </div>
             )}
 
-            {(widgets.pppoe_offline || widgets.routers_offline) && (
-                <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {(widgets.pppoe_offline || widgets.upcoming || widgets.voucher_today) && (
+                <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
                     {widgets.pppoe_offline && <PppoeOfflineWidget data={widgets.pppoe_offline} />}
-                    {widgets.routers_offline && <RoutersOfflineWidget data={widgets.routers_offline} />}
-                </div>
-            )}
-
-            {(widgets.upcoming || widgets.voucher_today) && (
-                <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
                     {widgets.upcoming && <UpcomingWidget data={widgets.upcoming} />}
                     {widgets.voucher_today && <VoucherTodayWidget data={widgets.voucher_today} />}
                 </div>

@@ -22,6 +22,7 @@ import {
     UsersRound,
     Wallet,
     Wifi,
+    WifiOff,
     type LucideIcon,
 } from 'lucide-react';
 
@@ -54,7 +55,8 @@ export const navigation: NavGroup[] = [
     {
         title: 'Pelanggan',
         items: [
-            { label: 'Data Pelanggan', href: '/customers', icon: Users, match: '/customers', permission: 'customers.view' },
+            { label: 'Data Pelanggan', href: '/customers', icon: Users, match: '/customers', exclude: ['/customers/offline'], permission: 'customers.view' },
+            { label: 'Pelanggan Terputus', href: '/customers/offline', icon: WifiOff, match: '/customers/offline', permission: 'customers.view' },
             { label: 'Member VPN', href: '/vpn/members', icon: UsersRound, match: '/vpn/members', permission: 'vpn.manage' },
             { label: 'Paket Bandwidth', href: '/packages', icon: Package, match: '/packages', permission: 'packages.manage' },
             { label: 'Voucher Hotspot', href: '/hotspot/batches', icon: Wifi, match: '/hotspot', permission: 'vouchers.manage' },

@@ -62,10 +62,6 @@ class DashboardWidgets
             $widgets['weak_signal'] = $this->weakSignal();
         }
 
-        if ($user->can(Permissions::ROUTERS_MANAGE)) {
-            $widgets['routers_offline'] = $this->routersOffline();
-        }
-
         if ($user->can(Permissions::CUSTOMERS_VIEW)) {
             $widgets['pppoe_offline'] = $this->pppoeOffline();
         }
@@ -190,30 +186,6 @@ class DashboardWidgets
             ])->all();
 
         return ['count' => (int) $summary->total, 'total' => (int) $summary->outstanding, 'items' => $items];
-    }
-
-    /**
-     * Router yang tidak terjangkau beserta sejak kapan; yang terlama offline di urutan teratas.
-     *
-     * @return array{total: int, offline: int, items: list<array{name: string, host: string, offline_since: string|null, error: string|null}>}
-     */
-    private function routersOffline(): array
-    {
-        $offline = Router::query()->where('status', RouterStatus::Offline);
-
-        $items = (clone $offline)
-            ->orderByRaw('offline_since is null')
-            ->orderBy('offline_since')
-            ->limit(6)
-            ->get(['id', 'name', 'host', 'offline_since', 'last_error'])
-            ->map(fn (Router $router): array => [
-                'name' => $router->name,
-                'host' => $router->host,
-                'offline_since' => $router->offline_since?->toIso8601String(),
-                'error' => $router->last_error ? str($router->last_error)->limit(90)->toString() : null,
-            ])->all();
-
-        return ['total' => Router::count(), 'offline' => (clone $offline)->count(), 'items' => $items];
     }
 
     /**

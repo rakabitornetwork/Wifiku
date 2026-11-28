@@ -154,22 +154,6 @@ class DashboardWidgetsTest extends TestCase
             ->where('widgets.upcoming.items.1.due_in_days', 3));
     }
 
-    public function test_offline_routers_are_listed_longest_outage_first_with_unknown_start_last(): void
-    {
-        Router::factory()->create(['name' => 'Online', 'status' => RouterStatus::Online]);
-        Router::factory()->create(['name' => 'Baru putus', 'status' => RouterStatus::Offline, 'offline_since' => now()->subMinutes(20)]);
-        Router::factory()->create(['name' => 'Lama putus', 'status' => RouterStatus::Offline, 'offline_since' => now()->subHours(5)]);
-        Router::factory()->create(['name' => 'Belum diketahui', 'status' => RouterStatus::Offline, 'offline_since' => null]);
-
-        $this->actingAs($this->owner())->get('/dashboard')->assertInertia(fn (Assert $page) => $page
-            ->where('widgets.routers_offline.offline', 3)
-            ->where('widgets.routers_offline.total', 4)
-            ->where('widgets.routers_offline.items.0.name', 'Lama putus')
-            ->where('widgets.routers_offline.items.1.name', 'Baru putus')
-            ->where('widgets.routers_offline.items.2.name', 'Belum diketahui')
-            ->where('widgets.routers_offline.items.2.offline_since', null));
-    }
-
     public function test_router_check_remembers_when_the_outage_started_and_clears_it_on_recovery(): void
     {
         $router = Router::factory()->create(['status' => RouterStatus::Online]);
