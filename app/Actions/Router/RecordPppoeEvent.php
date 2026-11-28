@@ -19,7 +19,7 @@ class RecordPppoeEvent
     /** Detik jeda sebelum kejadian terkumpul diumumkan. */
     public const SETTLE_SECONDS = 5;
 
-    public function handle(Router $router, Customer $customer, bool $online): void
+    public function handle(Router $router, Customer $customer, bool $online, ?string $address = null): void
     {
         $wasOnline = $customer->pppoe_online;
         $previousChange = $customer->pppoe_changed_at;
@@ -28,7 +28,7 @@ class RecordPppoeEvent
             ->whereKey($customer->id)
             ->where(fn ($query) => $query->whereNull('pppoe_online')->orWhere('pppoe_online', ! $online))
             ->toBase()
-            ->update(['pppoe_online' => $online, 'pppoe_changed_at' => now(), ...($online ? [] : ['pppoe_address' => null])]);
+            ->update(['pppoe_online' => $online, 'pppoe_changed_at' => now(), ...($online ? ($address !== null ? ['pppoe_address' => $address] : []) : ['pppoe_address' => null])]);
 
         if ($updated === 0 || $customer->status !== CustomerStatus::Active) {
             return;
@@ -39,11 +39,11 @@ class RecordPppoeEvent
             return;
         }
 
-        $this->push($router, ['id' => $customer->id, 'online' => $online, 'since' => $previousChange?->toIso8601String()]);
+        $this->push($router, ['id' => $customer->id, 'online' => $online, 'since' => $previousChange?->toIso8601String(), 'address' => $online ? $address : null]);
     }
 
     /**
-     * @param  array{id: int, online: bool, since: string|null}  $event
+     * @param  array{id: int, online: bool, since: string|null, address: string|null}  $event
      */
     private function push(Router $router, array $event): void
     {

@@ -92,9 +92,10 @@ class Router extends Model
 
         $url = route('webhooks.pppoe', $this).'?token='.$this->webhook_token;
 
-        return collect(['up', 'down'])
-            ->mapWithKeys(fn (string $event): array => [$event => ':do { /tool fetch url=("'.$url.'&event='.$event.'&user=" . $user) keep-result=no check-certificate=no } on-error={}'])
-            ->all();
+        return [
+            'up' => ':do { /tool fetch url=("'.$url.'&event=up&user=" . $user . "&ip=" . $"remote-address") keep-result=no check-certificate=no } on-error={}',
+            'down' => ':do { /tool fetch url=("'.$url.'&event=down&user=" . $user) keep-result=no check-certificate=no } on-error={}',
+        ];
     }
 
     /**

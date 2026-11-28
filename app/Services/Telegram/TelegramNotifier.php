@@ -8,6 +8,7 @@ use App\Models\Outage;
 use App\Models\Router;
 use App\Models\WhatsappMessage;
 use App\Services\Settings\SettingService;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use Throwable;
@@ -46,22 +47,55 @@ class TelegramNotifier
             ->map(fn (Collection $group): int => $group->count())
             ->sortDesc()
             ->take(5)
-            ->map(fn (int $count, string $odp): string => "• {$odp}: {$count}")
+            ->map(fn (int $count, string $odp): string => "• {$odp}: {$count} pelanggan")
             ->implode("\n");
 
-        $this->send('alert_pppoe', "📉 {$customers->count()} pelanggan terputus bersamaan di {$router->name}\nSesi PPPoE hilang dalam 1 menit terakhir.\n{$byOdp}");
+        $this->send('alert_pppoe', implode("\n", [
+            "📉 {$customers->count()} PELANGGAN TERPUTUS BERSAMAAN",
+            '━━━━━━━━━━━━━━━━━━',
+            "Router: {$router->name}",
+            'Waktu: '.$this->now(),
+            '',
+            'Per ODP:',
+            $byOdp,
+            '',
+            'Pelanggan:',
+            $this->nameList($customers),
+        ]));
     }
 
     public function customerDisconnected(Router $router, Customer $customer): void
     {
-        $customer->loadMissing('odp:id,code,name');
-
-        $this->send('alert_pppoe', "🔴 Pelanggan terputus: {$customer->name} ({$customer->customer_code})\nRouter: {$router->name}".($customer->odp ? "\nODP: {$customer->odp->code} · {$customer->odp->name}" : ''));
+        $this->send('alert_pppoe', implode("\n", [
+            '🔴 PELANGGAN TERPUTUS',
+            '━━━━━━━━━━━━━━━━━━',
+            ...$this->customerDetails($router, $customer),
+            '',
+            'Waktu putus: '.$this->now(),
+        ]));
     }
 
     public function customerReconnected(Router $router, Customer $customer): void
     {
-        $this->send('alert_pppoe', "🟢 Pelanggan tersambung kembali: {$customer->name} ({$customer->customer_code})\nRouter: {$router->name}".$this->downtime($customer));
+        $lines = [
+            '🟢 PELANGGAN TERSAMBUNG KEMBALI',
+            '━━━━━━━━━━━━━━━━━━',
+            ...$this->customerDetails($router, $customer),
+        ];
+
+        if ($customer->pppoe_address) {
+            $lines[] = "IP: {$customer->pppoe_address}";
+        }
+
+        $lines[] = '';
+        $lines[] = 'Waktu tersambung: '.$this->now();
+
+        if ($customer->pppoe_changed_at !== null) {
+            $lines[] = 'Putus sejak: '.$this->time($customer->pppoe_changed_at);
+            $lines[] = 'Lama putus: '.$this->downtime($customer);
+        }
+
+        $this->send('alert_pppoe', implode("\n", $lines));
     }
 
     /**
@@ -71,18 +105,74 @@ class TelegramNotifier
      */
     public function pppoeRecovered(Router $router, Collection $customers): void
     {
-        $this->send('alert_pppoe', "📈 {$customers->count()} pelanggan tersambung kembali di {$router->name}");
+        $this->send('alert_pppoe', implode("\n", [
+            "📈 {$customers->count()} PELANGGAN TERSAMBUNG KEMBALI",
+            '━━━━━━━━━━━━━━━━━━',
+            "Router: {$router->name}",
+            'Waktu: '.$this->now(),
+            '',
+            'Pelanggan:',
+            $this->nameList($customers),
+        ]));
+    }
+
+    /**
+     * Identitas dan lokasi pelanggan untuk pesan PPPoE; baris yang datanya kosong dilewati.
+     *
+     * @return list<string>
+     */
+    private function customerDetails(Router $router, Customer $customer): array
+    {
+        $customer->loadMissing(['package:id,name', 'odp:id,code,name']);
+
+        $odp = $customer->odp ? "{$customer->odp->code} · {$customer->odp->name}".($customer->odp_port ? " (port {$customer->odp_port})" : '') : null;
+        $place = collect([$customer->address, $customer->village])->filter()->implode(', ');
+
+        return collect([
+            "Nama: {$customer->name}",
+            "ID: {$customer->customer_code}",
+            "PPPoE: {$customer->pppoe_username}",
+            $customer->package ? "Paket: {$customer->package->name}" : null,
+            "Router: {$router->name}",
+            $odp ? "ODP: {$odp}" : null,
+            $place !== '' ? "Alamat: {$place}" : null,
+            $customer->whatsapp ? "WhatsApp: {$customer->whatsapp}" : null,
+        ])->filter()->values()->all();
+    }
+
+    /**
+     * @param  Collection<int, Customer>  $customers
+     */
+    private function nameList(Collection $customers, int $limit = 10): string
+    {
+        $lines = $customers->take($limit)->map(fn (Customer $customer): string => "• {$customer->name} ({$customer->customer_code})");
+
+        if ($customers->count() > $limit) {
+            $lines->push('• dan '.($customers->count() - $limit).' lainnya');
+        }
+
+        return $lines->implode("\n");
+    }
+
+    private function now(): string
+    {
+        return $this->time(now());
+    }
+
+    private function time(CarbonInterface $moment): string
+    {
+        return $moment->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i:s').' WIB';
     }
 
     private function downtime(Customer $customer): string
     {
-        if ($customer->pppoe_changed_at === null) {
-            return '';
-        }
-
         $seconds = max(1, (int) $customer->pppoe_changed_at->diffInSeconds(now(), true));
 
-        return $seconds < 60 ? "\nSempat putus ±{$seconds} detik." : "\nSempat putus ±".(int) round($seconds / 60).' menit.';
+        return match (true) {
+            $seconds < 60 => "±{$seconds} detik",
+            $seconds < 3600 => '±'.(int) round($seconds / 60).' menit',
+            default => '±'.intdiv($seconds, 3600).' jam '.(int) round($seconds % 3600 / 60).' menit',
+        };
     }
 
     public function outageOpened(Outage $outage): void

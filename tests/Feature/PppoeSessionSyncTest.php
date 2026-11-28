@@ -89,7 +89,7 @@ class PppoeSessionSyncTest extends TestCase
         $this->assertSame(3, app(SyncPppoeSessions::class)->handle($router));
         $this->assertFalse($customers[0]->fresh()->pppoe_online);
         $this->assertNotNull($customers[0]->fresh()->pppoe_changed_at);
-        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, '3 pelanggan terputus') && str_contains($job->text, 'ATNET'));
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, '3 PELANGGAN TERPUTUS BERSAMAAN') && str_contains($job->text, 'ATNET'));
 
         Queue::fake();
         $this->assertSame(0, app(SyncPppoeSessions::class)->handle($router));
@@ -107,7 +107,7 @@ class PppoeSessionSyncTest extends TestCase
         $this->assertSame(2, app(SyncPppoeSessions::class)->handle($router));
 
         Queue::assertPushed(SendTelegramMessageJob::class, 2);
-        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'Pelanggan terputus: '.$first->name) && str_contains($job->text, 'ATNET'));
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'PELANGGAN TERPUTUS') && str_contains($job->text, 'Nama: '.$first->name) && str_contains($job->text, 'ATNET'));
     }
 
     public function test_reconnect_message_includes_how_long_the_customer_was_down(): void
@@ -120,7 +120,7 @@ class PppoeSessionSyncTest extends TestCase
 
         app(SyncPppoeSessions::class)->handle($router);
 
-        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'tersambung kembali: '.$customer->name) && str_contains($job->text, '±12 menit'));
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'PELANGGAN TERSAMBUNG KEMBALI') && str_contains($job->text, 'Nama: '.$customer->name) && str_contains($job->text, 'Lama putus: ±12 menit'));
         $this->assertTrue($customer->fresh()->pppoe_online);
     }
 
@@ -135,7 +135,7 @@ class PppoeSessionSyncTest extends TestCase
         app(SyncPppoeSessions::class)->handle($router);
 
         Queue::assertPushed(SendTelegramMessageJob::class, 1);
-        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, '3 pelanggan tersambung kembali'));
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, '3 PELANGGAN TERSAMBUNG KEMBALI'));
     }
 
     public function test_disabled_switch_sends_nothing(): void

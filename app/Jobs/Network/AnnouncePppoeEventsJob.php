@@ -35,7 +35,7 @@ class AnnouncePppoeEventsJob implements ShouldQueue
     {
         $key = self::bufferKey($this->router);
 
-        /** @var list<array{id: int, online: bool, since: string|null}> $events */
+        /** @var list<array{id: int, online: bool, since: string|null, address: string|null}> $events */
         $events = Cache::lock($key.':lock', 5)->block(3, function () use ($key): array {
             $events = Cache::get($key, []);
             Cache::forget($key);
@@ -67,6 +67,7 @@ class AnnouncePppoeEventsJob implements ShouldQueue
             if ($event['online']) {
                 $copy = $customer->replicate();
                 $copy->setAttribute('pppoe_changed_at', $event['since'] ? CarbonImmutable::parse($event['since']) : null);
+                $copy->setAttribute('pppoe_address', $event['address'] ?? $customer->pppoe_address);
                 $recovered->push($copy);
             } else {
                 $dropped->push($customer);

@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Jobs\Network\AnnouncePppoeEventsJob;
 use App\Jobs\Notification\SendTelegramMessageJob;
 use App\Models\Customer;
+use App\Models\Odp;
+use App\Models\Package;
 use App\Models\Router;
 use App\Services\Network\PppoeAnnouncer;
 use App\Services\Settings\SettingService;
@@ -51,7 +53,7 @@ class PppoeEventWebhookTest extends TestCase
 
         $this->announce($router);
 
-        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'Pelanggan terputus: '.$customer->name) && str_contains($job->text, 'ATNET'));
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'PELANGGAN TERPUTUS') && str_contains($job->text, 'Nama: '.$customer->name) && str_contains($job->text, 'ATNET'));
     }
 
     public function test_a_session_that_reconnects_within_seconds_is_still_reported_both_ways(): void
@@ -68,7 +70,32 @@ class PppoeEventWebhookTest extends TestCase
 
         $this->assertTrue($customer->fresh()->pppoe_online);
         Queue::assertPushed(SendTelegramMessageJob::class, 2);
-        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'tersambung kembali') && str_contains($job->text, 'detik'));
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'PELANGGAN TERSAMBUNG KEMBALI') && str_contains($job->text, 'Lama putus: ±8 detik'));
+    }
+
+    public function test_messages_carry_the_customer_details_and_session_ip(): void
+    {
+        Queue::fake();
+        $this->enableTelegram();
+        $router = Router::factory()->create(['name' => 'ATNET', 'webhook_token' => 'rahasia-token']);
+        $odp = Odp::factory()->create(['router_id' => $router->id, 'code' => 'ODP-01', 'name' => 'Tiang A']);
+        $package = Package::factory()->create(['router_id' => $router->id, 'name' => 'Home 10 Mbps']);
+        $customer = Customer::factory()->create([
+            'router_id' => $router->id, 'odp_id' => $odp->id, 'odp_port' => 3, 'package_id' => $package->id,
+            'name' => 'Salsa', 'address' => 'Jl. Mawar 5', 'village' => 'Sukamaju', 'whatsapp' => '6281234567890',
+            'pppoe_online' => true,
+        ]);
+
+        $this->event($router, $customer, 'down');
+        $this->get("/webhooks/pppoe/{$router->id}?token=rahasia-token&event=up&user={$customer->pppoe_username}&ip=10.10.0.9")->assertOk();
+        $this->announce($router);
+
+        foreach (['Nama: Salsa', "PPPoE: {$customer->pppoe_username}", 'Paket: Home 10 Mbps', 'Router: ATNET', 'ODP: ODP-01 · Tiang A (port 3)', 'Alamat: Jl. Mawar 5, Sukamaju', 'WhatsApp: 6281234567890'] as $line) {
+            Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'PELANGGAN TERPUTUS') && str_contains($job->text, $line));
+        }
+
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'PELANGGAN TERSAMBUNG KEMBALI') && str_contains($job->text, 'IP: 10.10.0.9') && str_contains($job->text, 'Lama putus:') && str_contains($job->text, 'WIB'));
+        $this->assertSame('10.10.0.9', $customer->fresh()->pppoe_address);
     }
 
     public function test_repeated_or_unknown_state_events_do_not_announce_again(): void
@@ -102,7 +129,7 @@ class PppoeEventWebhookTest extends TestCase
         $this->announce($router);
 
         Queue::assertPushed(SendTelegramMessageJob::class, 1);
-        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, '3 pelanggan terputus'));
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, '3 PELANGGAN TERPUTUS BERSAMAAN'));
     }
 
     public function test_wrong_token_is_rejected(): void

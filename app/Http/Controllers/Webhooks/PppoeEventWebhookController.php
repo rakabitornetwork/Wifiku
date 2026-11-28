@@ -36,8 +36,18 @@ class PppoeEventWebhookController extends Controller
             return response()->json(['success' => true, 'message' => 'Not a customer session']);
         }
 
-        $recordPppoeEvent->handle($router, $customer, $request->input('event') === 'up');
+        $recordPppoeEvent->handle($router, $customer, $request->input('event') === 'up', $this->address($request));
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * Alamat IP sesi dari parameter opsional `ip` (hanya dikirim script on-up); nilai yang bukan IP diabaikan.
+     */
+    private function address(Request $request): ?string
+    {
+        $ip = (string) $request->input('ip');
+
+        return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : null;
     }
 }

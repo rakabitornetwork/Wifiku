@@ -35,7 +35,7 @@ class SyncPppoeSessions
             ->where('router_id', $router->id)
             ->whereIn('status', [CustomerStatus::Active, CustomerStatus::Isolated])
             ->whereNotNull('pppoe_username')
-            ->select(['id', 'name', 'customer_code', 'odp_id', 'status', 'pppoe_username', 'pppoe_online', 'pppoe_address', 'pppoe_changed_at'])
+            ->select(['id', 'name', 'customer_code', 'whatsapp', 'address', 'village', 'package_id', 'odp_id', 'odp_port', 'status', 'pppoe_username', 'pppoe_online', 'pppoe_address', 'pppoe_changed_at'])
             ->chunkById(200, function ($customers) use ($sessions, $now, &$dropped, &$recovered): void {
                 foreach ($customers as $customer) {
                     $session = $sessions[$customer->pppoe_username] ?? null;
