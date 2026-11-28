@@ -128,6 +128,22 @@ class CustomerUsageTest extends TestCase
             ->where('customers.data.0.usage.upload', 300));
     }
 
+    public function test_customer_list_can_be_sorted_by_this_months_usage(): void
+    {
+        $month = CustomerUsage::currentMonth();
+        $heavy = Customer::factory()->create(['name' => 'Berat']);
+        $light = Customer::factory()->create(['name' => 'Ringan']);
+        CustomerUsage::create(['customer_id' => $heavy->id, 'month' => $month, 'download_bytes' => 9_000, 'upload_bytes' => 1_000]);
+        CustomerUsage::create(['customer_id' => $light->id, 'month' => $month, 'download_bytes' => 100, 'upload_bytes' => 50]);
+        CustomerUsage::create(['customer_id' => $light->id, 'month' => '2020-01-01', 'download_bytes' => 99_999_999, 'upload_bytes' => 0]);
+
+        $desc = $this->actingAs($this->owner())->get('/customers?sort=usage&direction=desc');
+        $desc->assertInertia(fn (Assert $page) => $page->where('customers.data.0.name', 'Berat')->where('customers.data.1.name', 'Ringan'));
+
+        $asc = $this->actingAs($this->owner())->get('/customers?sort=usage&direction=asc');
+        $asc->assertInertia(fn (Assert $page) => $page->where('customers.data.2.name', 'Berat')->where('customers.data.1.name', 'Ringan'));
+    }
+
     public function test_live_traffic_reads_the_customers_own_pppoe_interface(): void
     {
         $fake = $this->fakeRouterOs($this->router);

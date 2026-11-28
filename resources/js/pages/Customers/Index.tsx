@@ -165,7 +165,7 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
                                     <SortTh column="pppoe_username" state={sort}>Username PPPoE</SortTh>
                                     <SortTh column="package" state={sort}>Paket</SortTh>
                                     <SortTh column="router" state={sort}>Router / ODP</SortTh>
-                                    <Th>Pemakaian bulan ini</Th>
+                                    <SortTh column="usage" state={sort}>Pemakaian bulan ini</SortTh>
                                     <SortTh column="billing_day" state={sort}>Tagihan</SortTh>
                                     <SortTh column="status" state={sort}>Status</SortTh>
                                     <Th className="text-right">Aksi</Th>

@@ -25,7 +25,7 @@ class CustomerController extends Controller
     private const BULK_LIMIT = 1000;
 
     /** Kolom yang boleh diurutkan dari judul tabel. */
-    private const SORTABLE = ['customer_code', 'name', 'whatsapp', 'pppoe_username', 'package', 'router', 'billing_day', 'status'];
+    private const SORTABLE = ['customer_code', 'name', 'whatsapp', 'pppoe_username', 'package', 'router', 'billing_day', 'status', 'usage'];
 
     public function index(Request $request): Response
     {
@@ -115,6 +115,7 @@ class CustomerController extends Controller
         match ($sort) {
             'package' => $query->orderBy(Package::select('name')->whereColumn('packages.id', 'customers.package_id'), $direction),
             'router' => $query->orderBy(Router::select('name')->whereColumn('routers.id', 'customers.router_id'), $direction),
+            'usage' => $query->orderByRaw('coalesce((select download_bytes + upload_bytes from customer_usages where customer_usages.customer_id = customers.id and customer_usages.month = ?), 0) '.$direction, [CustomerUsage::currentMonth()]),
             '' => null,
             default => $query->orderBy($sort, $direction),
         };
