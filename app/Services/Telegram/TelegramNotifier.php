@@ -53,13 +53,13 @@ class TelegramNotifier
         $this->send('alert_pppoe', implode("\n", [
             "📉 {$customers->count()} PELANGGAN TERPUTUS BERSAMAAN",
             '━━━━━━━━━━━━━━━━━━',
-            "Router: {$router->name}",
-            'Waktu: '.$this->now(),
+            "📡 Router: {$router->name}",
+            '🕐 Waktu: '.$this->now(),
             '',
-            'Per ODP:',
+            '📍 Per ODP:',
             $byOdp,
             '',
-            'Pelanggan:',
+            '👥 Pelanggan:',
             $this->nameList($customers),
         ]));
     }
@@ -71,7 +71,7 @@ class TelegramNotifier
             '━━━━━━━━━━━━━━━━━━',
             ...$this->customerDetails($router, $customer),
             '',
-            'Waktu putus: '.$this->now(),
+            '🕐 Waktu putus: '.$this->now(),
         ]));
     }
 
@@ -84,15 +84,15 @@ class TelegramNotifier
         ];
 
         if ($customer->pppoe_address) {
-            $lines[] = "IP: {$customer->pppoe_address}";
+            $lines[] = "🔗 IP: {$customer->pppoe_address}";
         }
 
         $lines[] = '';
-        $lines[] = 'Waktu tersambung: '.$this->now();
+        $lines[] = '🕐 Waktu tersambung: '.$this->now();
 
         if ($customer->pppoe_changed_at !== null) {
-            $lines[] = 'Putus sejak: '.$this->time($customer->pppoe_changed_at);
-            $lines[] = 'Lama putus: '.$this->downtime($customer);
+            $lines[] = '⏳ Putus sejak: '.$this->time($customer->pppoe_changed_at);
+            $lines[] = '⏱ Lama putus: '.$this->downtime($customer);
         }
 
         $this->send('alert_pppoe', implode("\n", $lines));
@@ -108,10 +108,10 @@ class TelegramNotifier
         $this->send('alert_pppoe', implode("\n", [
             "📈 {$customers->count()} PELANGGAN TERSAMBUNG KEMBALI",
             '━━━━━━━━━━━━━━━━━━',
-            "Router: {$router->name}",
-            'Waktu: '.$this->now(),
+            "📡 Router: {$router->name}",
+            '🕐 Waktu: '.$this->now(),
             '',
-            'Pelanggan:',
+            '👥 Pelanggan:',
             $this->nameList($customers),
         ]));
     }
@@ -129,14 +129,14 @@ class TelegramNotifier
         $place = collect([$customer->address, $customer->village])->filter()->implode(', ');
 
         return collect([
-            "Nama: {$customer->name}",
-            "ID: {$customer->customer_code}",
-            "PPPoE: {$customer->pppoe_username}",
-            $customer->package ? "Paket: {$customer->package->name}" : null,
-            "Router: {$router->name}",
-            $odp ? "ODP: {$odp}" : null,
-            $place !== '' ? "Alamat: {$place}" : null,
-            $customer->whatsapp ? "WhatsApp: {$customer->whatsapp}" : null,
+            "👤 Nama: {$customer->name}",
+            "🆔 ID: {$customer->customer_code}",
+            "🔑 PPPoE: {$customer->pppoe_username}",
+            $customer->package ? "📦 Paket: {$customer->package->name}" : null,
+            "📡 Router: {$router->name}",
+            $odp ? "📍 ODP: {$odp}" : null,
+            $place !== '' ? "🏠 Alamat: {$place}" : null,
+            $customer->whatsapp ? "📱 WhatsApp: {$customer->whatsapp}" : null,
         ])->filter()->values()->all();
     }
 
