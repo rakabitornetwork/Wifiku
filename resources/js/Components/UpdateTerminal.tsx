@@ -203,7 +203,7 @@ export function UpdateTerminal({ open, status, steps, error, user, host, onClose
                         <span className={windowButton} aria-hidden>
                             <Square className="size-3" />
                         </span>
-                        <button type="button" onClick={onClose} className={cn(windowButton, 'border-transparent bg-red-600 text-white hover:bg-red-700')} aria-label={running ? 'Sembunyikan terminal (proses tetap berjalan)' : 'Tutup terminal'} title={running ? 'Sembunyikan (proses tetap berjalan)' : 'Tutup'}>
+                        <button type="button" onClick={onClose} className={windowButton} aria-label={running ? 'Sembunyikan terminal (proses tetap berjalan)' : 'Tutup terminal'} title={running ? 'Sembunyikan (proses tetap berjalan)' : 'Tutup'}>
                             <X className="size-3.5" />
                         </button>
                     </div>
