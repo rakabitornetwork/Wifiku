@@ -115,8 +115,8 @@
 
 @utility glass {
     background-color: color-mix(in oklab, var(--card) 92%, transparent);
-    backdrop-filter: blur(14px) saturate(1.4);
-    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(20px) saturate(1.5);
+    -webkit-backdrop-filter: blur(20px) saturate(1.5);
 }
 
 /* Latar sidebar: gradasi vertikal dengan pendar lembut di sudut atas (area logo). */
