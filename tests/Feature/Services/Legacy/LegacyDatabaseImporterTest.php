@@ -170,8 +170,8 @@ class LegacyDatabaseImporterTest extends TestCase
         $this->assertSame('6281234567890', $budi->whatsapp);
         $this->assertSame('isolated', $budi->status->value);
         $this->assertSame('2026-07-03', $budi->installed_at->toDateString());
-        $this->assertSame('TT-2607-0001', $budi->customer_code);
-        $this->assertSame('TT-2607-0002', Customer::findOrFail(2)->customer_code);
+        $this->assertSame('IDP26070001', $budi->customer_code);
+        $this->assertSame('IDP26070002', Customer::findOrFail(2)->customer_code);
     }
 
     public function test_customer_without_phone_package_or_active_flag_is_handled(): void
@@ -244,7 +244,7 @@ class LegacyDatabaseImporterTest extends TestCase
         $this->assertSame(2, Payment::count());
         $this->assertSame(3, DB::table('invoice_items')->count());
         $this->assertSame(1, DB::table('packages')->where('name', 'Tanpa Paket (migrasi)')->count());
-        $this->assertSame('TT-2607-0001', Customer::findOrFail(1)->customer_code);
+        $this->assertSame('IDP26070001', Customer::findOrFail(1)->customer_code);
     }
 
     public function test_secrets_encrypted_with_a_previous_legacy_key_are_decrypted(): void

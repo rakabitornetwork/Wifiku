@@ -7,11 +7,11 @@ use App\Models\Customer;
 class GenerateCustomerCode
 {
     /**
-     * Nomor pelanggan berikutnya pada bulan ini (TT-YYMM-0001).
+     * Nomor pelanggan berikutnya pada bulan ini (IDPYYMM0001).
      */
     public function handle(): string
     {
-        $prefix = 'TT-'.now()->format('ym').'-';
+        $prefix = 'IDP'.now()->format('ym');
 
         $last = Customer::withTrashed()->where('customer_code', 'like', $prefix.'%')->max('customer_code');
         $sequence = $last === null ? 1 : (int) substr($last, -4) + 1;

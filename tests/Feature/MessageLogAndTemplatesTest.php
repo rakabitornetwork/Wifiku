@@ -107,7 +107,7 @@ class MessageLogAndTemplatesTest extends TestCase
         $message = WhatsappMessage::sole();
         $this->assertSame(WhatsappMessageType::Welcome, $message->type);
         $this->assertStringContainsString('Selamat bergabung', $message->body);
-        $this->assertStringContainsString('TT-', $message->body);
+        $this->assertStringContainsString('IDP', $message->body);
 
         (new SettingService)->set('notify', 'welcome', '0');
         app(CreateCustomer::class)->handle($data('Dimati', 'active'));

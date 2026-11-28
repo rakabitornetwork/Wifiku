@@ -31,7 +31,7 @@ class CreateCustomer
     }
 
     /**
-     * Simpan pelanggan baru dengan ID pelanggan otomatis (TT-YYMM-0001).
+     * Simpan pelanggan baru dengan ID pelanggan otomatis (IDPYYMM0001).
      *
      * @param  array<string, mixed>  $data
      */

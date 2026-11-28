@@ -581,7 +581,7 @@ class ChatBot
      */
     public function preview(): array
     {
-        $customer = new Customer(['name' => 'Budi Santoso', 'customer_code' => 'TT-2612-0001', 'status' => CustomerStatus::Active]);
+        $customer = new Customer(['name' => 'Budi Santoso', 'customer_code' => 'IDP26120001', 'status' => CustomerStatus::Active]);
         $invoice = fn (string $number, int $total, string $due): Invoice => new Invoice(['invoice_number' => $number, 'total' => $total, 'amount_paid' => 0, 'due_date' => now()->parse($due)]);
         $unpaid = new Collection([$invoice('INV/2612/00123', 150000, '2026-12-10'), $invoice('INV/2611/00088', 150000, '2026-11-10')]);
         $paid = new Invoice(['invoice_number' => 'INV/2611/00088', 'paid_at' => now()->parse('2026-11-08')]);

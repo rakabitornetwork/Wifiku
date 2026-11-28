@@ -96,7 +96,7 @@ class LegacyDatabaseImporter
         }
 
         foreach ($this->legacy->table('pppoe_customers')->orderBy('id')->get() as $customer) {
-            $prefix = 'TT-'.Carbon::parse($customer->start_date ?? $customer->created_at)->format('ym').'-';
+            $prefix = 'IDP'.Carbon::parse($customer->start_date ?? $customer->created_at)->format('ym');
             $code = $existingCodes[$customer->id] ?? $prefix.str_pad((string) ($sequences[$prefix] = ($sequences[$prefix] ?? 0) + 1), 4, '0', STR_PAD_LEFT);
 
             $status = match (true) {

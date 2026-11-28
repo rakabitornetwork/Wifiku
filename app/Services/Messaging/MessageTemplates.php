@@ -238,8 +238,8 @@ class MessageTemplates
         return [
             'nama' => 'Budi Santoso',
             'perusahaan' => (string) $this->settings->get('company', 'name'),
-            'kode_pelanggan' => 'TT-2612-0001',
-            'link_bayar' => route('isolir.show', 'TT-2612-0001'),
+            'kode_pelanggan' => 'IDP26120001',
+            'link_bayar' => route('isolir.show', 'IDP26120001'),
             'link_portal' => route('portal.login'),
             ...($next ? ($definition['sample_next'] ?? $definition['sample']) : $definition['sample']),
         ];

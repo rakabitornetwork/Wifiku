@@ -76,7 +76,7 @@ class CustomerControllerTest extends TestCase
         $this->actingAs($this->admin())->post('/customers', $this->validPayload($router, $package))->assertRedirect('/customers');
 
         $customer = Customer::sole();
-        $this->assertSame('TT-'.now()->format('ym').'-0001', $customer->customer_code);
+        $this->assertSame('IDP'.now()->format('ym').'0001', $customer->customer_code);
         $this->assertSame('rahasia-pppoe', $customer->pppoe_password);
         $this->assertNotSame('rahasia-pppoe', DB::table('customers')->value('pppoe_password'));
     }
@@ -92,7 +92,7 @@ class CustomerControllerTest extends TestCase
         $this->actingAs($admin)->post('/customers', $this->validPayload($router, $package, ['pppoe_username' => 'siti.aminah']));
 
         $this->assertSame(
-            ['TT-'.now()->format('ym').'-0001', 'TT-'.now()->format('ym').'-0002'],
+            ['IDP'.now()->format('ym').'0001', 'IDP'.now()->format('ym').'0002'],
             Customer::orderBy('id')->pluck('customer_code')->all(),
         );
     }
