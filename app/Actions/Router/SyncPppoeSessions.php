@@ -31,13 +31,15 @@ class SyncPppoeSessions
 
         /** @var Collection<int, Customer> $dropped */
         $dropped = new Collection;
+        /** @var Collection<int, Customer> $recovered */
+        $recovered = new Collection;
 
         Customer::query()
             ->where('router_id', $router->id)
             ->whereIn('status', [CustomerStatus::Active, CustomerStatus::Isolated])
             ->whereNotNull('pppoe_username')
-            ->select(['id', 'name', 'customer_code', 'odp_id', 'status', 'pppoe_username', 'pppoe_online', 'pppoe_address'])
-            ->chunkById(200, function ($customers) use ($sessions, $now, &$dropped): void {
+            ->select(['id', 'name', 'customer_code', 'odp_id', 'status', 'pppoe_username', 'pppoe_online', 'pppoe_address', 'pppoe_changed_at'])
+            ->chunkById(200, function ($customers) use ($sessions, $now, &$dropped, &$recovered): void {
                 foreach ($customers as $customer) {
                     $session = $sessions[$customer->pppoe_username] ?? null;
                     $online = $session !== null;
@@ -60,13 +62,37 @@ class SyncPppoeSessions
                     if ($customer->pppoe_online === true && ! $online && $customer->status === CustomerStatus::Active) {
                         $dropped->push($customer);
                     }
+
+                    if ($customer->pppoe_online === false && $online && $customer->status === CustomerStatus::Active) {
+                        $recovered->push($customer);
+                    }
                 }
             });
 
-        if ($dropped->count() >= self::ALERT_THRESHOLD) {
-            $this->notifier->pppoeDropped($router, $dropped);
-        }
+        $this->announce($router, $dropped, $recovered);
 
         return $dropped->count();
+    }
+
+    /**
+     * Sedikit pelanggan: satu pesan per pelanggan. Banyak sekaligus (router restart, kabel utama putus): satu ringkasan
+     * agar chat admin tidak banjir.
+     *
+     * @param  Collection<int, Customer>  $dropped
+     * @param  Collection<int, Customer>  $recovered
+     */
+    private function announce(Router $router, Collection $dropped, Collection $recovered): void
+    {
+        if ($dropped->count() >= self::ALERT_THRESHOLD) {
+            $this->notifier->pppoeDropped($router, $dropped);
+        } else {
+            $dropped->each(fn (Customer $customer) => $this->notifier->customerDisconnected($router, $customer));
+        }
+
+        if ($recovered->count() >= self::ALERT_THRESHOLD) {
+            $this->notifier->pppoeRecovered($router, $recovered);
+        } else {
+            $recovered->each(fn (Customer $customer) => $this->notifier->customerReconnected($router, $customer));
+        }
     }
 }

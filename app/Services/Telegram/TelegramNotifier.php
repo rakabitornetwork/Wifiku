@@ -52,6 +52,37 @@ class TelegramNotifier
         $this->send('alert_pppoe', "📉 {$customers->count()} pelanggan terputus bersamaan di {$router->name}\nSesi PPPoE hilang dalam 1 menit terakhir.\n{$byOdp}");
     }
 
+    public function customerDisconnected(Router $router, Customer $customer): void
+    {
+        $customer->loadMissing('odp:id,code,name');
+
+        $this->send('alert_pppoe', "🔴 Pelanggan terputus: {$customer->name} ({$customer->customer_code})\nRouter: {$router->name}".($customer->odp ? "\nODP: {$customer->odp->code} · {$customer->odp->name}" : ''));
+    }
+
+    public function customerReconnected(Router $router, Customer $customer): void
+    {
+        $this->send('alert_pppoe', "🟢 Pelanggan tersambung kembali: {$customer->name} ({$customer->customer_code})\nRouter: {$router->name}".$this->downtime($customer));
+    }
+
+    /**
+     * Banyak pelanggan tersambung kembali sekaligus, biasanya setelah gangguan pada router atau jalur utama pulih.
+     *
+     * @param  Collection<int, Customer>  $customers
+     */
+    public function pppoeRecovered(Router $router, Collection $customers): void
+    {
+        $this->send('alert_pppoe', "📈 {$customers->count()} pelanggan tersambung kembali di {$router->name}");
+    }
+
+    private function downtime(Customer $customer): string
+    {
+        if ($customer->pppoe_changed_at === null) {
+            return '';
+        }
+
+        return "\nSempat putus ±".max(1, (int) round($customer->pppoe_changed_at->diffInMinutes(now(), true))).' menit.';
+    }
+
     public function outageOpened(Outage $outage): void
     {
         $outage->loadMissing('odp:id,code,name');

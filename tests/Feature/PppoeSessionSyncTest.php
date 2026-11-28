@@ -96,20 +96,60 @@ class PppoeSessionSyncTest extends TestCase
         Queue::assertNotPushed(SendTelegramMessageJob::class);
     }
 
-    public function test_small_drop_or_disabled_switch_does_not_alert(): void
+    public function test_small_drop_sends_one_message_per_customer(): void
+    {
+        Queue::fake();
+        $this->enableTelegram();
+        $router = Router::factory()->create(['name' => 'ATNET']);
+        [$first] = $this->customers($router, 2, ['pppoe_online' => true]);
+        $this->activeOnRouter($router, []);
+
+        $this->assertSame(2, app(SyncPppoeSessions::class)->handle($router));
+
+        Queue::assertPushed(SendTelegramMessageJob::class, 2);
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'Pelanggan terputus: '.$first->name) && str_contains($job->text, 'ATNET'));
+    }
+
+    public function test_reconnect_message_includes_how_long_the_customer_was_down(): void
     {
         Queue::fake();
         $this->enableTelegram();
         $router = Router::factory()->create();
-        $this->customers($router, 2, ['pppoe_online' => true]);
+        [$customer] = $this->customers($router, 1, ['pppoe_online' => false, 'pppoe_changed_at' => now()->subMinutes(12)]);
+        $this->activeOnRouter($router, [$customer->pppoe_username]);
+
+        app(SyncPppoeSessions::class)->handle($router);
+
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'tersambung kembali: '.$customer->name) && str_contains($job->text, '±12 menit'));
+        $this->assertTrue($customer->fresh()->pppoe_online);
+    }
+
+    public function test_mass_reconnect_is_summarised(): void
+    {
+        Queue::fake();
+        $this->enableTelegram();
+        $router = Router::factory()->create(['name' => 'ATNET']);
+        $customers = $this->customers($router, 3, ['pppoe_online' => false, 'pppoe_changed_at' => now()->subMinutes(5)]);
+        $this->activeOnRouter($router, array_map(fn (Customer $customer): string => $customer->pppoe_username, $customers));
+
+        app(SyncPppoeSessions::class)->handle($router);
+
+        Queue::assertPushed(SendTelegramMessageJob::class, 1);
+        Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, '3 pelanggan tersambung kembali'));
+    }
+
+    public function test_disabled_switch_sends_nothing(): void
+    {
+        Queue::fake();
+        $this->enableTelegram();
+        (new SettingService)->set('telegram', 'alert_pppoe', '0');
+        $router = Router::factory()->create();
+        $this->customers($router, 3, ['pppoe_online' => true]);
+        $this->customers($router, 1, ['pppoe_online' => false]);
         $this->activeOnRouter($router, []);
 
-        $this->assertSame(2, app(SyncPppoeSessions::class)->handle($router));
-        Queue::assertNotPushed(SendTelegramMessageJob::class);
-
-        (new SettingService)->set('telegram', 'alert_pppoe', '0');
-        $this->customers($router, 3, ['pppoe_online' => true]);
         app(SyncPppoeSessions::class)->handle($router);
+
         Queue::assertNotPushed(SendTelegramMessageJob::class);
     }
 

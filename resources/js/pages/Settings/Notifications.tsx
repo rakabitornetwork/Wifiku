@@ -401,10 +401,10 @@ export default function Notifications({
                                 hint="Hanya saat status berubah, bukan tiap pengecekan."
                             />
                             <Toggle
-                                label="Pelanggan terputus bersamaan"
+                                label="Pelanggan terputus dan tersambung kembali"
                                 checked={value('telegram.alert_pppoe') !== '0'}
                                 onChange={(on) => setField('telegram.alert_pppoe', on ? '1' : '0')}
-                                hint="Bila 3 pelanggan aktif atau lebih putus sesi PPPoE dalam satu menit di satu router."
+                                hint="Satu pesan per pelanggan; bila 3 atau lebih sekaligus di satu router, diringkas jadi satu pesan. Dicek tiap menit."
                             />
                             <Toggle label="Gangguan ODP baru" checked={value('telegram.alert_outage') !== '0'} onChange={(on) => setField('telegram.alert_outage', on ? '1' : '0')} />
                             <Toggle
