@@ -181,7 +181,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </aside>
 
             <div className={cn('flex min-h-screen flex-col transition-[padding] duration-200', collapsed ? 'lg:pl-[68px]' : 'lg:pl-64')}>
-                <header className="glass bg-navbar-gradient sticky top-0 z-20 flex h-16 items-center gap-3 border-b px-4 shadow-[0_10px_28px_-22px_rgba(79,70,229,0.55)] after:pointer-events-none after:absolute after:inset-x-0 after:bottom-[-1px] after:h-px after:bg-gradient-to-r after:from-transparent after:via-primary/60 after:to-transparent sm:px-6">
+                <header className="glass backdrop-blur-[3px] backdrop-saturate-100 bg-navbar-gradient sticky top-0 z-20 flex h-16 items-center gap-3 border-b px-4 shadow-[0_10px_28px_-22px_rgba(79,70,229,0.55)] after:pointer-events-none after:absolute after:inset-x-0 after:bottom-[-1px] after:h-px after:bg-gradient-to-r after:from-transparent after:via-primary/60 after:to-transparent sm:px-6">
                     <Button variant="ghost" size="icon" className="rounded-xl border border-border/70 bg-card/60 shadow-xs hover:bg-card lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Buka menu">
                         <Menu className="size-5" />
                     </Button>
