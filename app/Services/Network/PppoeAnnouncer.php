@@ -7,6 +7,7 @@ use App\Models\Router;
 use App\Services\Telegram\TelegramNotifier;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Memberi tahu admin (Telegram) tentang pelanggan yang terputus atau tersambung kembali. Sedikit pelanggan: satu
@@ -28,8 +29,11 @@ class PppoeAnnouncer
      */
     public function announce(Router $router, Collection $dropped, Collection $recovered): void
     {
+        $before = [$dropped->count(), $recovered->count()];
         $dropped = $this->unannounced($dropped, 'down');
         $recovered = $this->unannounced($recovered, 'up');
+
+        Log::info('PPPoE announce', ['router' => $router->id, 'dropped' => $dropped->pluck('id')->all(), 'recovered' => $recovered->pluck('id')->all(), 'suppressed' => [$before[0] - $dropped->count(), $before[1] - $recovered->count()]]);
 
         if ($dropped->count() >= self::SUMMARY_THRESHOLD) {
             $this->notifier->pppoeDropped($router, $dropped);

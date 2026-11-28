@@ -7,6 +7,7 @@ use App\Jobs\Network\AnnouncePppoeEventsJob;
 use App\Models\Customer;
 use App\Models\Router;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Mencatat satu kejadian on-up / on-down dari router ke pelanggan terkait. Kejadian dipercaya langsung (bukan
@@ -29,6 +30,8 @@ class RecordPppoeEvent
             ->where(fn ($query) => $query->whereNull('pppoe_online')->orWhere('pppoe_online', ! $online))
             ->toBase()
             ->update(['pppoe_online' => $online, 'pppoe_changed_at' => now(), ...($online ? ($address !== null ? ['pppoe_address' => $address] : []) : ['pppoe_address' => null])]);
+
+        Log::info('PPPoE webhook', ['router' => $router->id, 'customer' => $customer->id, 'event' => $online ? 'up' : 'down', 'state_changed' => $updated === 1]);
 
         if ($updated === 0 || $customer->status !== CustomerStatus::Active) {
             return;
