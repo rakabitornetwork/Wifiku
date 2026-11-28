@@ -8,6 +8,7 @@ use App\Enums\InvoiceStatus;
 use App\Models\Asset;
 use App\Models\Customer;
 use App\Models\CustomerLoginCode;
+use App\Models\CustomerUsage;
 use App\Models\Invoice;
 use App\Models\VpnMember;
 use App\Models\WhatsappMessage;
@@ -202,6 +203,34 @@ class CustomerPortalTest extends TestCase
         $this->login($customer);
         $customer->update(['status' => CustomerStatus::Inactive]);
         $this->get('/pelanggan')->assertRedirect('/portal');
+    }
+
+    public function test_dashboard_shows_only_own_bandwidth_usage_this_month_and_history(): void
+    {
+        $customer = $this->customer();
+        $other = Customer::factory()->create(['whatsapp' => '6289999999999']);
+        $thisMonth = CustomerUsage::currentMonth();
+        CustomerUsage::create(['customer_id' => $customer->id, 'month' => $thisMonth, 'download_bytes' => 5_000, 'upload_bytes' => 700]);
+        CustomerUsage::create(['customer_id' => $customer->id, 'month' => '2026-10-01', 'download_bytes' => 9_000, 'upload_bytes' => 1_000]);
+        CustomerUsage::create(['customer_id' => $other->id, 'month' => $thisMonth, 'download_bytes' => 123_456, 'upload_bytes' => 654_321]);
+
+        $this->login($customer);
+
+        $this->get('/pelanggan')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('usage.month', $thisMonth)
+            ->where('usage.download', 5_000)
+            ->where('usage.upload', 700)
+            ->has('usage.history', 1)
+            ->where('usage.history.0.month', '2026-10-01')
+            ->where('usage.history.0.download', 9_000));
+    }
+
+    public function test_dashboard_usage_is_zero_before_any_reading(): void
+    {
+        $customer = $this->customer();
+        $this->login($customer);
+
+        $this->get('/pelanggan')->assertInertia(fn (Assert $page) => $page->where('usage.download', 0)->where('usage.upload', 0)->has('usage.history', 0));
     }
 
     public function test_dashboard_only_shows_own_invoices_and_never_secrets(): void

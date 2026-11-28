@@ -8,6 +8,7 @@ use App\Enums\CustomerStatus;
 use App\Enums\InvoiceStatus;
 use App\Http\Middleware\EnsureCustomerPortalSession;
 use App\Models\Customer;
+use App\Models\CustomerUsage;
 use App\Models\Invoice;
 use App\Models\PaymentGateway;
 use App\Services\GenieAcs\GenieAcsException;
@@ -58,6 +59,15 @@ class CustomerPortalController extends Controller
                 'paid_at' => $invoice->paid_at?->toDateString(),
             ])->values();
 
+        $currentMonth = CustomerUsage::currentMonth();
+        $usages = CustomerUsage::query()
+            ->where('customer_id', $customer->id)
+            ->where('month', '<=', $currentMonth)
+            ->orderByDesc('month')
+            ->limit(6)
+            ->get(['month', 'download_bytes', 'upload_bytes']);
+        $thisMonth = $usages->firstWhere('month', $currentMonth);
+
         return Inertia::render('Public/Portal/Dashboard', [
             'company' => CompanyBranding::data($settings),
             'customer' => [
@@ -68,6 +78,16 @@ class CustomerPortalController extends Controller
                 'status' => $customer->status->value,
                 'installed_at' => $customer->installed_at?->toDateString(),
                 'promise_to_pay_until' => $customer->promise_to_pay_until?->toDateString(),
+            ],
+            'usage' => [
+                'month' => $currentMonth,
+                'download' => (int) ($thisMonth?->download_bytes ?? 0),
+                'upload' => (int) ($thisMonth?->upload_bytes ?? 0),
+                'history' => $usages->where('month', '!=', $currentMonth)->map(fn (CustomerUsage $usage): array => [
+                    'month' => $usage->month,
+                    'download' => $usage->download_bytes,
+                    'upload' => $usage->upload_bytes,
+                ])->values(),
             ],
             'hasMultipleAccounts' => $login->customersFor((string) $request->session()->get(EnsureCustomerPortalSession::PHONE_KEY))->count() > 1,
             'invoices' => $invoices,

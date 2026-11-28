@@ -1,15 +1,16 @@
 import { PaymentChannelPicker, type PaymentChannel } from '@/Components/PaymentChannelPicker';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { AlertTriangle, Check, Copy, Eye, EyeOff, MessageCircle, RefreshCw, Smartphone } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, Check, Copy, Eye, EyeOff, MessageCircle, RefreshCw, Smartphone } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 
 import { PortalShell, panel } from '@/Components/PortalShell';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { Field, Input } from '@/Components/ui/Field';
-import { cn, formatDate, formatRupiah } from '@/lib/utils';
+import { cn, formatBytes, formatDate, formatRupiah } from '@/lib/utils';
 
 type Invoice = { invoice_number: string; period_start: string; period_end: string; due_date: string; total: number; outstanding: number; status: string; is_overdue: boolean; paid_at: string | null };
+type Usage = { month: string; download: number; upload: number; history: { month: string; download: number; upload: number }[] };
 type Onu = { brand: string | null; model: string | null; serial_number: string; mac_address: string | null; installed_at: string | null };
 type Live = {
     available: boolean;
@@ -27,6 +28,7 @@ type Props = {
     company: { name: string; logo: string | null };
     customer: { customer_code: string; name: string; package: string | null; address: string | null; status: string; installed_at: string | null; promise_to_pay_until: string | null };
     invoices: Invoice[];
+    usage: Usage;
     outstanding: number;
     payment: { available: boolean; channels: PaymentChannel[] };
     onu: Onu | null;
@@ -259,6 +261,61 @@ function OnuCard({ onu, live, loading, refresh }: { onu: Onu | null; live: Live 
     );
 }
 
+const monthName = (month: string) => new Date(`${month.slice(0, 7)}-01T00:00:00`).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+
+function UsageCard({ usage }: { usage: Usage }) {
+    const total = usage.download + usage.upload;
+    const peak = Math.max(1, ...usage.history.map((row) => row.download + row.upload));
+
+    return (
+        <Card className={cn('p-6', panel)}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <h2 className="text-base font-semibold">Pemakaian internet</h2>
+                <span className="text-xs text-muted-foreground">{monthName(usage.month)}</span>
+            </div>
+
+            <div className="mt-4 num text-3xl font-semibold tracking-tight whitespace-nowrap">{formatBytes(total)}</div>
+            <div className="text-xs text-muted-foreground">total bulan ini</div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-indigo-500/10 p-3">
+                    <div className="flex items-center gap-1 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                        <ArrowDown className="size-3.5" /> Download
+                    </div>
+                    <div className="num mt-1 text-lg font-semibold whitespace-nowrap">{formatBytes(usage.download)}</div>
+                </div>
+                <div className="rounded-xl bg-emerald-500/10 p-3">
+                    <div className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                        <ArrowUp className="size-3.5" /> Upload
+                    </div>
+                    <div className="num mt-1 text-lg font-semibold whitespace-nowrap">{formatBytes(usage.upload)}</div>
+                </div>
+            </div>
+
+            {usage.history.length > 0 && (
+                <div className="mt-5 border-t border-slate-100 pt-4 dark:border-white/10">
+                    <h3 className="text-sm font-semibold">Bulan sebelumnya</h3>
+                    <ul className="mt-3 space-y-2.5 text-sm">
+                        {usage.history.map((row) => (
+                            <li key={row.month}>
+                                <div className="flex items-center justify-between gap-3">
+                                    <span className="text-muted-foreground">{monthName(row.month)}</span>
+                                    <span className="num font-medium whitespace-nowrap">{formatBytes(row.download + row.upload)}</span>
+                                </div>
+                                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+                                    <div className="h-full rounded-full bg-indigo-500" style={{ width: `${Math.max(2, ((row.download + row.upload) / peak) * 100)}%` }} />
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+
+            <p className="mt-5 text-xs text-muted-foreground">Dihitung dari trafik koneksi PPPoE Anda dan diperbarui tiap menit. Angka direset otomatis tiap tanggal 1.</p>
+        </Card>
+    );
+}
+
 function WifiCard({ currentSsid }: { currentSsid: string | null }) {
     const form = useForm({ ssid: '', password: '', password_confirmation: '' });
 
@@ -308,7 +365,7 @@ function HeroStat({ label, children }: { label: string; children: React.ReactNod
     );
 }
 
-export default function Dashboard({ company, customer, invoices, outstanding, payment, onu, hasMultipleAccounts, canChangeWifi, whatsappUrl }: Props) {
+export default function Dashboard({ company, customer, invoices, usage, outstanding, payment, onu, hasMultipleAccounts, canChangeWifi, whatsappUrl }: Props) {
     const [live, setLive] = useState<Live | null>(null);
     const [loading, setLoading] = useState(false);
 
@@ -408,6 +465,9 @@ export default function Dashboard({ company, customer, invoices, outstanding, pa
                     ) : onu && customer.status !== 'active' ? (
                         <Card className={cn('p-5 text-sm text-muted-foreground lg:col-start-1 lg:row-start-2', panel)}>Pengaturan WiFi hanya tersedia saat layanan aktif.</Card>
                     ) : null}
+                    <div className="lg:col-start-1">
+                        <UsageCard usage={usage} />
+                    </div>
                 </div>
 
                 {whatsappUrl && (
