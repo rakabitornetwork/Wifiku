@@ -10,6 +10,7 @@ use App\Models\Package;
 use App\Models\Router;
 use App\Services\Network\PppoeAnnouncer;
 use App\Services\Settings\SettingService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\CreatesUsers;
@@ -113,6 +114,25 @@ class PppoeEventWebhookTest extends TestCase
 
         Queue::assertPushed(SendTelegramMessageJob::class, 1);
         $this->assertTrue($fresh->fresh()->pppoe_online);
+    }
+
+    public function test_the_same_customer_is_not_announced_twice_in_a_short_window(): void
+    {
+        Queue::fake();
+        $this->enableTelegram();
+        $router = Router::factory()->create();
+        $customers = Customer::factory()->count(2)->create(['router_id' => $router->id]);
+        $announcer = app(PppoeAnnouncer::class);
+
+        $announcer->announce($router, new Collection($customers->all()), new Collection);
+        $announcer->announce($router, new Collection($customers->all()), new Collection);
+
+        Queue::assertPushed(SendTelegramMessageJob::class, 2);
+
+        $this->travel(31)->seconds();
+        $announcer->announce($router, new Collection($customers->all()), new Collection);
+
+        Queue::assertPushed(SendTelegramMessageJob::class, 4);
     }
 
     public function test_many_events_at_once_are_summarised(): void

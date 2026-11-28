@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Router;
 use App\Services\Telegram\TelegramNotifier;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Memberi tahu admin (Telegram) tentang pelanggan yang terputus atau tersambung kembali. Sedikit pelanggan: satu
@@ -16,6 +17,9 @@ class PppoeAnnouncer
     /** Jumlah pelanggan dalam satu kejadian agar pesan diringkas menjadi satu. */
     public const SUMMARY_THRESHOLD = 3;
 
+    /** Detik selama kejadian yang sama untuk pelanggan yang sama tidak diumumkan dua kali. */
+    public const DEDUPE_SECONDS = 30;
+
     public function __construct(private readonly TelegramNotifier $notifier) {}
 
     /**
@@ -24,6 +28,9 @@ class PppoeAnnouncer
      */
     public function announce(Router $router, Collection $dropped, Collection $recovered): void
     {
+        $dropped = $this->unannounced($dropped, 'down');
+        $recovered = $this->unannounced($recovered, 'up');
+
         if ($dropped->count() >= self::SUMMARY_THRESHOLD) {
             $this->notifier->pppoeDropped($router, $dropped);
         } else {
@@ -35,5 +42,17 @@ class PppoeAnnouncer
         } else {
             $recovered->each(fn (Customer $customer) => $this->notifier->customerReconnected($router, $customer));
         }
+    }
+
+    /**
+     * Pengaman terakhir: pelanggan yang arah kejadiannya sama sudah diumumkan dalam {@see self::DEDUPE_SECONDS} detik
+     * terakhir dibuang, apa pun jalurnya (webhook ganda, pembacaan terjadwal, job yang diulang).
+     *
+     * @param  Collection<int, Customer>  $customers
+     * @return Collection<int, Customer>
+     */
+    private function unannounced(Collection $customers, string $direction): Collection
+    {
+        return $customers->filter(fn (Customer $customer): bool => Cache::add("pppoe-announced:{$customer->getKey()}:{$direction}", true, self::DEDUPE_SECONDS))->values();
     }
 }

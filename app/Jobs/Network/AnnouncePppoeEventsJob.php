@@ -66,6 +66,7 @@ class AnnouncePppoeEventsJob implements ShouldQueue
 
             if ($event['online']) {
                 $copy = $customer->replicate();
+                $copy->setAttribute($copy->getKeyName(), $customer->getKey());
                 $copy->setAttribute('pppoe_changed_at', $event['since'] ? CarbonImmutable::parse($event['since']) : null);
                 $copy->setAttribute('pppoe_address', $event['address'] ?? $customer->pppoe_address);
                 $recovered->push($copy);

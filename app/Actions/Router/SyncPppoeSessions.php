@@ -46,15 +46,23 @@ class SyncPppoeSessions
                         continue;
                     }
 
-                    $changed = $customer->pppoe_online !== $online;
+                    if ($customer->pppoe_online === $online) {
+                        Customer::query()->whereKey($customer->id)->toBase()->update(['pppoe_address' => $address]);
 
-                    $values = ['pppoe_online' => $online, 'pppoe_address' => $address];
-
-                    if ($changed) {
-                        $values['pppoe_changed_at'] = $now;
+                        continue;
                     }
 
-                    Customer::query()->whereKey($customer->id)->toBase()->update($values);
+                    // Bersyarat pada status yang masih sama di database: bila webhook sudah lebih dulu mencatat
+                    // perubahan ini, pembacaan terjadwal tidak boleh mengumumkannya lagi.
+                    $updated = Customer::query()
+                        ->whereKey($customer->id)
+                        ->where(fn ($query) => $query->whereNull('pppoe_online')->orWhere('pppoe_online', ! $online))
+                        ->toBase()
+                        ->update(['pppoe_online' => $online, 'pppoe_address' => $address, 'pppoe_changed_at' => $now]);
+
+                    if ($updated === 0) {
+                        continue;
+                    }
 
                     if ($customer->pppoe_online === true && ! $online && $customer->status === CustomerStatus::Active) {
                         $dropped->push($customer);
