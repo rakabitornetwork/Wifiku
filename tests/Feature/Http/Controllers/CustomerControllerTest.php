@@ -81,6 +81,19 @@ class CustomerControllerTest extends TestCase
         $this->assertNotSame('rahasia-pppoe', DB::table('customers')->value('pppoe_password'));
     }
 
+    public function test_due_days_accepts_zero_but_not_negative_or_above_sixty(): void
+    {
+        $router = Router::factory()->create();
+        $package = Package::factory()->for($router)->create();
+
+        $this->actingAs($this->admin())->post('/customers', $this->validPayload($router, $package, ['due_days' => 0]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('customers', ['pppoe_username' => 'budi.santoso', 'due_days' => 0]);
+
+        foreach ([-1, 61] as $invalid) {
+            $this->actingAs($this->admin())->post('/customers', $this->validPayload($router, $package, ['due_days' => $invalid, 'pppoe_username' => "x{$invalid}"]))->assertSessionHasErrors('due_days');
+        }
+    }
+
     public function test_generated_codes_increment_per_month(): void
     {
         $router = Router::factory()->create();

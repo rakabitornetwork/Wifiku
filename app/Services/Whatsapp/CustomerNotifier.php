@@ -67,7 +67,7 @@ class CustomerNotifier
         return implode("\n", [
             'Info tagihan:',
             $firstLine,
-            "• Selanjutnya {$this->rupiah($price)}/bulan, terbit tiap tanggal {$customer->billing_day}, jatuh tempo {$customer->due_days} hari setelahnya.",
+            "• Selanjutnya {$this->rupiah($price)}/bulan, terbit tiap tanggal {$customer->billing_day}, ".($customer->due_days === 0 ? 'jatuh tempo di hari terbit.' : "jatuh tempo {$customer->due_days} hari setelahnya."),
         ]);
     }
 

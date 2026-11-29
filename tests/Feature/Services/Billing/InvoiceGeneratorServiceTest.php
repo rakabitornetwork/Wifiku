@@ -73,6 +73,14 @@ class InvoiceGeneratorServiceTest extends TestCase
         $this->assertSame('INV/2611/00001', $invoice->invoice_number);
     }
 
+    public function test_zero_due_days_makes_invoice_due_on_the_issue_date(): void
+    {
+        $invoice = $this->generator()->generateFor($this->customer(['due_days' => 0]), CarbonImmutable::parse('2026-11-01'));
+
+        $this->assertSame('2026-11-01', $invoice->issue_date->toDateString());
+        $this->assertSame('2026-11-01', $invoice->due_date->toDateString());
+    }
+
     public function test_first_invoice_is_prorated_from_install_date(): void
     {
         $customer = $this->customer(['installed_at' => '2026-11-16']);

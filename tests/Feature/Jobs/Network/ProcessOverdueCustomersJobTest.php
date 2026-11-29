@@ -16,6 +16,22 @@ class ProcessOverdueCustomersJobTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_customer_with_zero_due_days_is_isolated_right_after_the_billing_day(): void
+    {
+        Queue::fake([IsolateCustomerJob::class]);
+
+        $customer = Customer::factory()->create(['due_days' => 0]);
+        Invoice::factory()->for($customer)->create(['issue_date' => '2026-11-29', 'due_date' => '2026-11-29', 'status' => InvoiceStatus::Unpaid]);
+
+        $this->travelTo('2026-11-29 00:30');
+        (new ProcessOverdueCustomersJob)->handle();
+        Queue::assertNotPushed(IsolateCustomerJob::class);
+
+        $this->travelTo('2026-11-30 00:30');
+        (new ProcessOverdueCustomersJob)->handle();
+        Queue::assertPushed(IsolateCustomerJob::class, fn ($job) => $job->customer->is($customer));
+    }
+
     public function test_dispatches_isolation_for_overdue_customers_outside_promise_period(): void
     {
         $this->travelTo('2026-11-15');

@@ -32,7 +32,7 @@ class RouterImportController extends Controller
             'mappings.*.package' => ['nullable', 'string', 'regex:/^(new|\d+)$/'],
             'mappings.*.price' => ['nullable', 'integer', 'min:0'],
             'billing_day' => ['required', 'integer', 'between:1,31'],
-            'due_days' => ['required', 'integer', 'between:1,60'],
+            'due_days' => ['required', 'integer', 'between:0,60'],
             'bill_from' => ['required', 'in:next_cycle,now'],
         ]);
 

@@ -208,8 +208,8 @@ export default function CustomerForm({ customer, routers, packages, odps }: Prop
                                 <Input value="Mengikuti tanggal pasang" disabled />
                             </Field>
                         )}
-                        <Field label="Jatuh tempo (hari)" error={form.errors.due_days} hint="Setelah invoice terbit.">
-                            <Input type="number" min={1} max={60} value={form.data.due_days} onChange={set('due_days')} required />
+                        <Field label="Jatuh tempo (hari)" error={form.errors.due_days} hint="Setelah invoice terbit. 0 = jatuh tempo di hari terbit, isolir tepat lewat tengah malam setelahnya.">
+                            <Input type="number" min={0} max={60} value={form.data.due_days} onChange={set('due_days')} required />
                         </Field>
                         <Field label="Status layanan" error={form.errors.status}>
                             <Select value={form.data.status} onChange={set('status')}>

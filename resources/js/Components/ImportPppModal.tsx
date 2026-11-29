@@ -156,7 +156,7 @@ export function ImportPppModal({ router, onClose }: Props) {
                                 <Input type="number" min={1} max={31} value={form.data.billing_day} onChange={(event) => form.setData('billing_day', event.target.value)} />
                             </Field>
                             <Field label="Jatuh tempo (hari)" error={errors.due_days}>
-                                <Input type="number" min={1} max={60} value={form.data.due_days} onChange={(event) => form.setData('due_days', event.target.value)} />
+                                <Input type="number" min={0} max={60} value={form.data.due_days} onChange={(event) => form.setData('due_days', event.target.value)} />
                             </Field>
                             <Field label="Mulai ditagih" error={errors.bill_from}>
                                 <Select value={form.data.bill_from} onChange={(event) => form.setData('bill_from', event.target.value)}>
