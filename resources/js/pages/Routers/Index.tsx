@@ -27,6 +27,7 @@ type RouterRow = {
     use_ssl: boolean;
     username: string;
     isolir_profile: string;
+    hotspot_login_url: string | null;
     status: string;
     last_checked_at: string | null;
     last_error: string | null;
@@ -36,7 +37,7 @@ type RouterRow = {
     hotspot_profiles_count: number;
 };
 
-const emptyForm = { name: '', host: '', api_port: '8728', use_ssl: false, username: '', password: '', isolir_profile: 'ISOLIR', notes: '' };
+const emptyForm = { name: '', host: '', api_port: '8728', use_ssl: false, username: '', password: '', isolir_profile: 'ISOLIR', hotspot_login_url: '', notes: '' };
 
 export default function RoutersIndex({ routers, search }: { routers: Paginated<RouterRow>; search: string }) {
     const sort = useServerSort();
@@ -94,6 +95,7 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
             username: router.username,
             password: '',
             isolir_profile: router.isolir_profile,
+            hotspot_login_url: router.hotspot_login_url ?? '',
             notes: router.notes ?? '',
         });
         form.clearErrors();
@@ -241,6 +243,9 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
                     <div className="flex items-end pb-2">
                         <Checkbox label="Gunakan API-SSL" checked={form.data.use_ssl} onChange={(checked) => form.setData('use_ssl', checked)} />
                     </div>
+                    <Field label="URL login hotspot (untuk QR voucher)" error={form.errors.hotspot_login_url} hint="Alamat yang dibuka pelanggan dari dalam WiFi hotspot, mis. http://10.5.50.1/login atau http://wifi.teslatech/login. Bukan IP API/VPN router." className="sm:col-span-2">
+                        <Input value={form.data.hotspot_login_url} onChange={(event) => form.setData('hotspot_login_url', event.target.value)} placeholder="http://10.5.50.1/login" />
+                    </Field>
                     <Field label="Catatan" error={form.errors.notes} className="sm:col-span-2">
                         <Textarea value={form.data.notes} onChange={(event) => form.setData('notes', event.target.value)} />
                     </Field>

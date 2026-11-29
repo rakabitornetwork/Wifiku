@@ -38,6 +38,7 @@ class RouterRequest extends FormRequest
             'username' => ['required', 'string', 'max:255'],
             'password' => [$router ? 'nullable' : 'required', 'string', 'max:255'],
             'isolir_profile' => ['required', 'string', 'max:255'],
+            'hotspot_login_url' => ['nullable', 'url', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }

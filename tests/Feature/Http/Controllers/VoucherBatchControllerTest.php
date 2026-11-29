@@ -112,13 +112,24 @@ class VoucherBatchControllerTest extends TestCase
         );
     }
 
-    public function test_print_page_falls_back_to_router_host_for_login_url(): void
+    public function test_print_page_prefers_router_login_url_over_global_setting(): void
     {
         $batch = VoucherBatch::factory()->create();
-        $batch->router->update(['host' => '10.9.9.1']);
+        $batch->router->update(['hotspot_login_url' => 'http://10.5.50.1/login']);
+        Setting::create(['group' => 'hotspot', 'key' => 'login_url', 'value' => 'http://wifi.local/login']);
 
         $this->actingAs($this->admin())->get("/hotspot/batches/{$batch->id}/print")->assertInertia(
-            fn (Assert $page) => $page->where('loginUrl', 'http://10.9.9.1/login'),
+            fn (Assert $page) => $page->where('loginUrl', 'http://10.5.50.1/login'),
+        );
+    }
+
+    public function test_print_page_never_uses_router_api_host_as_login_url(): void
+    {
+        $batch = VoucherBatch::factory()->create();
+        $batch->router->update(['host' => '31.57.178.91']);
+
+        $this->actingAs($this->admin())->get("/hotspot/batches/{$batch->id}/print")->assertInertia(
+            fn (Assert $page) => $page->where('loginUrl', null),
         );
     }
 

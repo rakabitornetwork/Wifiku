@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
-#[Fillable(['name', 'host', 'api_port', 'use_ssl', 'username', 'password', 'isolir_profile', 'webhook_token', 'status', 'last_checked_at', 'offline_since', 'last_error', 'notes'])]
+#[Fillable(['name', 'host', 'api_port', 'use_ssl', 'username', 'password', 'isolir_profile', 'hotspot_login_url', 'webhook_token', 'status', 'last_checked_at', 'offline_since', 'last_error', 'notes'])]
 #[Hidden(['password', 'webhook_token'])]
 class Router extends Model
 {
@@ -25,7 +25,7 @@ class Router extends Model
      *
      * @var list<string>
      */
-    protected array $audited = ['name', 'host', 'api_port', 'use_ssl', 'username', 'isolir_profile', 'notes'];
+    protected array $audited = ['name', 'host', 'api_port', 'use_ssl', 'username', 'isolir_profile', 'hotspot_login_url', 'notes'];
 
     public static function auditName(): string
     {

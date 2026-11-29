@@ -126,7 +126,7 @@ class VoucherBatchController extends Controller
      */
     public function print(VoucherBatch $batch, SettingService $settings): Response
     {
-        $batch->load(['router:id,name,host', 'hotspotProfile:id,name,price,validity_minutes', 'reseller:id,name,phone']);
+        $batch->load(['router:id,name,host,hotspot_login_url', 'hotspotProfile:id,name,price,validity_minutes', 'reseller:id,name,phone']);
 
         return Inertia::render('Print/Vouchers', [
             'batch' => $batch->only(['id', 'batch_code', 'status']) + [
@@ -136,7 +136,7 @@ class VoucherBatchController extends Controller
             'contact' => $batch->reseller !== null
                 ? ['label' => 'Agen', 'name' => $batch->reseller->name, 'phone' => $batch->reseller->phone]
                 : ['label' => 'CS', 'name' => null, 'phone' => $settings->get('company', 'cs_whatsapp')],
-            'loginUrl' => $settings->get('hotspot', 'login_url') ?: 'http://'.$batch->router->host.'/login',
+            'loginUrl' => $batch->router->hotspot_login_url ?: ($settings->get('hotspot', 'login_url') ?: null),
             'vouchers' => $batch->vouchers()->orderBy('id')->get(['id', 'code', 'password']),
         ]);
     }

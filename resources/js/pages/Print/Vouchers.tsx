@@ -12,7 +12,7 @@ type Props = {
     };
     company: string;
     contact: { label: string; name: string | null; phone: string | null };
-    loginUrl: string;
+    loginUrl: string | null;
     vouchers: { id: number; code: string; password: string }[];
 };
 
@@ -37,7 +37,11 @@ function readLayout(): Layout {
 }
 
 /** URL auto-login hotspot MikroTik: tempel kode ke halaman /login lewat query string. */
-function autoLoginUrl(loginUrl: string, code: string, password: string): string {
+function autoLoginUrl(loginUrl: string | null, code: string, password: string): string {
+    if (loginUrl === null) {
+        return code;
+    }
+
     try {
         const url = new URL(loginUrl);
         url.searchParams.set('username', code);
@@ -178,6 +182,11 @@ export default function PrintVouchers({ batch, company, contact, loginUrl, vouch
             <style>{`${pageCss[layout]} @media print { .no-print { display: none !important; } body { background: #fff !important; } .voucher { break-inside: avoid; } .a4-sheet { box-shadow: none !important; } .thermal-card { break-after: page; } }`}</style>
 
             <div className="no-print sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b bg-white/95 px-4 py-3 backdrop-blur">
+                {loginUrl === null && (
+                    <div className="w-full rounded-md bg-amber-100 px-3 py-2 text-xs text-amber-900">
+                        URL login hotspot belum diisi, jadi QR hanya berisi kode voucher. Isi di menu Router (Edit &gt; URL login hotspot), mis. http://10.5.50.1/login.
+                    </div>
+                )}
                 <div className="mr-auto text-sm">
                     <span className="font-semibold">{batch.batch_code}</span>
                     <span className="num text-neutral-500">
