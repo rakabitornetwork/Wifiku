@@ -1,12 +1,12 @@
 import { Link, router } from '@inertiajs/react';
 import { ArrowLeft, Printer } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { DeleteVouchersButton } from '@/Components/DeleteVouchersButton';
 import { HotspotTabs } from '@/Components/HotspotTabs';
 import { PageHeader } from '@/Components/PageHeader';
 import { StatusBadge } from '@/Components/ui/Badge';
-import { buttonClass } from '@/Components/ui/Button';
+import { Button, buttonClass } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { Select } from '@/Components/ui/Field';
 import { Pagination } from '@/Components/ui/Pagination';
@@ -22,6 +22,7 @@ type Props = {
         quantity: number;
         generated_count: number;
         status: string;
+        router_id: number;
         router: { name: string };
         server: string | null;
         hotspot_profile: { name: string; price: number; validity_minutes: number };
@@ -37,6 +38,51 @@ const printLayouts = [
     { layout: 'thermal80', label: 'Thermal 80mm' },
     { layout: 'thermal58', label: 'Thermal 58mm' },
 ];
+
+/** Pilih Hotspot Server untuk batch lama tanpa server, supaya QR cetak memakai IP login VLAN yang benar. */
+function AssignServer({ batch }: { batch: Props['batch'] }) {
+    const [servers, setServers] = useState<string[]>([]);
+    const [server, setServer] = useState('');
+    const [error, setError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        fetch(`/hotspot/routers/${batch.router_id}/servers`, { headers: { Accept: 'application/json' } })
+            .then(async (response) => {
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error ?? 'Gagal membaca server hotspot.');
+                }
+
+                setServers(data.servers);
+            })
+            .catch((exception: Error) => setError(exception.message));
+    }, [batch.router_id]);
+
+    return (
+        <Card className="mb-4 flex flex-wrap items-center gap-3 p-4 text-sm">
+            <span className="mr-auto">
+                Batch ini belum punya server hotspot, jadi QR cetak tidak tahu alamat login VLAN-nya.
+                {error && <span className="block text-destructive">{error}</span>}
+            </span>
+            <Select className="sm:w-56" value={server} onChange={(event) => setServer(event.target.value)} disabled={servers.length === 0}>
+                <option value="">Pilih server hotspot</option>
+                {servers.map((name) => (
+                    <option key={name} value={name}>
+                        {name}
+                    </option>
+                ))}
+            </Select>
+            <Button
+                disabled={server === '' || saving}
+                onClick={() => router.patch(`/hotspot/batches/${batch.id}/server`, { server }, { preserveScroll: true, onStart: () => setSaving(true), onFinish: () => setSaving(false) })}
+            >
+                Simpan server
+            </Button>
+        </Card>
+    );
+}
 
 export default function BatchShow({ batch, stats, vouchers, status }: Props) {
     const sort = useServerSort();
@@ -70,6 +116,8 @@ export default function BatchShow({ batch, stats, vouchers, status }: Props) {
                 }
             />
             <HotspotTabs />
+
+            {!batch.server && !inProgress && <AssignServer batch={batch} />}
 
             <div className="mb-4 grid gap-4 md:grid-cols-3">
                 <Card className="p-5 md:col-span-2">

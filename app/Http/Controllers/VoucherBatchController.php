@@ -87,6 +87,44 @@ class VoucherBatchController extends Controller
     }
 
     /**
+     * Isi Hotspot Server pada batch lama yang dibuat tanpa server ("all"), agar QR cetak memakai alamat login
+     * hotspot yang benar. Hanya mengubah catatan batch: user voucher di router tidak disentuh, jadi tetap berlaku
+     * di semua server. Batch yang sudah terikat server ditolak karena user-nya di router terikat ke server itu.
+     */
+    public function updateServer(Request $request, VoucherBatch $batch): RedirectResponse
+    {
+        $validated = $request->validate(['server' => ['required', 'string', 'max:100']]);
+
+        if (filled($batch->server)) {
+            Toast::error("Batch ini sudah terikat ke server {$batch->server}; user voucher di router terikat ke server itu.");
+
+            return back();
+        }
+
+        try {
+            $servers = MikrotikService::forRouter($batch->router)->hotspotServers();
+        } catch (MikrotikConnectionException|MikrotikCommandException $exception) {
+            Toast::error("Gagal membaca router: {$exception->getMessage()}");
+
+            return back();
+        }
+
+        if (! in_array($validated['server'], $servers, true)) {
+            Toast::error("Server {$validated['server']} tidak ada di router {$batch->router->name}.");
+
+            return back();
+        }
+
+        $batch->update(['server' => $validated['server']]);
+
+        activity('Voucher')->causedBy($request->user())->withProperties(['batch' => $batch->batch_code, 'server' => $validated['server']])->log("Atur server hotspot batch {$batch->batch_code}");
+
+        Toast::success("Server batch {$batch->batch_code} diatur ke {$validated['server']}. Cetak ulang untuk QR yang benar.");
+
+        return back();
+    }
+
+    /**
      * Hapus voucher satu batch dari router dan database. Voucher terpakai hanya ikut terhapus bila diminta.
      */
     public function destroyVouchers(Request $request, VoucherBatch $batch): RedirectResponse

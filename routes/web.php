@@ -248,6 +248,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('profiles', HotspotProfileController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('resellers', ResellerController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('batches', VoucherBatchController::class)->only(['index', 'create', 'store', 'show']);
+        Route::patch('batches/{batch}/server', [VoucherBatchController::class, 'updateServer'])->name('batches.server.update');
         Route::delete('batches/{batch}/vouchers', [VoucherBatchController::class, 'destroyVouchers'])->name('batches.vouchers.destroy');
         Route::delete('routers/{router}/vouchers', [VoucherBatchController::class, 'destroyRouterVouchers'])->name('routers.vouchers.destroy');
         Route::get('batches/{batch}/print', [VoucherBatchController::class, 'print'])->name('batches.print');

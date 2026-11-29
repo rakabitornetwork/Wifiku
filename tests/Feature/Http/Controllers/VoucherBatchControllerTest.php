@@ -164,6 +164,46 @@ class VoucherBatchControllerTest extends TestCase
         );
     }
 
+    public function test_assigns_hotspot_server_to_batch_without_server(): void
+    {
+        $batch = VoucherBatch::factory()->create(['server' => null]);
+        $this->fakeRouterOs($batch->router)->seed('/ip/hotspot', ['name' => 'hs-vlan-resa', 'profile' => 'hsprof4']);
+
+        $this->actingAs($this->admin())->patch("/hotspot/batches/{$batch->id}/server", ['server' => 'hs-vlan-resa'])->assertRedirect();
+
+        $this->assertSame('hs-vlan-resa', $batch->fresh()->server);
+    }
+
+    public function test_rejects_server_that_does_not_exist_on_router(): void
+    {
+        $batch = VoucherBatch::factory()->create(['server' => null]);
+        $this->fakeRouterOs($batch->router)->seed('/ip/hotspot', ['name' => 'hs-vlan-resa', 'profile' => 'hsprof4']);
+
+        $this->actingAs($this->admin())->patch("/hotspot/batches/{$batch->id}/server", ['server' => 'hs-salah'])->assertRedirect();
+
+        $this->assertNull($batch->fresh()->server);
+    }
+
+    public function test_does_not_change_server_of_batch_already_bound_to_a_server(): void
+    {
+        $batch = VoucherBatch::factory()->create(['server' => 'hs-vlan-hs']);
+        $this->fakeRouterOs($batch->router)->seed('/ip/hotspot', ['name' => 'hs-vlan-resa', 'profile' => 'hsprof4']);
+
+        $this->actingAs($this->admin())->patch("/hotspot/batches/{$batch->id}/server", ['server' => 'hs-vlan-resa'])->assertRedirect();
+
+        $this->assertSame('hs-vlan-hs', $batch->fresh()->server);
+    }
+
+    public function test_server_stays_empty_when_router_is_unreachable(): void
+    {
+        $batch = VoucherBatch::factory()->create(['server' => null]);
+        $this->fakeRouterOs($batch->router)->failWith = new MikrotikConnectionException('timeout');
+
+        $this->actingAs($this->admin())->patch("/hotspot/batches/{$batch->id}/server", ['server' => 'hs-vlan-resa'])->assertRedirect();
+
+        $this->assertNull($batch->fresh()->server);
+    }
+
     public function test_print_page_never_uses_router_api_host_as_login_url(): void
     {
         $batch = VoucherBatch::factory()->create();
