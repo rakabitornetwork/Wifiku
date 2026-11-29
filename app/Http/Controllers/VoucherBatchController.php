@@ -20,6 +20,7 @@ use App\Services\Voucher\VoucherCodeGenerator;
 use App\Support\Toast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -193,10 +194,18 @@ class VoucherBatchController extends Controller
         }
 
         try {
-            return MikrotikService::forRouter($batch->router)->hotspotLoginUrl($batch->server);
-        } catch (MikrotikConnectionException|MikrotikCommandException) {
+            $url = MikrotikService::forRouter($batch->router)->hotspotLoginUrl($batch->server);
+        } catch (MikrotikConnectionException|MikrotikCommandException $exception) {
+            Log::warning("Alamat login hotspot batch {$batch->batch_code} gagal dibaca dari router {$batch->router->name}: {$exception->getMessage()}");
+
             return null;
         }
+
+        if ($url === null) {
+            Log::warning("Server hotspot {$batch->server} (batch {$batch->batch_code}) tidak ditemukan atau tidak punya alamat di router {$batch->router->name}.");
+        }
+
+        return $url;
     }
 
     /**

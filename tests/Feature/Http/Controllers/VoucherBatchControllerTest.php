@@ -13,6 +13,7 @@ use App\Models\VoucherBatch;
 use App\Services\Mikrotik\MikrotikConnectionException;
 use App\Services\Settings\SettingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CreatesUsers;
@@ -202,6 +203,17 @@ class VoucherBatchControllerTest extends TestCase
         $this->actingAs($this->admin())->patch("/hotspot/batches/{$batch->id}/server", ['server' => 'hs-vlan-resa'])->assertRedirect();
 
         $this->assertNull($batch->fresh()->server);
+    }
+
+    public function test_print_page_logs_warning_when_login_address_cannot_be_read(): void
+    {
+        Log::spy();
+        $batch = VoucherBatch::factory()->create(['server' => 'hs-vlan-resa']);
+        $this->fakeRouterOs($batch->router)->failWith = new MikrotikConnectionException('timeout');
+
+        $this->actingAs($this->admin())->get("/hotspot/batches/{$batch->id}/print")->assertOk();
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message): bool => str_contains($message, 'timeout') && str_contains($message, $batch->batch_code));
     }
 
     public function test_print_page_never_uses_router_api_host_as_login_url(): void
