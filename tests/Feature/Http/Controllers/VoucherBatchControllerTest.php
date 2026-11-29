@@ -7,10 +7,13 @@ use App\Enums\VoucherStatus;
 use App\Jobs\Voucher\GenerateVoucherBatchJob;
 use App\Models\HotspotProfile;
 use App\Models\Reseller;
+use App\Models\Router;
 use App\Models\Setting;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
 use App\Services\Mikrotik\MikrotikConnectionException;
+use App\Services\Mikrotik\RouterOsClient;
+use App\Services\Mikrotik\RouterOsClientFactory;
 use App\Services\Settings\SettingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
@@ -214,6 +217,29 @@ class VoucherBatchControllerTest extends TestCase
         $this->actingAs($this->admin())->get("/hotspot/batches/{$batch->id}/print")->assertOk();
 
         Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message): bool => str_contains($message, 'timeout') && str_contains($message, $batch->batch_code));
+    }
+
+    public function test_print_page_connects_with_full_router_credentials(): void
+    {
+        $batch = VoucherBatch::factory()->create(['server' => 'hs-vlan-resa']);
+        $batch->router->update(['username' => 'api-user', 'api_port' => 1928]);
+        $seen = [];
+        $inner = $this->app->make(RouterOsClientFactory::class);
+        $this->app->instance(RouterOsClientFactory::class, new class($inner, $seen) extends RouterOsClientFactory
+        {
+            public function __construct(private readonly RouterOsClientFactory $inner, private array &$seen) {}
+
+            public function make(Router $router): RouterOsClient
+            {
+                $this->seen = ['username' => $router->username, 'port' => $router->api_port];
+
+                return $this->inner->make($router);
+            }
+        });
+
+        $this->actingAs($this->admin())->get("/hotspot/batches/{$batch->id}/print")->assertOk();
+
+        $this->assertSame(['username' => 'api-user', 'port' => 1928], $seen);
     }
 
     public function test_print_page_never_uses_router_api_host_as_login_url(): void

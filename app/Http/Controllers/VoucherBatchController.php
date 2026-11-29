@@ -168,7 +168,7 @@ class VoucherBatchController extends Controller
      */
     public function print(VoucherBatch $batch, SettingService $settings): Response
     {
-        $batch->load(['router:id,name,host,hotspot_login_url', 'hotspotProfile:id,name,price,validity_minutes', 'reseller:id,name,phone']);
+        $batch->load(['router', 'hotspotProfile:id,name,price,validity_minutes', 'reseller:id,name,phone']);
 
         return Inertia::render('Print/Vouchers', [
             'batch' => $batch->only(['id', 'batch_code', 'status']) + [
