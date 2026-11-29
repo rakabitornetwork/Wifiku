@@ -108,6 +108,27 @@ step "Cache konfigurasi, route, dan view"
 step "Memuat ulang queue worker"
 "$PHP_BIN" artisan queue:restart
 
+step "Memuat ulang PHP-FPM (membersihkan OPcache agar kode baru dipakai)"
+# OPcache milik proses web tidak terlihat dari CLI: tanpa reload, web bisa tetap menjalankan kode lama.
+# VPS bisa menjalankan beberapa versi PHP-FPM sekaligus, jadi semua layanan aktif di-reload.
+# Layanan bisa ditentukan sendiri: PHP_FPM_SERVICE="php8.4-fpm php8.6-fpm" ./deploy.sh. Gagal tidak menghentikan deploy.
+FPM_SERVICES="${PHP_FPM_SERVICE:-}"
+if [ -z "$FPM_SERVICES" ] && command -v systemctl >/dev/null 2>&1; then
+    FPM_SERVICES="$(systemctl list-units --type=service --state=active --no-legend 'php*-fpm.service' 2>/dev/null | awk '{print $1}' | sed 's/\.service$//' | tr '\n' ' ')"
+fi
+
+if [ -z "${FPM_SERVICES// /}" ]; then
+    echo "Layanan PHP-FPM tidak ditemukan. Reload manual (root): systemctl reload php<versi>-fpm" >&2
+fi
+
+for FPM_SERVICE in $FPM_SERVICES; do
+    if systemctl reload "$FPM_SERVICE" 2>/dev/null || sudo -n systemctl reload "$FPM_SERVICE" 2>/dev/null; then
+        echo "Reload $FPM_SERVICE berhasil."
+    else
+        echo "Tidak bisa reload $FPM_SERVICE (butuh root). Jalankan manual: sudo systemctl reload $FPM_SERVICE" >&2
+    fi
+done
+
 step "Izin folder"
 chmod -R ug+rwX storage bootstrap/cache 2>/dev/null || true
 
