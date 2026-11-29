@@ -6,6 +6,7 @@ use App\Jobs\Notification\SendTelegramMessageJob;
 use App\Models\Customer;
 use App\Models\Outage;
 use App\Models\Router;
+use App\Models\Voucher;
 use App\Models\WhatsappMessage;
 use App\Services\Settings\SettingService;
 use Carbon\CarbonInterface;
@@ -173,6 +174,29 @@ class TelegramNotifier
             $seconds < 3600 => '±'.(int) round($seconds / 60).' menit',
             default => '±'.intdiv($seconds, 3600).' jam '.(int) round($seconds % 3600 / 60).' menit',
         };
+    }
+
+    /**
+     * Voucher dipakai untuk pertama kali (login pertama di hotspot): satu pesan per voucher.
+     */
+    public function voucherActivated(Voucher $voucher): void
+    {
+        $voucher->loadMissing(['router:id,name', 'hotspotProfile:id,name,price', 'voucherBatch:id,batch_code,server,reseller_id', 'voucherBatch.reseller:id,name']);
+        $batch = $voucher->voucherBatch;
+
+        $this->send('alert_voucher', collect([
+            '🎟 VOUCHER DIPAKAI',
+            '━━━━━━━━━━━━━━━━━━',
+            "🔖 Kode: {$voucher->code}",
+            $voucher->hotspotProfile ? "📦 Paket: {$voucher->hotspotProfile->name} (Rp ".number_format((float) $voucher->price, 0, ',', '.').')' : null,
+            "📡 Router: {$voucher->router->name}".($batch?->server ? " · {$batch->server}" : ''),
+            $batch ? "🗂 Batch: {$batch->batch_code}" : null,
+            $batch?->reseller ? "🤝 Agen: {$batch->reseller->name}" : null,
+            $voucher->mac_address ? "💻 MAC: {$voucher->mac_address}" : null,
+            '',
+            '🕐 Dipakai: '.$this->now(),
+            $voucher->expires_at ? '⏳ Berlaku sampai: '.$this->time($voucher->expires_at) : null,
+        ])->filter(fn (?string $line): bool => $line !== null)->implode("\n"));
     }
 
     public function outageOpened(Outage $outage): void

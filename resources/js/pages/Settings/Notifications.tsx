@@ -406,6 +406,12 @@ export default function Notifications({
                                 onChange={(on) => setField('telegram.alert_pppoe', on ? '1' : '0')}
                                 hint="Satu pesan per pelanggan; bila 3 atau lebih sekaligus di satu router, diringkas jadi satu pesan. Dicek tiap menit."
                             />
+                            <Toggle
+                                label="Voucher mulai dipakai"
+                                checked={value('telegram.alert_voucher') !== '0'}
+                                onChange={(on) => setField('telegram.alert_voucher', on ? '1' : '0')}
+                                hint="Satu pesan saat voucher dipakai pertama kali: kode, paket, router, agen, dan masa berlakunya."
+                            />
                             <Toggle label="Gangguan ODP baru" checked={value('telegram.alert_outage') !== '0'} onChange={(on) => setField('telegram.alert_outage', on ? '1' : '0')} />
                             <Toggle
                                 label="Pesan WhatsApp gagal"

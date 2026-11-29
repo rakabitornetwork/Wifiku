@@ -6,6 +6,7 @@ use App\Enums\VoucherStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Router;
 use App\Models\Voucher;
+use App\Services\Telegram\TelegramNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -15,7 +16,7 @@ class HotspotLoginWebhookController extends Controller
      * Dipanggil script on-login Hotspot User Profile MikroTik.
      * Login pertama voucher mengaktifkannya dan memulai hitungan masa aktif; login berikutnya diabaikan.
      */
-    public function __invoke(Request $request, Router $router): JsonResponse
+    public function __invoke(Request $request, Router $router, TelegramNotifier $notifier): JsonResponse
     {
         $token = (string) $request->input('token');
 
@@ -39,6 +40,10 @@ class HotspotLoginWebhookController extends Controller
             'expires_at' => now()->addMinutes($voucher->hotspotProfile->validity_minutes),
             'mac_address' => substr((string) $request->input('mac'), 0, 17) ?: null,
         ]);
+
+        if ($activated === 1) {
+            $notifier->voucherActivated($voucher->refresh());
+        }
 
         return response()->json(['success' => true, 'activated' => $activated === 1]);
     }
