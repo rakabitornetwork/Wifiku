@@ -12,6 +12,9 @@ use App\Models\Reseller;
 use App\Models\Router;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
+use App\Services\Mikrotik\MikrotikCommandException;
+use App\Services\Mikrotik\MikrotikConnectionException;
+use App\Services\Mikrotik\MikrotikService;
 use App\Services\Settings\SettingService;
 use App\Services\Voucher\VoucherCodeGenerator;
 use App\Support\Toast;
@@ -136,9 +139,26 @@ class VoucherBatchController extends Controller
             'contact' => $batch->reseller !== null
                 ? ['label' => 'Agen', 'name' => $batch->reseller->name, 'phone' => $batch->reseller->phone]
                 : ['label' => 'CS', 'name' => null, 'phone' => $settings->get('company', 'cs_whatsapp')],
-            'loginUrl' => $batch->router->hotspot_login_url ?: ($settings->get('hotspot', 'login_url') ?: null),
+            'loginUrl' => $this->loginUrlFor($batch) ?? $batch->router->hotspot_login_url ?: ($settings->get('hotspot', 'login_url') ?: null),
             'vouchers' => $batch->vouchers()->orderBy('id')->get(['id', 'code', 'password']),
         ]);
+    }
+
+    /**
+     * Alamat login hotspot sesuai Hotspot Server batch, dibaca dari router. Satu router bisa punya beberapa hotspot
+     * (VLAN) dengan IP berbeda. Null bila batch tanpa server atau router tidak terjangkau.
+     */
+    private function loginUrlFor(VoucherBatch $batch): ?string
+    {
+        if (blank($batch->server)) {
+            return null;
+        }
+
+        try {
+            return MikrotikService::forRouter($batch->router)->hotspotLoginUrl($batch->server);
+        } catch (MikrotikConnectionException|MikrotikCommandException) {
+            return null;
+        }
     }
 
     /**

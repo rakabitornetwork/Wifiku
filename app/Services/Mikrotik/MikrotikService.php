@@ -165,6 +165,26 @@ class MikrotikService
     }
 
     /**
+     * URL halaman login hotspot untuk satu Hotspot Server, mis. http://10.5.50.1/login. Tiap server (VLAN) punya
+     * `hotspot-address` sendiri di Hotspot Server Profile-nya; bila 0.0.0.0 atau kosong dipakai `dns-name`.
+     * Null bila server atau profile-nya tidak ditemukan atau tidak punya alamat.
+     */
+    public function hotspotLoginUrl(string $server): ?string
+    {
+        $profileName = $this->client()->command('/ip/hotspot/print', [], ['name' => $server])[0]['profile'] ?? null;
+
+        if ($profileName === null) {
+            return null;
+        }
+
+        $profile = $this->client()->command('/ip/hotspot/profile/print', [], ['name' => $profileName])[0] ?? [];
+        $address = $profile['hotspot-address'] ?? '';
+        $host = ($address !== '' && $address !== '0.0.0.0') ? $address : ($profile['dns-name'] ?? '');
+
+        return $host === '' ? null : 'http://'.$host.'/login';
+    }
+
+    /**
      * Seluruh Hotspot User Profile di router (untuk impor profil hotspot).
      *
      * @return list<array<string, string>>

@@ -10,16 +10,19 @@ use App\Models\Reseller;
 use App\Models\Setting;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
+use App\Services\Mikrotik\MikrotikConnectionException;
 use App\Services\Settings\SettingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CreatesUsers;
+use Tests\Support\FakesRouterOs;
 use Tests\TestCase;
 
 class VoucherBatchControllerTest extends TestCase
 {
     use CreatesUsers;
+    use FakesRouterOs;
     use RefreshDatabase;
 
     /**
@@ -117,6 +120,44 @@ class VoucherBatchControllerTest extends TestCase
         $batch = VoucherBatch::factory()->create();
         $batch->router->update(['hotspot_login_url' => 'http://10.5.50.1/login']);
         Setting::create(['group' => 'hotspot', 'key' => 'login_url', 'value' => 'http://wifi.local/login']);
+
+        $this->actingAs($this->admin())->get("/hotspot/batches/{$batch->id}/print")->assertInertia(
+            fn (Assert $page) => $page->where('loginUrl', 'http://10.5.50.1/login'),
+        );
+    }
+
+    public function test_print_page_uses_hotspot_address_of_the_batch_server(): void
+    {
+        $batch = VoucherBatch::factory()->create(['server' => 'hs-vlan-resa']);
+        $batch->router->update(['hotspot_login_url' => 'http://10.5.50.1/login']);
+        $fake = $this->fakeRouterOs($batch->router);
+        $fake->seed('/ip/hotspot', ['name' => 'hs-vlan-hs', 'profile' => 'hsprof1']);
+        $fake->seed('/ip/hotspot', ['name' => 'hs-vlan-resa', 'profile' => 'hsprof4']);
+        $fake->seed('/ip/hotspot/profile', ['name' => 'hsprof1', 'hotspot-address' => '10.5.50.1', 'dns-name' => 'hs.sendy']);
+        $fake->seed('/ip/hotspot/profile', ['name' => 'hsprof4', 'hotspot-address' => '10.5.80.1', 'dns-name' => 'hs.resa']);
+
+        $this->actingAs($this->admin())->get("/hotspot/batches/{$batch->id}/print")->assertInertia(
+            fn (Assert $page) => $page->where('loginUrl', 'http://10.5.80.1/login'),
+        );
+    }
+
+    public function test_print_page_uses_dns_name_when_hotspot_address_is_unset(): void
+    {
+        $batch = VoucherBatch::factory()->create(['server' => 'hotspot1']);
+        $fake = $this->fakeRouterOs($batch->router);
+        $fake->seed('/ip/hotspot', ['name' => 'hotspot1', 'profile' => 'default']);
+        $fake->seed('/ip/hotspot/profile', ['name' => 'default', 'hotspot-address' => '0.0.0.0', 'dns-name' => 'isdon.net']);
+
+        $this->actingAs($this->admin())->get("/hotspot/batches/{$batch->id}/print")->assertInertia(
+            fn (Assert $page) => $page->where('loginUrl', 'http://isdon.net/login'),
+        );
+    }
+
+    public function test_print_page_falls_back_to_router_url_when_router_is_unreachable(): void
+    {
+        $batch = VoucherBatch::factory()->create(['server' => 'hs-vlan-resa']);
+        $batch->router->update(['hotspot_login_url' => 'http://10.5.50.1/login']);
+        $this->fakeRouterOs($batch->router)->failWith = new MikrotikConnectionException('timeout');
 
         $this->actingAs($this->admin())->get("/hotspot/batches/{$batch->id}/print")->assertInertia(
             fn (Assert $page) => $page->where('loginUrl', 'http://10.5.50.1/login'),

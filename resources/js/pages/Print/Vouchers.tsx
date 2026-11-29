@@ -184,7 +184,7 @@ export default function PrintVouchers({ batch, company, contact, loginUrl, vouch
             <div className="no-print sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b bg-white/95 px-4 py-3 backdrop-blur">
                 {loginUrl === null && (
                     <div className="w-full rounded-md bg-amber-100 px-3 py-2 text-xs text-amber-900">
-                        URL login hotspot belum diisi, jadi QR hanya berisi kode voucher. Isi di menu Router (Edit &gt; URL login hotspot), mis. http://10.5.50.1/login.
+                        Alamat login hotspot tidak ditemukan, jadi QR hanya berisi kode voucher. Pilih Hotspot Server saat generate batch, atau isi URL login hotspot di menu Router (Edit).
                     </div>
                 )}
                 <div className="mr-auto text-sm">
