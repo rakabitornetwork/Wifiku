@@ -223,7 +223,7 @@ class CustomerNotifier
             return;
         }
 
-        $this->whatsapp->queue($customer->whatsapp, $template['type'], $body, $customer);
+        $this->whatsapp->queue($customer->whatsapp, $template['type'], $body, $customer, immediate: $template['immediate'] ?? false);
     }
 
     /**

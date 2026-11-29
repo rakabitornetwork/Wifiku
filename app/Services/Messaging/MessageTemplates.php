@@ -17,7 +17,7 @@ class MessageTemplates
     public const MAX_LENGTH = 1500;
 
     /**
-     * @var array<string, array{label: string, topic: string|null, type: WhatsappMessageType, icon: string, when: string, editable: bool, placeholders: array<string, string>, required: list<string>, sample: array<string, string>, sample_next?: array<string, string>, default: string}>
+     * @var array<string, array{label: string, topic: string|null, type: WhatsappMessageType, icon: string, when: string, editable: bool, placeholders: array<string, string>, required: list<string>, sample: array<string, string>, sample_next?: array<string, string>, default: string, immediate?: bool}>
      */
     private const DEFINITIONS = [
         'welcome' => [
@@ -82,6 +82,7 @@ class MessageTemplates
             'default' => "Halo {nama},\n\nPembayaran {jumlah} untuk {no_invoice} telah kami terima pada {waktu}.\n{status_tagihan}\nRef: {referensi}\nTerima kasih.",
         ],
         'isolated' => [
+            'immediate' => true,
             'label' => 'Pemberitahuan isolir',
             'topic' => 'isolated',
             'type' => WhatsappMessageType::Isolir,
@@ -94,6 +95,7 @@ class MessageTemplates
             'default' => "Halo {nama},\n\nLayanan internet {perusahaan} Anda sementara diisolir karena tagihan telah melewati jatuh tempo.\nLihat tagihan dan bayar online: {link_bayar}\nLayanan aktif kembali otomatis setelah pembayaran diterima.",
         ],
         'reopened' => [
+            'immediate' => true,
             'label' => 'Layanan aktif kembali',
             'topic' => 'reopened',
             'type' => WhatsappMessageType::Isolir,
@@ -106,6 +108,7 @@ class MessageTemplates
             'default' => "Halo {nama},\n\nLayanan internet {perusahaan} Anda telah aktif kembali. Bila belum tersambung, silakan matikan lalu nyalakan ulang modem.\nTerima kasih.",
         ],
         'extension_granted' => [
+            'immediate' => true,
             'label' => 'Janji Bayar disetujui',
             'topic' => 'extension',
             'type' => WhatsappMessageType::Reminder,
@@ -118,6 +121,7 @@ class MessageTemplates
             'default' => "Halo {nama},\n\nPermintaan perpanjangan pembayaran Anda disetujui. Layanan internet {perusahaan} tetap aktif sampai {sampai_tanggal}.\nTotal tagihan yang harus dilunasi: {total}.\nLihat tagihan dan bayar online: {link_bayar}\nMohon lunasi sebelum tanggal tersebut agar layanan tidak terisolir.",
         ],
         'extension_ending' => [
+            'immediate' => true,
             'label' => 'Janji Bayar hampir berakhir',
             'topic' => 'extension',
             'type' => WhatsappMessageType::Reminder,
@@ -170,7 +174,7 @@ class MessageTemplates
     public function __construct(private readonly SettingService $settings) {}
 
     /**
-     * @return array<string, array{label: string, topic: string|null, type: WhatsappMessageType, icon: string, when: string, editable: bool, placeholders: array<string, string>, required: list<string>, sample: array<string, string>, sample_next?: array<string, string>, default: string}>
+     * @return array<string, array{label: string, topic: string|null, type: WhatsappMessageType, icon: string, when: string, editable: bool, placeholders: array<string, string>, required: list<string>, sample: array<string, string>, sample_next?: array<string, string>, default: string, immediate?: bool}>
      */
     public function definitions(): array
     {
@@ -183,7 +187,7 @@ class MessageTemplates
     }
 
     /**
-     * @return array{label: string, topic: string|null, type: WhatsappMessageType, icon: string, when: string, editable: bool, placeholders: array<string, string>, required: list<string>, sample: array<string, string>, sample_next?: array<string, string>, default: string}
+     * @return array{label: string, topic: string|null, type: WhatsappMessageType, icon: string, when: string, editable: bool, placeholders: array<string, string>, required: list<string>, sample: array<string, string>, sample_next?: array<string, string>, default: string, immediate?: bool}
      */
     public function definition(string $key): array
     {

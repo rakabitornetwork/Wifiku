@@ -20,7 +20,7 @@ class WhatsappNotificationService
     /**
      * Catat pesan di outbox dan antrekan pengirimannya.
      */
-    public function queue(string $phone, WhatsappMessageType $type, string $body, ?Customer $customer = null, bool $sensitive = false): WhatsappMessage
+    public function queue(string $phone, WhatsappMessageType $type, string $body, ?Customer $customer = null, bool $sensitive = false, bool $immediate = false): WhatsappMessage
     {
         $message = WhatsappMessage::create([
             'customer_id' => $customer?->id,
@@ -32,8 +32,8 @@ class WhatsappNotificationService
             'is_sensitive' => $sensitive || in_array($type, [WhatsappMessageType::AccountSecurity, WhatsappMessageType::PasswordReset], true),
         ]);
 
-        // Pesan massal dijadwalkan dengan jeda acak; pesan penting (OTP, balasan bot) langsung dikirim.
-        $slot = $this->pacer->reserve($type);
+        // Pesan massal dijadwalkan dengan jeda acak; pesan penting (OTP, balasan bot, atau yang ditandai $immediate) langsung dikirim.
+        $slot = $immediate ? null : $this->pacer->reserve($type);
 
         if ($slot !== null) {
             $message->update(['scheduled_at' => $slot]);

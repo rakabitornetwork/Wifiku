@@ -4,8 +4,11 @@ namespace Tests\Feature\Services\Whatsapp;
 
 use App\Enums\WhatsappMessageType;
 use App\Jobs\Notification\SendWhatsappMessageJob;
+use App\Models\Customer;
+use App\Models\Invoice;
 use App\Models\WhatsappMessage;
 use App\Services\Settings\SettingService;
+use App\Services\Whatsapp\CustomerNotifier;
 use App\Services\Whatsapp\WhatsappNotificationService;
 use App\Services\Whatsapp\WhatsappPacer;
 use Carbon\CarbonImmutable;
@@ -37,6 +40,35 @@ class WhatsappPacerTest extends TestCase
         foreach ([WhatsappMessageType::AccountSecurity, WhatsappMessageType::PasswordReset, WhatsappMessageType::Chat, WhatsappMessageType::Test] as $type) {
             $this->assertNull($this->pacer()->reserve($type));
         }
+    }
+
+    public function test_critical_customer_messages_skip_the_random_delay_but_reminders_do_not(): void
+    {
+        Queue::fake();
+        $customer = Customer::factory()->create(['whatsapp' => '6281234567890']);
+        $notifier = $this->app->make(CustomerNotifier::class);
+
+        $notifier->isolated($customer);
+        $notifier->reopened($customer);
+        $notifier->extensionGranted($customer, CarbonImmutable::parse('2026-12-15'), 150000);
+        $notifier->extensionEnding($customer, 150000);
+        $notifier->loginCode($customer->whatsapp, '123456', 10);
+
+        $this->assertSame(5, WhatsappMessage::count());
+        $this->assertSame(0, WhatsappMessage::whereNotNull('scheduled_at')->count());
+        Queue::assertPushed(SendWhatsappMessageJob::class, 5);
+        Queue::assertPushed(SendWhatsappMessageJob::class, fn ($job) => $job->delay === null);
+    }
+
+    public function test_other_customer_reminders_are_still_paced(): void
+    {
+        Queue::fake();
+        $customer = Customer::factory()->create(['whatsapp' => '6281234567890']);
+        $invoice = Invoice::factory()->for($customer)->create();
+
+        $this->app->make(CustomerNotifier::class)->invoiceIssued($invoice);
+
+        $this->assertSame(1, WhatsappMessage::whereNotNull('scheduled_at')->count());
     }
 
     public function test_pacing_can_be_turned_off(): void
