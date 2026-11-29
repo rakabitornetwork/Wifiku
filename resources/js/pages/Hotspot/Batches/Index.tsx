@@ -77,6 +77,7 @@ export default function BatchesIndex({ batches, routers, routerId, routerStats }
                                     <SortTh column="batch_code" state={sort}>Kode batch</SortTh>
                                     <SortTh column="profile" state={sort}>Profil</SortTh>
                                     <SortTh column="router" state={sort}>Router</SortTh>
+                                    <SortTh column="server" state={sort}>Server</SortTh>
                                     <SortTh column="reseller" state={sort}>Reseller</SortTh>
                                     <SortTh column="vouchers" state={sort}>Voucher</SortTh>
                                     <SortTh column="used" state={sort}>Terpakai</SortTh>
@@ -93,10 +94,8 @@ export default function BatchesIndex({ batches, routers, routerId, routerStats }
                                             </Link>
                                         </Td>
                                         <Td>{batch.hotspot_profile.name}</Td>
-                                        <Td>
-                                            {batch.router.name}
-                                            <span className="text-muted-foreground"> · {batch.server ?? 'all'}</span>
-                                        </Td>
+                                        <Td>{batch.router.name}</Td>
+                                        <Td>{batch.server ?? <span className="text-muted-foreground">all</span>}</Td>
                                         <Td>{batch.reseller?.name ?? <span className="text-muted-foreground">-</span>}</Td>
                                         <Td className="num">
                                             {batch.generated_count}/{batch.quantity}

@@ -105,7 +105,7 @@ export default function BatchShow({ batch, stats, vouchers, status }: Props) {
         <>
             <PageHeader
                 title={`Batch ${batch.batch_code}`}
-                description={`${batch.hotspot_profile.name} · ${batch.router.name} (server ${batch.server ?? 'all'}) · ${formatRupiah(batch.hotspot_profile.price)} / ${formatDuration(batch.hotspot_profile.validity_minutes)}${batch.reseller ? ` · Reseller ${batch.reseller.name}` : ''}`}
+                description={`${batch.hotspot_profile.name} · ${batch.router.name} · server ${batch.server ?? 'all'} · ${formatRupiah(batch.hotspot_profile.price)} / ${formatDuration(batch.hotspot_profile.validity_minutes)}${batch.reseller ? ` · Reseller ${batch.reseller.name}` : ''}`}
                 actions={
                     <div className="flex gap-2">
                         <DeleteVouchersButton url={`/hotspot/batches/${batch.id}/vouchers`} label="Hapus voucher" title={`Hapus voucher batch ${batch.batch_code}?`} stats={stats} disabled={inProgress} />

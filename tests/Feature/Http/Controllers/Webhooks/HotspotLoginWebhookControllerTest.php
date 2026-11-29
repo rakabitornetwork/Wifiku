@@ -59,7 +59,10 @@ class HotspotLoginWebhookControllerTest extends TestCase
 
         Queue::assertPushed(SendTelegramMessageJob::class, fn ($job) => str_contains($job->text, 'VOUCHER DIPAKAI')
             && str_contains($job->text, 'WF1234')
-            && str_contains($job->text, 'AA:BB:CC:DD:EE:FF'));
+            && str_contains($job->text, 'AA:BB:CC:DD:EE:FF')
+            && str_contains($job->text, '⏱ Masa aktif: 1 hari')
+            && str_contains($job->text, '🌐 Server: ')
+            && ! str_contains($job->text, ' · '));
     }
 
     public function test_later_logins_do_not_send_another_notification(): void

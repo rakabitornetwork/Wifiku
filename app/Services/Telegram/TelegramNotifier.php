@@ -181,22 +181,36 @@ class TelegramNotifier
      */
     public function voucherActivated(Voucher $voucher): void
     {
-        $voucher->loadMissing(['router:id,name', 'hotspotProfile:id,name,price', 'voucherBatch:id,batch_code,server,reseller_id', 'voucherBatch.reseller:id,name']);
+        $voucher->loadMissing(['router:id,name', 'hotspotProfile:id,name,validity_minutes', 'voucherBatch:id,batch_code,server,reseller_id', 'voucherBatch.reseller:id,name']);
         $batch = $voucher->voucherBatch;
+        $profile = $voucher->hotspotProfile;
 
         $this->send('alert_voucher', collect([
             '🎟 VOUCHER DIPAKAI',
             '━━━━━━━━━━━━━━━━━━',
             "🔖 Kode: {$voucher->code}",
-            $voucher->hotspotProfile ? "📦 Paket: {$voucher->hotspotProfile->name} (Rp ".number_format((float) $voucher->price, 0, ',', '.').')' : null,
-            "📡 Router: {$voucher->router->name}".($batch?->server ? " · {$batch->server}" : ''),
+            $profile ? "📦 Paket: {$profile->name}" : null,
+            '💰 Harga: Rp '.number_format((float) $voucher->price, 0, ',', '.'),
+            $profile ? '⏱ Masa aktif: '.$this->minutesLabel((int) $profile->validity_minutes) : null,
+            '',
+            "📡 Router: {$voucher->router->name}",
+            '🌐 Server: '.($batch?->server ?: 'semua server'),
             $batch ? "🗂 Batch: {$batch->batch_code}" : null,
             $batch?->reseller ? "🤝 Agen: {$batch->reseller->name}" : null,
-            $voucher->mac_address ? "💻 MAC: {$voucher->mac_address}" : null,
+            $voucher->mac_address ? "💻 Perangkat (MAC): {$voucher->mac_address}" : null,
             '',
             '🕐 Dipakai: '.$this->now(),
             $voucher->expires_at ? '⏳ Berlaku sampai: '.$this->time($voucher->expires_at) : null,
         ])->filter(fn (?string $line): bool => $line !== null)->implode("\n"));
+    }
+
+    private function minutesLabel(int $minutes): string
+    {
+        return match (true) {
+            $minutes % 1440 === 0 && $minutes >= 1440 => intdiv($minutes, 1440).' hari',
+            $minutes % 60 === 0 && $minutes >= 60 => intdiv($minutes, 60).' jam',
+            default => $minutes.' menit',
+        };
     }
 
     public function outageOpened(Outage $outage): void

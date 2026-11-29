@@ -217,6 +217,7 @@ class VoucherBatchController extends Controller
             'batch_code' => 'batch_code',
             'profile' => fn () => HotspotProfile::query()->select('name')->whereColumn('hotspot_profiles.id', 'voucher_batches.hotspot_profile_id'),
             'router' => fn () => Router::query()->select('name')->whereColumn('routers.id', 'voucher_batches.router_id'),
+            'server' => 'server',
             'reseller' => fn () => Reseller::query()->select('name')->whereColumn('resellers.id', 'voucher_batches.reseller_id'),
             'vouchers' => 'vouchers_count',
             'used' => 'used_count',
