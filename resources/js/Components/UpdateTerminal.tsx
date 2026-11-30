@@ -135,7 +135,8 @@ function CommandBlock({ step, canStart, user, host, tick, onEntered }: BlockProp
 
 /**
  * Popup yang meniru GNOME Terminal di Ubuntu (headerbar Yaru, latar aubergine, prompt bawaan bash) untuk
- * menampilkan progres pembaruan aplikasi.
+ * menampilkan progres pembaruan aplikasi. Jendelanya berukuran tetap (sekitar 24 baris, mengecil di layar pendek) dan
+ * isinya menggulir di dalam, seperti terminal sungguhan, sehingga kotak tidak membesar atau bergeser tiap baris baru.
  */
 export function UpdateTerminal({ open, status, steps, error, user, host, onClose }: Props) {
     const body = useRef<HTMLDivElement>(null);
@@ -211,7 +212,7 @@ export function UpdateTerminal({ open, status, steps, error, user, host, onClose
 
                 <div
                     ref={body}
-                    className="min-h-72 flex-1 overflow-auto px-2 py-1.5 text-[14px] leading-[1.3]"
+                    className="h-[27rem] max-h-[calc(85vh-2.75rem)] overflow-x-hidden overflow-y-auto overscroll-contain px-2 py-1.5 text-[14px] leading-[1.3]"
                     style={{ backgroundColor: palette.background, color: palette.foreground, fontFamily: "'Ubuntu Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace" }}
                 >
                     {visible.map((step, index) => (
