@@ -1,0 +1,1 @@
+import{p as e}from"./jsx-runtime-Dym_DvOk.js";function t(){let t=e().props.auth?.user.permissions??[];return e=>t.includes(e)}export{t};
