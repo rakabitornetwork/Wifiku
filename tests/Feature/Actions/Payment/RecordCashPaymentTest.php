@@ -7,6 +7,7 @@ use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Invoice;
+use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -56,5 +57,25 @@ class RecordCashPaymentTest extends TestCase
         $this->expectException(ValidationException::class);
 
         $this->app->make(RecordCashPayment::class)->handle($invoice, 1000, User::factory()->create());
+    }
+
+    public function test_rereads_outstanding_under_lock_so_a_stale_invoice_cannot_be_paid_twice(): void
+    {
+        $cashier = User::factory()->create();
+        $invoice = Invoice::factory()->create(['total' => 200000, 'amount_paid' => 0, 'status' => InvoiceStatus::Unpaid]);
+        $staleCopy = Invoice::findOrFail($invoice->id);
+
+        // Ketukan pertama melunasi invoice; ketukan kedua masih membawa salinan invoice yang dimuat sebelum lunas.
+        $this->app->make(RecordCashPayment::class)->handle($invoice, 200000, $cashier);
+
+        try {
+            $this->app->make(RecordCashPayment::class)->handle($staleCopy, 200000, $cashier);
+            $this->fail('Pembayaran kedua seharusnya ditolak.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('amount', $exception->errors());
+        }
+
+        $this->assertSame(1, Payment::count());
+        $this->assertSame(200000, $invoice->fresh()->amount_paid);
     }
 }
