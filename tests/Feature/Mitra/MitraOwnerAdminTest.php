@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Mitra;
 
+use App\Actions\Customer\AssignCustomerMitra;
 use App\Actions\Payment\ApplyPayment;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
@@ -12,6 +13,7 @@ use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CreatesUsers;
 use Tests\TestCase;
@@ -419,5 +421,53 @@ class MitraOwnerAdminTest extends TestCase
         $toast = session('inertia.flash_data')['toast'] ?? null;
         $this->assertSame('error', $toast['type'] ?? null);
         $this->assertStringContainsString('invoice aktivasi belum terbit', $toast['message']);
+    }
+
+    public function test_customers_cannot_be_assigned_to_a_deactivated_mitra(): void
+    {
+        Queue::fake();
+        $inactive = $this->mitra();
+        $inactive->update(['is_active' => false]);
+        $customer = Customer::factory()->create();
+        $owner = $this->owner();
+
+        $this->actingAs($owner)->put("/customers/{$customer->id}", $this->customerPayload($customer, ['mitra_id' => $inactive->id]))->assertSessionHasErrors('mitra_id');
+        $this->post('/customers', $this->customerPayload($customer, ['pppoe_username' => 'baru.user', 'pppoe_password' => 'rahasia-pppoe', 'mitra_id' => $inactive->id]))->assertSessionHasErrors('mitra_id');
+        $this->post('/customers/move-owner', ['ids' => [$customer->id], 'mitra_id' => $inactive->id])->assertSessionHasErrors('mitra_id');
+
+        $this->assertNull($customer->refresh()->mitra_id);
+        $this->assertSame(1, Customer::count());
+    }
+
+    public function test_customer_of_a_deactivated_mitra_can_still_be_edited_or_moved_away(): void
+    {
+        Queue::fake();
+        $inactive = $this->mitra();
+        $customer = Customer::factory()->create(['mitra_id' => $inactive->id]);
+        $inactive->update(['is_active' => false]);
+        $owner = $this->owner();
+
+        $this->actingAs($owner)->put("/customers/{$customer->id}", $this->customerPayload($customer, ['name' => 'Nama Baru', 'mitra_id' => $inactive->id]))->assertSessionHasNoErrors();
+        $this->assertSame('Nama Baru', $customer->refresh()->name);
+        $this->assertSame($inactive->id, $customer->mitra_id);
+
+        $this->post('/customers/move-owner', ['ids' => [$customer->id], 'mitra_id' => null])->assertSessionHasNoErrors();
+        $this->assertNull($customer->refresh()->mitra_id);
+    }
+
+    public function test_assign_action_rejects_a_deactivated_mitra(): void
+    {
+        $inactive = $this->mitra();
+        $inactive->update(['is_active' => false]);
+        $customer = Customer::factory()->create();
+
+        try {
+            app(AssignCustomerMitra::class)->handle($customer, $inactive);
+            $this->fail('Mitra nonaktif seharusnya ditolak.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('mitra_id', $exception->errors());
+        }
+
+        $this->assertNull($customer->refresh()->mitra_id);
     }
 }

@@ -189,6 +189,10 @@ class CustomerController extends Controller
             return back()->withErrors(['mitra_id' => 'Pemilik harus berupa pengguna dengan role Mitra.']);
         }
 
+        if ($mitra !== null && ! $mitra->is_active) {
+            return back()->withErrors(['mitra_id' => AssignCustomerMitra::INACTIVE_MITRA_MESSAGE]);
+        }
+
         $query = ($validated['select_all'] ?? false)
             ? $this->filteredQuery($request)
             : Customer::query()->whereIn('id', $validated['ids']);
@@ -223,11 +227,13 @@ class CustomerController extends Controller
     }
 
     /**
+     * Semua mitra (termasuk nonaktif agar pemilik pelanggan lama tetap tampil); mitra nonaktif ditandai pada namanya.
+     *
      * @return list<array{id: int, name: string}>
      */
     private function mitraOptions(): array
     {
-        return User::role(Permissions::MITRA_ROLE)->orderBy('name')->get(['id', 'name'])->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name])->all();
+        return User::role(Permissions::MITRA_ROLE)->orderBy('name')->get(['id', 'name', 'is_active'])->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->is_active ? $user->name : "{$user->name} (nonaktif)"])->all();
     }
 
     /**

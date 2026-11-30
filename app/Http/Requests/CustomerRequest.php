@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Actions\Customer\AssignCustomerMitra;
 use App\Enums\BillingCycle;
 use App\Enums\CustomerStatus;
 use App\Models\Customer;
@@ -86,10 +87,26 @@ class CustomerRequest extends FormRequest
             return [];
         }
 
+        /** @var Customer|null $customer */
+        $customer = $this->route('customer');
+
         return [
-            'mitra_id' => ['nullable', 'integer', 'exists:users,id', function (string $attribute, mixed $value, Closure $fail): void {
-                if ($value !== null && ! User::find($value)?->isMitra()) {
+            'mitra_id' => ['nullable', 'integer', 'exists:users,id', function (string $attribute, mixed $value, Closure $fail) use ($customer): void {
+                if ($value === null) {
+                    return;
+                }
+
+                $mitra = User::find($value);
+
+                if (! $mitra?->isMitra()) {
                     $fail('Pemilik harus berupa pengguna dengan role Mitra.');
+
+                    return;
+                }
+
+                // Pelanggan yang sudah milik mitra nonaktif tetap bisa disunting tanpa harus dipindahkan dulu.
+                if (! $mitra->is_active && (int) $value !== $customer?->mitra_id) {
+                    $fail(AssignCustomerMitra::INACTIVE_MITRA_MESSAGE);
                 }
             }],
         ];
