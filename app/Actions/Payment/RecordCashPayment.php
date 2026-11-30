@@ -37,6 +37,7 @@ class RecordCashPayment
             'amount' => $amount,
             'status' => PaymentStatus::Pending,
             'received_by' => $cashier->id,
+            'mitra_id' => $invoice->customer?->mitra_id,
         ]);
 
         $this->applyPayment->handle($payment);

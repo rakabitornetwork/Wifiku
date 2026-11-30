@@ -12,6 +12,7 @@ import { Banknote, PiggyBank, TrendingDown, TrendingUp } from 'lucide-react';
 type Report = {
     month: string;
     revenue: { billing: number; billing_by_method: Record<string, number>; vouchers: number; total: number };
+    mitra_cash: number;
     expenses: { total: number; by_category: { name: string; type: string; amount: number }[] };
     net_profit: number;
     margin: number | null;
@@ -71,6 +72,12 @@ export default function ProfitLoss({ report, trend }: { report: Report; trend: T
                             </tr>
                         </tbody>
                     </Table>
+                    {report.mitra_cash > 0 && (
+                        <div className="flex items-center justify-between border-t border-dashed px-4 py-3 text-sm text-muted-foreground">
+                            <span>Uang tunai diterima mitra (bukan pendapatan)</span>
+                            <span className="num">{formatRupiah(report.mitra_cash)}</span>
+                        </div>
+                    )}
                 </Card>
 
                 <Card>

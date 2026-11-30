@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 class ProfitLossReport
 {
     /**
-     * @return array{month: string, revenue: array{billing: int, billing_by_method: array<string, int>, vouchers: int, total: int}, expenses: array{total: int, by_category: list<array{name: string, type: string, amount: int}>}, net_profit: int, margin: float|null}
+     * @return array{month: string, revenue: array{billing: int, billing_by_method: array<string, int>, vouchers: int, total: int}, mitra_cash: int, expenses: array{total: int, by_category: list<array{name: string, type: string, amount: int}>}, net_profit: int, margin: float|null}
      */
     public function forMonth(CarbonImmutable $month): array
     {
@@ -27,11 +27,18 @@ class ProfitLossReport
         $byMethod = Payment::query()
             ->where('status', PaymentStatus::Paid)
             ->whereBetween('paid_at', [$start, $end])
+            ->whereNull('mitra_id')
             ->selectRaw('method, sum(amount) as total')
             ->groupBy('method')
             ->pluck('total', 'method')
             ->map(fn (mixed $total): int => (int) $total)
             ->all();
+
+        $mitraCash = (int) Payment::query()
+            ->where('status', PaymentStatus::Paid)
+            ->whereBetween('paid_at', [$start, $end])
+            ->whereNotNull('mitra_id')
+            ->sum('amount');
 
         $billing = array_sum($byMethod);
         $vouchers = (int) Voucher::query()
@@ -55,6 +62,7 @@ class ProfitLossReport
         return [
             'month' => $start->format('Y-m'),
             'revenue' => ['billing' => $billing, 'billing_by_method' => $byMethod, 'vouchers' => $vouchers, 'total' => $revenue],
+            'mitra_cash' => $mitraCash,
             'expenses' => ['total' => $expenseTotal, 'by_category' => $categories],
             'net_profit' => $revenue - $expenseTotal,
             'margin' => $revenue > 0 ? round(($revenue - $expenseTotal) / $revenue * 100, 1) : null,
