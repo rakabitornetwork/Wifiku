@@ -71,6 +71,29 @@ class Customer extends Model
     }
 
     /**
+     * Kontak mitra pemilik pelanggan untuk halaman publik dan bot; null bila pelanggan bukan milik mitra.
+     * Pelanggan mitra membayar tunai ke mitra, jadi pembayaran online tidak ditawarkan.
+     *
+     * @return array{name: string, whatsapp_url: string|null}|null
+     */
+    public function mitraContact(): ?array
+    {
+        if ($this->mitra_id === null || $this->mitra === null) {
+            return null;
+        }
+
+        $number = preg_replace('/\D+/', '', (string) $this->mitra->phone);
+        $number = str_starts_with($number, '0') ? '62'.substr($number, 1) : $number;
+
+        return [
+            'name' => $this->mitra->name,
+            'whatsapp_url' => $number !== ''
+                ? 'https://wa.me/'.$number.'?text='.rawurlencode("Halo, saya pelanggan {$this->customer_code}. Saya ingin membayar tagihan internet.")
+                : null,
+        ];
+    }
+
+    /**
      * Pelanggan milik mitra tertentu.
      *
      * @param  Builder<Customer>  $query

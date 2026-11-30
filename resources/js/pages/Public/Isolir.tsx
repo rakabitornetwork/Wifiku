@@ -3,6 +3,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 import { MessageCircle } from 'lucide-react';
 
+import { MitraCashNotice, type MitraContact } from '@/Components/MitraCashNotice';
 import { useBrand } from '@/Components/BrandLogo';
 import { PortalShell, panel } from '@/Components/PortalShell';
 import { Badge } from '@/Components/ui/Badge';
@@ -19,10 +20,11 @@ type Props = {
     invoices: { invoice_number: string; period_start: string; period_end: string; due_date: string; total: number; outstanding: number; status: string; is_overdue: boolean }[];
     outstanding: number;
     payment: { available: boolean; channels: PaymentChannel[] };
+    mitra: MitraContact | null;
     whatsappUrl: string | null;
 };
 
-export default function Isolir({ title, message, customer, invoices, outstanding, payment, whatsappUrl }: Props) {
+export default function Isolir({ title, message, customer, invoices, outstanding, payment, mitra, whatsappUrl }: Props) {
     const brand = useBrand();
     const isolated = customer.status === 'isolated';
     const form = useForm({ invoice_number: invoices[0]?.invoice_number ?? '', channel: payment.channels[0]?.code ?? '' });
@@ -92,8 +94,10 @@ export default function Isolir({ title, message, customer, invoices, outstanding
 
                     {invoices.length > 0 && (
                         <Card className={panel}>
-                            <CardHeader title="Bayar sekarang" description="QRIS atau Virtual Account" />
-                            {payment.available ? (
+                            <CardHeader title={mitra ? 'Cara pembayaran' : 'Bayar sekarang'} description={mitra ? 'Tunai melalui mitra' : 'QRIS atau Virtual Account'} />
+                            {mitra ? (
+                                <MitraCashNotice mitra={mitra} />
+                            ) : payment.available ? (
                                 <form onSubmit={pay} className="space-y-3 p-5">
                                     {invoices.length > 1 && (
                                         <Field label="Invoice yang dibayar" error={form.errors.invoice_number}>

@@ -114,6 +114,7 @@ class DashboardWidgets
     {
         $rows = Invoice::query()
             ->whereNotNull('customer_id')
+            ->whereDoesntHave('customer', fn ($query) => $query->whereNotNull('mitra_id'))
             ->where('status', '!=', InvoiceStatus::Cancelled)
             ->whereBetween('issue_date', [$now->startOfMonth()->toDateString(), $now->endOfMonth()->toDateString()])
             ->selectRaw('count(*) as invoices, coalesce(sum(total), 0) as billed, coalesce(sum(amount_paid), 0) as collected')
@@ -135,7 +136,7 @@ class DashboardWidgets
     /**
      * Tagihan lewat jatuh tempo yang paling lama menunggak.
      *
-     * @return array{count: int, total: int, items: list<array{invoice_number: string, customer: string, customer_code: string, outstanding: int, days_late: int}>}
+     * @return array{count: int, total: int, items: list<array{invoice_number: string, customer: string, customer_code: string, outstanding: int, days_late: int, mitra: string|null}>}
      */
     private function overdue(CarbonImmutable $now): array
     {
@@ -147,7 +148,7 @@ class DashboardWidgets
         $summary = $query()->selectRaw('count(*) as total, coalesce(sum(total - amount_paid), 0) as outstanding')->first();
 
         $items = $query()
-            ->with('customer:id,name,customer_code')
+            ->with('customer:id,name,customer_code,mitra_id', 'customer.mitra:id,name')
             ->orderBy('due_date')
             ->limit(6)
             ->get(['id', 'invoice_number', 'customer_id', 'due_date', 'total', 'amount_paid'])
@@ -157,6 +158,7 @@ class DashboardWidgets
                 'customer_code' => $invoice->customer?->customer_code ?? '-',
                 'outstanding' => max(0, $invoice->total - $invoice->amount_paid),
                 'days_late' => (int) $invoice->due_date->startOfDay()->diffInDays($now->startOfDay()),
+                'mitra' => $invoice->customer?->mitra?->name,
             ])->all();
 
         return ['count' => (int) $summary->total, 'total' => (int) $summary->outstanding, 'items' => $items];
@@ -165,7 +167,7 @@ class DashboardWidgets
     /**
      * Tagihan yang jatuh tempo hari ini sampai 3 hari ke depan, belum lunas.
      *
-     * @return array{count: int, total: int, items: list<array{invoice_number: string, customer: string, outstanding: int, due_in_days: int}>}
+     * @return array{count: int, total: int, items: list<array{invoice_number: string, customer: string, outstanding: int, due_in_days: int, mitra: string|null}>}
      */
     private function upcoming(CarbonImmutable $now): array
     {
@@ -178,7 +180,7 @@ class DashboardWidgets
         $summary = $query()->selectRaw('count(*) as total, coalesce(sum(total - amount_paid), 0) as outstanding')->first();
 
         $items = $query()
-            ->with('customer:id,name')
+            ->with('customer:id,name,mitra_id', 'customer.mitra:id,name')
             ->orderBy('due_date')
             ->limit(6)
             ->get(['id', 'invoice_number', 'customer_id', 'due_date', 'total', 'amount_paid'])
@@ -187,6 +189,7 @@ class DashboardWidgets
                 'customer' => $invoice->customer?->name ?? '-',
                 'outstanding' => max(0, $invoice->total - $invoice->amount_paid),
                 'due_in_days' => (int) $now->startOfDay()->diffInDays($invoice->due_date->startOfDay(), false),
+                'mitra' => $invoice->customer?->mitra?->name,
             ])->all();
 
         return ['count' => (int) $summary->total, 'total' => (int) $summary->outstanding, 'items' => $items];

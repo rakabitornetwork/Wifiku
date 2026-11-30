@@ -314,6 +314,7 @@ class ChatBot
     {
         $outstanding = $unpaid->sum(fn (Invoice $invoice): int => max(0, $invoice->total - $invoice->amount_paid));
         $payUrl = route('isolir.show', $customer->customer_code);
+        $mitra = $customer->mitraContact();
 
         $lines = ["🧾 Tagihan {$customer->name} ({$customer->customer_code})", 'Layanan: '.$this->statusLabel($customer), ''];
 
@@ -328,7 +329,9 @@ class ChatBot
             }
 
             $lines[] = '';
-            $lines[] = "💳 Bayar online (QRIS / Virtual Account):\n{$payUrl}";
+            $lines[] = $mitra === null
+                ? "💳 Bayar online (QRIS / Virtual Account):\n{$payUrl}"
+                : "💵 Pembayaran tunai melalui {$mitra['name']}".($mitra['whatsapp_url'] !== null ? ": {$mitra['whatsapp_url']}" : '');
         }
 
         if ($paid !== null) {
@@ -336,7 +339,12 @@ class ChatBot
             $lines[] = "🧾 Pembayaran terakhir: {$paid->invoice_number}, lunas ".($paid->paid_at?->format('d/m/Y') ?? '-');
         }
 
-        $buttons = $unpaid->isEmpty() ? [] : [[['label' => '💳 Bayar sekarang', 'url' => $payUrl]]];
+        $buttons = match (true) {
+            $unpaid->isEmpty() => [],
+            $mitra === null => [[['label' => '💳 Bayar sekarang', 'url' => $payUrl]]],
+            $mitra['whatsapp_url'] !== null => [[['label' => "💬 Hubungi {$mitra['name']}", 'url' => $mitra['whatsapp_url']]]],
+            default => [],
+        };
 
         return new ChatReply(implode("\n", $lines), [...$buttons, [['label' => '📋 Menu', 'data' => 'menu']]]);
     }

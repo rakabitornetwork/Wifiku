@@ -3,6 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { AlertTriangle, ArrowDown, ArrowUp, Check, Copy, Eye, EyeOff, MessageCircle, RefreshCw, Smartphone } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 
+import { MitraCashNotice, type MitraContact } from '@/Components/MitraCashNotice';
 import { PortalShell, panel } from '@/Components/PortalShell';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
@@ -31,6 +32,7 @@ type Props = {
     usage: Usage;
     outstanding: number;
     payment: { available: boolean; channels: PaymentChannel[] };
+    mitra: MitraContact | null;
     onu: Onu | null;
     hasMultipleAccounts: boolean;
     canChangeWifi: boolean;
@@ -126,7 +128,7 @@ function WifiPassword({ password, loading }: { password: string | null | undefin
     );
 }
 
-function BillingCard({ invoices, outstanding, payment }: Pick<Props, 'invoices' | 'outstanding' | 'payment'>) {
+function BillingCard({ invoices, outstanding, payment, mitra }: Pick<Props, 'invoices' | 'outstanding' | 'payment' | 'mitra'>) {
     const unpaid = invoices.filter((invoice) => invoice.status !== 'paid');
     const form = useForm({ invoice_number: unpaid[0]?.invoice_number ?? '', channel: payment.channels[0]?.code ?? '' });
 
@@ -170,7 +172,13 @@ function BillingCard({ invoices, outstanding, payment }: Pick<Props, 'invoices' 
                 </ul>
             )}
 
-            {unpaid.length > 0 && payment.available && (
+            {unpaid.length > 0 && mitra && (
+                <div className="mt-3 border-t border-slate-100 dark:border-white/10">
+                    <MitraCashNotice mitra={mitra} />
+                </div>
+            )}
+
+            {unpaid.length > 0 && !mitra && payment.available && (
                 <form onSubmit={pay} className="mt-3 space-y-4 border-t border-slate-100 pt-5 dark:border-white/10">
                     {unpaid.length > 1 && (
                         <Field label="Bayar tagihan" error={form.errors.invoice_number}>
@@ -365,7 +373,7 @@ function HeroStat({ label, children }: { label: string; children: React.ReactNod
     );
 }
 
-export default function Dashboard({ company, customer, invoices, usage, outstanding, payment, onu, hasMultipleAccounts, canChangeWifi, whatsappUrl }: Props) {
+export default function Dashboard({ company, customer, invoices, usage, outstanding, payment, mitra, onu, hasMultipleAccounts, canChangeWifi, whatsappUrl }: Props) {
     const [live, setLive] = useState<Live | null>(null);
     const [loading, setLoading] = useState(false);
 
@@ -453,7 +461,7 @@ export default function Dashboard({ company, customer, invoices, usage, outstand
                 {/* Seluler: Tagihan, Status ONU, lalu WiFi berurutan. Desktop: Tagihan + WiFi menumpuk di kiri, Status ONU memanjang di kanan. */}
                 <div className="grid items-start gap-5 lg:grid-cols-[5fr_7fr] lg:gap-6">
                     <div className="lg:col-start-1 lg:row-start-1">
-                        <BillingCard invoices={invoices} outstanding={outstanding} payment={payment} />
+                        <BillingCard invoices={invoices} outstanding={outstanding} payment={payment} mitra={mitra} />
                     </div>
                     <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
                         <OnuCard onu={onu} live={live} loading={loading} refresh={() => void load()} />

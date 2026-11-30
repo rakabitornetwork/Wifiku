@@ -10,8 +10,8 @@ export type UsageRow = { name: string; code: string | null; router: string | nul
 export type Widgets = {
     finance?: { trend: { month: string; revenue: number; expenses: number; net_profit: number }[]; current: { revenue: number; expenses: number; net_profit: number }; revenue_change: number | null };
     collection?: { billed: number; collected: number; invoices: number; paid_invoices: number; percent: number };
-    overdue?: { count: number; total: number; items: { invoice_number: string; customer: string; customer_code: string; outstanding: number; days_late: number }[] };
-    upcoming?: { count: number; total: number; items: { invoice_number: string; customer: string; outstanding: number; due_in_days: number }[] };
+    overdue?: { count: number; total: number; items: { invoice_number: string; customer: string; customer_code: string; outstanding: number; days_late: number; mitra: string | null }[] };
+    upcoming?: { count: number; total: number; items: { invoice_number: string; customer: string; outstanding: number; due_in_days: number; mitra: string | null }[] };
     pppoe_offline?: { tracked: number; offline: number; routers: { name: string; offline: number; tracked: number }[]; items: { name: string; code: string; router: string | null; since: string | null }[] };
     usage_ranking?: Record<'day' | 'week' | 'month', { idle: number; top: UsageRow[]; bottom: UsageRow[] }>;
     voucher_today?: { count: number; revenue: number; yesterday_revenue: number; revenue_change: number | null; top_profiles: { name: string; count: number }[] };
@@ -232,7 +232,10 @@ export function OverdueWidget({ data }: { data: NonNullable<Widgets['overdue']> 
                             <li key={item.invoice_number} className="row-in flex items-center justify-between gap-3 px-6 py-3 text-sm">
                                 <div className="min-w-0">
                                     <div className="truncate font-semibold">{item.customer}</div>
-                                    <div className="num truncate text-xs text-muted-foreground">{item.invoice_number}</div>
+                                    <div className="num truncate text-xs text-muted-foreground">
+                                        {item.invoice_number}
+                                        {item.mitra && <span className="ml-1.5 font-sans font-medium text-indigo-600 dark:text-indigo-400">· Mitra {item.mitra}</span>}
+                                    </div>
                                 </div>
                                 <div className="shrink-0 text-right">
                                     <div className="num font-semibold">{compactRupiah(item.outstanding)}</div>
@@ -363,7 +366,10 @@ export function UpcomingWidget({ data }: { data: NonNullable<Widgets['upcoming']
                             <li key={item.invoice_number} className="row-in flex items-center justify-between gap-3 px-6 py-3 text-sm">
                                 <div className="min-w-0">
                                     <div className="truncate font-semibold">{item.customer}</div>
-                                    <div className="num truncate text-xs text-muted-foreground">{item.invoice_number}</div>
+                                    <div className="num truncate text-xs text-muted-foreground">
+                                        {item.invoice_number}
+                                        {item.mitra && <span className="ml-1.5 font-sans font-medium text-indigo-600 dark:text-indigo-400">· Mitra {item.mitra}</span>}
+                                    </div>
                                 </div>
                                 <div className="shrink-0 text-right">
                                     <div className="num font-semibold">{compactRupiah(item.outstanding)}</div>

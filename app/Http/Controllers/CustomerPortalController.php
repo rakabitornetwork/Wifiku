@@ -37,7 +37,9 @@ class CustomerPortalController extends Controller
     {
         $customer = $this->customer($request);
         $asset = $onu->assetFor($customer);
-        $gateway = PaymentGateway::where('is_active', true)->orderBy('sort_order')->first();
+        $customer->loadMissing('mitra:id,name,phone');
+        $mitra = $customer->mitraContact();
+        $gateway = $mitra === null ? PaymentGateway::where('is_active', true)->orderBy('sort_order')->first() : null;
         $csNumber = preg_replace('/\D+/', '', (string) $settings->get('company', 'cs_whatsapp'));
 
         $invoices = Invoice::query()
@@ -96,6 +98,7 @@ class CustomerPortalController extends Controller
                 'available' => $gateway !== null && ! empty($gateway->enabled_channels),
                 'channels' => PaymentChannelCatalog::options($gateway?->enabled_channels),
             ],
+            'mitra' => $mitra,
             'onu' => $asset === null ? null : [
                 'brand' => $asset->brand,
                 'model' => $asset->model,

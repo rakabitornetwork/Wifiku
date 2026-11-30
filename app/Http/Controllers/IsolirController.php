@@ -19,7 +19,8 @@ class IsolirController extends Controller
      */
     public function __invoke(Customer $customer, SettingService $settings): Response
     {
-        $customer->load('package:id,name');
+        $customer->load('package:id,name', 'mitra:id,name,phone');
+        $mitra = $customer->mitraContact();
 
         $invoices = Invoice::query()
             ->where('customer_id', $customer->id)
@@ -37,7 +38,7 @@ class IsolirController extends Controller
                 'is_overdue' => $invoice->due_date->isPast(),
             ]);
 
-        $gateway = PaymentGateway::where('is_active', true)->orderBy('sort_order')->first();
+        $gateway = $mitra === null ? PaymentGateway::where('is_active', true)->orderBy('sort_order')->first() : null;
         $csNumber = preg_replace('/\D+/', '', (string) $settings->get('company', 'cs_whatsapp'));
 
         return Inertia::render('Public/Isolir', [
@@ -56,6 +57,7 @@ class IsolirController extends Controller
                 'available' => $gateway !== null && ! empty($gateway->enabled_channels),
                 'channels' => PaymentChannelCatalog::options($gateway?->enabled_channels),
             ],
+            'mitra' => $mitra,
             'whatsappUrl' => $csNumber !== ''
                 ? 'https://wa.me/'.$csNumber.'?text='.rawurlencode("Halo, saya pelanggan {$customer->customer_code}. Mohon bantuan terkait layanan internet saya.")
                 : null,
