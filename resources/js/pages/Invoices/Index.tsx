@@ -217,15 +217,16 @@ export default function InvoicesIndex({
                                                             "partial") && (
                                                         <Button
                                                             variant="success"
-                                                            size="sm"
+                                                            size="icon"
                                                             onClick={() =>
                                                                 openPayment(
                                                                     invoice,
                                                                 )
                                                             }
+                                                            aria-label="Bayar tunai"
+                                                            title="Bayar tunai"
                                                         >
-                                                            <Banknote className="size-3.5" />{" "}
-                                                            Bayar tunai
+                                                            <Banknote className="size-4" />
                                                         </Button>
                                                     )}
                                                 {canCollect && invoice.customer && (invoice.status === "unpaid" || invoice.status === "partial") && (
