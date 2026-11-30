@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { Activity, ArrowDown, ArrowUp, CalendarClock, FilePlus2, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Activity, ArrowDown, ArrowUp, CalendarClock, FilePlus2, MessageCircle, Pencil, Plus, Trash2, UserCog } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { ConfirmDelete } from '@/Components/ConfirmDelete';
@@ -9,7 +9,7 @@ import { ManualInvoiceModal } from '@/Components/ManualInvoiceModal';
 import { ManualWhatsappModal } from '@/Components/ManualWhatsappModal';
 import { PaymentExtensionModal } from '@/Components/PaymentExtensionModal';
 import { SearchInput } from '@/Components/SearchInput';
-import { StatusBadge } from '@/Components/ui/Badge';
+import { Badge, StatusBadge } from '@/Components/ui/Badge';
 import { Button, buttonClass } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { Select } from '@/Components/ui/Field';
@@ -34,27 +34,33 @@ type CustomerRow = {
     router: { name: string } | null;
     package: { name: string } | null;
     odp: { name: string } | null;
+    mitra: { id: number; name: string } | null;
     usage: { download: number; upload: number };
 };
 
 type Props = {
     customers: Paginated<CustomerRow>;
     routers: { id: number; name: string }[];
-    filters: { search: string; status: string; router_id: string; kontak: string; sort: string; direction: 'asc' | 'desc' };
+    mitras: { id: number; name: string }[];
+    can_assign_mitra: boolean;
+    filters: { pemilik: string; search: string; status: string; router_id: string; kontak: string; sort: string; direction: 'asc' | 'desc' };
 };
 
-export default function CustomersIndex({ customers, routers, filters }: Props) {
+export default function CustomersIndex({ customers, routers, mitras, can_assign_mitra, filters }: Props) {
     const [selected, setSelected] = useState<number[]>([]);
     const [selectAll, setSelectAll] = useState(false);
     const [confirming, setConfirming] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [movingOpen, setMovingOpen] = useState(false);
+    const [moving, setMoving] = useState(false);
+    const [moveTarget, setMoveTarget] = useState('');
     const [live, setLive] = useState<{ id: number; name: string; usage: { download: number; upload: number } } | null>(null);
 
     // Pilihan hanya berlaku untuk halaman dan filter yang sedang dilihat.
     useEffect(() => {
         setSelected([]);
         setSelectAll(false);
-    }, [customers.current_page, filters.search, filters.status, filters.router_id]);
+    }, [customers.current_page, filters.search, filters.status, filters.router_id, filters.pemilik]);
 
     const pageIds = customers.data.map((customer) => customer.id);
     const pageSelected = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
@@ -70,9 +76,29 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
         setSelectAll(false);
     };
 
+    const selectionData = () => (selectAll ? { select_all: true, search: filters.search || undefined, status: filters.status || undefined, router_id: filters.router_id || undefined, kontak: filters.kontak || undefined, pemilik: filters.pemilik || undefined } : { ids: selected });
+
+    const moveSelected = () =>
+        router.post(
+            '/customers/move-owner',
+            { ...selectionData(), mitra_id: moveTarget || null },
+            {
+                preserveScroll: true,
+                onStart: () => setMoving(true),
+                onFinish: () => {
+                    setMoving(false);
+                    setMovingOpen(false);
+                },
+                onSuccess: () => {
+                    setSelected([]);
+                    setSelectAll(false);
+                },
+            },
+        );
+
     const deleteSelected = () =>
         router.delete('/customers', {
-            data: selectAll ? { select_all: true, search: filters.search || undefined, status: filters.status || undefined, router_id: filters.router_id || undefined, kontak: filters.kontak || undefined } : { ids: selected },
+            data: selectionData(),
             preserveScroll: true,
             onStart: () => setDeleting(true),
             onFinish: () => {
@@ -85,7 +111,7 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
             },
         });
 
-    const applyFilter = (key: 'status' | 'router_id' | 'kontak', value: string) =>
+    const applyFilter = (key: 'status' | 'router_id' | 'kontak' | 'pemilik', value: string) =>
         router.get('/customers', { ...filters, [key]: value || undefined, search: filters.search || undefined, sort: filters.sort || undefined, direction: filters.sort ? filters.direction : undefined, page: undefined }, { preserveState: true, replace: true });
 
     const sort = useServerSort();
@@ -108,7 +134,7 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
 
             <Card>
                 <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
-                    <SearchInput value={filters.search} placeholder="Cari nama, kode, username, WhatsApp..." extra={{ status: filters.status || undefined, router_id: filters.router_id || undefined, kontak: filters.kontak || undefined, sort: filters.sort || undefined, direction: filters.sort ? filters.direction : undefined }} />
+                    <SearchInput value={filters.search} placeholder="Cari nama, kode, username, WhatsApp..." extra={{ pemilik: filters.pemilik || undefined, status: filters.status || undefined, router_id: filters.router_id || undefined, kontak: filters.kontak || undefined, sort: filters.sort || undefined, direction: filters.sort ? filters.direction : undefined }} />
                     <Select className="sm:w-44" value={filters.status} onChange={(event) => applyFilter('status', event.target.value)} aria-label="Filter status">
                         <option value="">Semua status</option>
                         <option value="active">Aktif</option>
@@ -124,6 +150,15 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
                         {routers.map((item) => (
                             <option key={item.id} value={item.id}>
                                 {item.name}
+                            </option>
+                        ))}
+                    </Select>
+                    <Select className="sm:w-48" value={filters.pemilik} onChange={(event) => applyFilter('pemilik', event.target.value)} aria-label="Filter pemilik">
+                        <option value="">Semua pemilik</option>
+                        <option value="saya">Milik Owner</option>
+                        {mitras.map((item) => (
+                            <option key={item.id} value={item.id}>
+                                Mitra {item.name}
                             </option>
                         ))}
                     </Select>
@@ -147,6 +182,11 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
                             <Button variant="outline" size="sm" onClick={() => togglePage(false)}>
                                 Batal pilih
                             </Button>
+                            {can_assign_mitra && (
+                                <Button variant="secondary" size="sm" onClick={() => setMovingOpen(true)}>
+                                    <UserCog className="size-3.5" /> Pindah pemilik
+                                </Button>
+                            )}
                             <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>
                                 <Trash2 className="size-3.5" /> Hapus terpilih
                             </Button>
@@ -189,7 +229,14 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
                                             />
                                         </Td>
                                         <Td className="num text-muted-foreground">{customer.customer_code}</Td>
-                                        <Td className="font-medium">{customer.name}</Td>
+                                        <Td className="font-medium">
+                                            {customer.name}
+                                            {customer.mitra && (
+                                                <Badge tone="blue" className="ml-2">
+                                                    Mitra {customer.mitra.name}
+                                                </Badge>
+                                            )}
+                                        </Td>
                                         <Td className="num text-muted-foreground">{customer.whatsapp || '-'}</Td>
                                         <Td className="num">{customer.pppoe_username}</Td>
                                         <Td>{customer.package?.name}</Td>
@@ -259,6 +306,37 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
             <ManualInvoiceModal customer={invoicing} onClose={() => setInvoicing(null)} />
             <ManualWhatsappModal customer={messaging} onClose={() => setMessaging(null)} />
             <RouterTrafficModal customer={live} onClose={() => setLive(null)} />
+
+            <Modal
+                open={movingOpen}
+                title={`Pindah pemilik ${selectedCount} pelanggan`}
+                onClose={() => setMovingOpen(false)}
+                footer={
+                    <>
+                        <Button variant="close" onClick={() => setMovingOpen(false)}>
+                            Batal
+                        </Button>
+                        <Button onClick={moveSelected} disabled={moving}>
+                            {moving ? 'Memindahkan...' : 'Pindahkan'}
+                        </Button>
+                    </>
+                }
+            >
+                <div className="space-y-3">
+                    <Select value={moveTarget} onChange={(event) => setMoveTarget(event.target.value)} aria-label="Pemilik tujuan">
+                        <option value="">Owner (tanpa mitra)</option>
+                        {mitras.map((item) => (
+                            <option key={item.id} value={item.id}>
+                                Mitra {item.name}
+                            </option>
+                        ))}
+                    </Select>
+                    <p className="text-sm text-muted-foreground">
+                        Pelanggan yang dipindahkan ke mitra hanya membayar tunai lewat mitra; tagihan online yang tertunda dibatalkan.
+                        {selectAll && ' Seluruh hasil sesuai filter saat ini ikut dipindahkan, termasuk di halaman lain.'}
+                    </p>
+                </div>
+            </Modal>
 
             <Modal
                 open={confirming}

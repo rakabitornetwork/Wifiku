@@ -239,6 +239,7 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
         Route::get('/customers/search', [CustomerController::class, 'search'])->name('customers.search');
     });
     Route::delete('/customers', [CustomerController::class, 'destroyMany'])->middleware('can:customers.manage')->name('customers.destroy-many');
+    Route::post('/customers/move-owner', [CustomerController::class, 'moveOwner'])->middleware('can:customers.manage')->name('customers.move-owner');
     Route::resource('customers', CustomerController::class)->except(['index', 'show'])->middleware('can:customers.manage');
 
     Route::middleware('can:assets.manage')->group(function () {

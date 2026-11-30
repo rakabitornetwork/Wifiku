@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Customer\AssignCustomerMitra;
 use App\Actions\Customer\CreateCustomer;
 use App\Actions\Customer\DeleteCustomer;
 use App\Actions\Customer\UpdateCustomer;
@@ -12,6 +13,8 @@ use App\Models\CustomerUsage;
 use App\Models\Odp;
 use App\Models\Package;
 use App\Models\Router;
+use App\Models\User;
+use App\Support\Permissions;
 use App\Support\Toast;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -33,7 +36,7 @@ class CustomerController extends Controller
         $direction = $request->query('direction') === 'desc' ? 'desc' : 'asc';
 
         $customers = $this->filteredQuery($request)
-            ->with(['router:id,name', 'package:id,name', 'odp:id,name'])
+            ->with(['router:id,name', 'package:id,name', 'odp:id,name', 'mitra:id,name'])
             ->tap(fn (Builder $query) => $this->applySorting($query, $sort, $direction))
             ->paginate($this->perPage(15))
             ->withQueryString();
@@ -55,42 +58,52 @@ class CustomerController extends Controller
         return Inertia::render('Customers/Index', [
             'customers' => $customers,
             'routers' => Router::orderBy('name')->get(['id', 'name']),
-            'filters' => ['search' => trim((string) $request->query('search')), 'status' => $status?->value ?? '', 'router_id' => $routerId ? (string) $routerId : '', 'kontak' => $request->query('kontak') === 'tanpa-wa' ? 'tanpa-wa' : '', 'sort' => $sort, 'direction' => $direction],
+            'mitras' => $this->mitraOptions(),
+            'can_assign_mitra' => (bool) $request->user()->hasRole('Owner'),
+            'filters' => ['pemilik' => $this->ownerFilter($request), 'search' => trim((string) $request->query('search')), 'status' => $status?->value ?? '', 'router_id' => $routerId ? (string) $routerId : '', 'kontak' => $request->query('kontak') === 'tanpa-wa' ? 'tanpa-wa' : '', 'sort' => $sort, 'direction' => $direction],
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        return Inertia::render('Customers/Form', ['customer' => null, ...$this->formOptions()]);
+        return Inertia::render('Customers/Form', ['customer' => null, ...$this->formOptions($request)]);
     }
 
-    public function store(CustomerRequest $request, CreateCustomer $createCustomer): RedirectResponse
+    public function store(CustomerRequest $request, CreateCustomer $createCustomer, AssignCustomerMitra $assignMitra): RedirectResponse
     {
         $customer = $createCustomer->handle($request->payload());
+
+        if ($request->hasMitraChoice()) {
+            $assignMitra->handle($customer, $request->mitraChoice());
+        }
 
         Toast::success("Pelanggan {$customer->customer_code} berhasil ditambahkan.");
 
         return to_route('customers.index');
     }
 
-    public function edit(Customer $customer): Response
+    public function edit(Request $request, Customer $customer): Response
     {
         return Inertia::render('Customers/Form', [
             'customer' => $customer->only([
-                'id', 'customer_code', 'router_id', 'package_id', 'odp_id', 'odp_port', 'nik', 'name', 'whatsapp', 'address', 'village',
+                'id', 'customer_code', 'router_id', 'mitra_id', 'package_id', 'odp_id', 'odp_port', 'nik', 'name', 'whatsapp', 'address', 'village',
                 'latitude', 'longitude', 'pppoe_username', 'billing_cycle', 'billing_day', 'due_days', 'status',
             ]) + [
                 'installed_at' => $customer->installed_at->toDateString(),
                 'installed_on' => $customer->installed_on?->toDateString() ?? '',
                 'promise_to_pay_until' => $customer->promise_to_pay_until?->toDateString(),
             ],
-            ...$this->formOptions($customer->package_id),
+            ...$this->formOptions($request, $customer->package_id),
         ]);
     }
 
-    public function update(CustomerRequest $request, Customer $customer, UpdateCustomer $updateCustomer): RedirectResponse
+    public function update(CustomerRequest $request, Customer $customer, UpdateCustomer $updateCustomer, AssignCustomerMitra $assignMitra): RedirectResponse
     {
         $updateCustomer->handle($customer, $request->payload());
+
+        if ($request->hasMitraChoice()) {
+            $assignMitra->handle($customer, $request->mitraChoice());
+        }
 
         Toast::success('Data pelanggan berhasil diperbarui.');
 
@@ -157,6 +170,67 @@ class CustomerController extends Controller
     }
 
     /**
+     * Pindahkan pemilik banyak pelanggan sekaligus (hanya Owner): ke mitra terpilih, atau kembali ke Owner bila mitra_id kosong.
+     */
+    public function moveOwner(Request $request, AssignCustomerMitra $assignMitra): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('Owner'), 403);
+
+        $validated = $request->validate([
+            'ids' => ['required_without:select_all', 'array', 'max:'.self::BULK_LIMIT],
+            'ids.*' => ['integer'],
+            'select_all' => ['sometimes', 'boolean'],
+            'mitra_id' => ['nullable', 'integer', 'exists:users,id'],
+        ]);
+
+        $mitra = filled($validated['mitra_id'] ?? null) ? User::find($validated['mitra_id']) : null;
+
+        if ($mitra !== null && ! $mitra->isMitra()) {
+            return back()->withErrors(['mitra_id' => 'Pemilik harus berupa pengguna dengan role Mitra.']);
+        }
+
+        $query = ($validated['select_all'] ?? false)
+            ? $this->filteredQuery($request)
+            : Customer::query()->whereIn('id', $validated['ids']);
+
+        $customers = $query->limit(self::BULK_LIMIT + 1)->get();
+
+        if ($customers->count() > self::BULK_LIMIT) {
+            return back()->withErrors(['ids' => 'Maksimal '.self::BULK_LIMIT.' pelanggan per pemindahan. Persempit filter lalu ulangi.']);
+        }
+
+        foreach ($customers as $customer) {
+            $assignMitra->handle($customer, $mitra);
+        }
+
+        $target = $mitra ? "mitra {$mitra->name}" : 'Owner';
+
+        activity('Pelanggan')->causedBy($request->user())->withProperties(['count' => $customers->count(), 'mitra_id' => $mitra?->id])->log("Pindah pemilik {$customers->count()} pelanggan ke {$target}");
+
+        Toast::success("{$customers->count()} pelanggan dipindahkan ke {$target}.");
+
+        return back();
+    }
+
+    /**
+     * Nilai filter pemilik yang valid: '' (semua), 'saya' (milik Owner), atau id mitra.
+     */
+    private function ownerFilter(Request $request): string
+    {
+        $value = (string) $request->input('pemilik');
+
+        return $value === 'saya' || ctype_digit($value) ? $value : '';
+    }
+
+    /**
+     * @return list<array{id: int, name: string}>
+     */
+    private function mitraOptions(): array
+    {
+        return User::role(Permissions::MITRA_ROLE)->orderBy('name')->get(['id', 'name'])->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name])->all();
+    }
+
+    /**
      * Pelanggan sesuai filter pencarian, status, dan router pada daftar.
      *
      * @return Builder<Customer>
@@ -167,6 +241,7 @@ class CustomerController extends Controller
         $status = CustomerStatus::tryFrom((string) $request->input('status'));
         $routerId = $request->integer('router_id') ?: null;
         $withoutWhatsapp = $request->input('kontak') === 'tanpa-wa';
+        $owner = $this->ownerFilter($request);
 
         return Customer::query()
             ->when($withoutWhatsapp, fn ($query) => $query->where(fn ($query) => $query->whereNull('whatsapp')->orWhere('whatsapp', '')))
@@ -177,7 +252,9 @@ class CustomerController extends Controller
                     ->orWhere('whatsapp', 'like', "%{$search}%");
             }))
             ->when($status, fn ($query) => $query->where('status', $status))
-            ->when($routerId, fn ($query) => $query->where('router_id', $routerId));
+            ->when($routerId, fn ($query) => $query->where('router_id', $routerId))
+            ->when($owner === 'saya', fn ($query) => $query->whereNull('mitra_id'))
+            ->when(ctype_digit($owner) && $owner !== '', fn ($query) => $query->where('mitra_id', (int) $owner));
     }
 
     /**
@@ -203,12 +280,14 @@ class CustomerController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function formOptions(?int $currentPackageId = null): array
+    private function formOptions(Request $request, ?int $currentPackageId = null): array
     {
         return [
             'routers' => Router::orderBy('name')->get(['id', 'name']),
             'packages' => Package::where('is_active', true)->orWhere('id', $currentPackageId)->orderBy('price')->get(['id', 'router_id', 'name', 'price']),
             'odps' => Odp::orderBy('name')->get(['id', 'router_id', 'name', 'code', 'total_ports']),
+            'mitras' => $this->mitraOptions(),
+            'can_assign_mitra' => (bool) $request->user()->hasRole('Owner'),
         ];
     }
 }

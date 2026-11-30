@@ -7,6 +7,8 @@ use App\Enums\CustomerStatus;
 use App\Models\Customer;
 use App\Models\Odp;
 use App\Models\Package;
+use App\Models\User;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -47,6 +49,7 @@ class CustomerRequest extends FormRequest
         $customer = $this->route('customer');
 
         return [
+            ...$this->mitraRules(),
             'router_id' => ['required', 'integer', 'exists:routers,id,deleted_at,NULL'],
             'package_id' => ['required', 'integer', 'exists:packages,id,deleted_at,NULL'],
             'odp_id' => ['nullable', 'integer', 'exists:odps,id'],
@@ -70,6 +73,44 @@ class CustomerRequest extends FormRequest
             'installed_on' => ['nullable', 'date', 'before_or_equal:today'],
             'status' => ['required', Rule::enum(CustomerStatus::class)],
         ];
+    }
+
+    /**
+     * Pemilik pelanggan hanya diatur Owner; dari akun lain field ini diabaikan tanpa divalidasi.
+     *
+     * @return array<string, array<mixed>>
+     */
+    private function mitraRules(): array
+    {
+        if (! $this->canAssignMitra()) {
+            return [];
+        }
+
+        return [
+            'mitra_id' => ['nullable', 'integer', 'exists:users,id', function (string $attribute, mixed $value, Closure $fail): void {
+                if ($value !== null && ! User::find($value)?->isMitra()) {
+                    $fail('Pemilik harus berupa pengguna dengan role Mitra.');
+                }
+            }],
+        ];
+    }
+
+    public function canAssignMitra(): bool
+    {
+        return (bool) $this->user()?->hasRole('Owner');
+    }
+
+    /**
+     * Mitra pemilik yang dipilih Owner; null bila tidak diubah (field tidak dikirim atau bukan Owner).
+     */
+    public function mitraChoice(): ?User
+    {
+        return $this->canAssignMitra() && filled($this->validated('mitra_id')) ? User::find($this->validated('mitra_id')) : null;
+    }
+
+    public function hasMitraChoice(): bool
+    {
+        return $this->canAssignMitra() && $this->has('mitra_id');
     }
 
     /**
@@ -129,7 +170,7 @@ class CustomerRequest extends FormRequest
      */
     public function payload(): array
     {
-        $data = $this->validated();
+        $data = $this->safe()->except('mitra_id');
 
         if (blank($data['pppoe_password'] ?? null)) {
             unset($data['pppoe_password']);

@@ -12,19 +12,43 @@ import { Checkbox, Field, Input, Select } from '@/Components/ui/Field';
 import { Modal } from '@/Components/ui/Modal';
 import { Pagination } from '@/Components/ui/Pagination';
 import { Table, TableWrap, Td, SortTh, Th } from '@/Components/ui/Table';
-import { formatDate } from '@/lib/utils';
+import { formatDate, formatRupiah } from '@/lib/utils';
 import type { Paginated } from '@/types';
 import { useServerSort } from '@/Hooks/useSort';
 
-type UserRow = { id: number; avatar_url: string | null; name: string; email: string; phone: string | null; is_active: boolean; last_login_at: string | null; role: string | null };
+type UserRow = { id: number; avatar_url: string | null; name: string; email: string; phone: string | null; is_active: boolean; last_login_at: string | null; role: string | null; mitra_monthly_fee: number; mitra_access_until: string | null; mitra_customers_count: number; mitra_has_access: boolean | null };
 
 const roleLabels: Record<string, { label: string; hint: string }> = {
     Owner: { label: 'Owner', hint: 'Akses penuh, termasuk pengaturan, pengguna, dan audit log.' },
     Admin: { label: 'Admin / Kasir', hint: 'Operasional harian: pelanggan, tagihan, kasir, voucher, OPEX, laporan.' },
     Teknisi: { label: 'Teknisi', hint: 'Lihat pelanggan, kelola ONT, lihat peta, umumkan gangguan.' },
+    Mitra: { label: 'Mitra Penagih', hint: 'Mitra memiliki pelanggan sendiri, mencatat pembayaran tunainya, dan membayar biaya akses bulanan kepada Owner.' },
 };
 
-const emptyForm = { name: '', email: '', phone: '', role: 'Teknisi', password: '', is_active: true };
+function MitraAccess({ user }: { user: UserRow }) {
+    if (user.role !== 'Mitra') {
+        return null;
+    }
+
+    const status =
+        user.mitra_monthly_fee === 0 ? (
+            <Badge tone="blue">Gratis</Badge>
+        ) : user.mitra_has_access ? (
+            <Badge tone="green">Aktif s/d {formatDate(user.mitra_access_until)}</Badge>
+        ) : (
+            <Badge tone="red">Terkunci</Badge>
+        );
+
+    return (
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            {status}
+            <span className="num">{formatRupiah(user.mitra_monthly_fee)}/bln</span>
+            <span className="num">· {user.mitra_customers_count} pelanggan</span>
+        </div>
+    );
+}
+
+const emptyForm = { name: '', email: '', phone: '', role: 'Teknisi', password: '', is_active: true, mitra_monthly_fee: '0', mitra_access_until: '' };
 
 export default function UsersIndex({ users }: { users: Paginated<UserRow> }) {
     const sort = useServerSort();
@@ -41,7 +65,7 @@ export default function UsersIndex({ users }: { users: Paginated<UserRow> }) {
 
     const openEdit = (user: UserRow) => {
         setEditing(user);
-        form.setData({ name: user.name, email: user.email, phone: user.phone ?? '', role: user.role ?? 'Teknisi', password: '', is_active: user.is_active });
+        form.setData({ name: user.name, email: user.email, phone: user.phone ?? '', role: user.role ?? 'Teknisi', password: '', is_active: user.is_active, mitra_monthly_fee: String(user.mitra_monthly_fee ?? 0), mitra_access_until: user.mitra_access_until ?? '' });
         form.clearErrors();
         setOpen(true);
     };
@@ -96,6 +120,7 @@ export default function UsersIndex({ users }: { users: Paginated<UserRow> }) {
                                     <Td className="num text-muted-foreground">{user.phone ?? '-'}</Td>
                                     <Td>
                                         <Badge tone={user.role === 'Owner' ? 'blue' : 'slate'}>{roleLabels[user.role ?? '']?.label ?? user.role ?? '-'}</Badge>
+                                        <MitraAccess user={user} />
                                     </Td>
                                     <Td className="text-muted-foreground">{formatDate(user.last_login_at)}</Td>
                                     <Td className="text-center">{user.is_active ? <Badge tone="green">Aktif</Badge> : <Badge>Nonaktif</Badge>}</Td>
@@ -161,6 +186,16 @@ export default function UsersIndex({ users }: { users: Paginated<UserRow> }) {
                             ))}
                         </Select>
                     </Field>
+                    {form.data.role === 'Mitra' && (
+                        <>
+                            <Field label="Biaya akses per bulan (Rp)" error={form.errors.mitra_monthly_fee} hint="0 = gratis, akses selalu terbuka. Di atas 0, invoice aktivasi diterbitkan otomatis.">
+                                <Input type="number" min={0} className="num" value={form.data.mitra_monthly_fee} onChange={(event) => form.setData('mitra_monthly_fee', event.target.value)} required />
+                            </Field>
+                            <Field label="Akses berlaku sampai" error={form.errors.mitra_access_until} hint="Kosong = belum pernah aktif; terisi otomatis setelah biaya akses dibayar.">
+                                <Input type="date" value={form.data.mitra_access_until} onChange={(event) => form.setData('mitra_access_until', event.target.value)} />
+                            </Field>
+                        </>
+                    )}
                     <div className="sm:col-span-2">
                         <Checkbox label="Akun aktif (dapat login)" checked={form.data.is_active} onChange={(checked) => form.setData('is_active', checked)} />
                     </div>

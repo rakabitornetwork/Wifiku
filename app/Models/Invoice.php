@@ -52,6 +52,7 @@ class Invoice extends Model
             'issue_date' => 'date',
             'due_date' => 'date',
             'is_prorated' => 'boolean',
+            'mitra_id' => 'integer',
             'prorata_days' => 'integer',
             'period_days' => 'integer',
             'subtotal' => 'integer',

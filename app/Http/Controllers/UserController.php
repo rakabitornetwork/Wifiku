@@ -2,16 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\InvoiceStatus;
 use App\Http\Requests\UserRequest;
 use App\Models\User;
+use App\Services\Mitra\MitraInvoiceGenerator;
 use App\Services\Whatsapp\AdminNotifier;
+use App\Support\Permissions;
 use App\Support\Toast;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use LogicException;
 
 class UserController extends Controller
 {
@@ -20,6 +26,7 @@ class UserController extends Controller
         return Inertia::render('Users/Index', [
             'users' => User::query()
                 ->with('roles:id,name')
+                ->withCount('mitraCustomers')
                 ->orderBy('name')
                 ->tap(fn ($query) => $this->applySort($query, $this->sortColumns()))
                 ->paginate($this->perPage(20))
@@ -27,18 +34,26 @@ class UserController extends Controller
                     ...$user->only(['id', 'name', 'email', 'phone', 'is_active', 'last_login_at']),
                     'avatar_url' => $user->avatarUrl(),
                     'role' => $user->roles->first()?->name,
+                    'mitra_monthly_fee' => $user->mitra_monthly_fee,
+                    'mitra_access_until' => $user->mitra_access_until,
+                    'mitra_customers_count' => $user->mitra_customers_count,
+                    'mitra_has_access' => $user->isMitra() ? $user->hasActiveMitraAccess() : null,
                 ]),
         ]);
     }
 
     public function store(UserRequest $request): RedirectResponse
     {
+        $role = $request->string('role')->toString();
+
         $user = User::create([
             ...$request->safe()->only(['name', 'email', 'phone', 'password']),
+            ...$this->mitraAttributes($request, $role),
             'is_active' => $request->boolean('is_active', true),
             'email_verified_at' => now(),
         ]);
-        $user->syncRoles([$request->string('role')->toString()]);
+        $user->syncRoles([$role]);
+        $this->issueInitialMitraInvoice($user);
 
         Toast::success("Pengguna {$user->name} dibuat.");
 
@@ -62,7 +77,13 @@ class UserController extends Controller
             return back();
         }
 
-        $data = $request->safe()->only(['name', 'email', 'phone']);
+        if ($user->isMitra() && $role !== Permissions::MITRA_ROLE && $user->mitraCustomers()->exists()) {
+            Toast::error('Pindahkan dulu pelanggan milik mitra ini.');
+
+            return back();
+        }
+
+        $data = [...$request->safe()->only(['name', 'email', 'phone']), ...$this->mitraAttributes($request, $role)];
 
         if (filled($request->input('password'))) {
             $data['password'] = $request->input('password');
@@ -70,6 +91,7 @@ class UserController extends Controller
 
         $user->update([...$data, 'is_active' => $isActive]);
         $user->syncRoles([$role]);
+        $this->issueInitialMitraInvoice($user->refresh());
 
         Toast::success('Pengguna diperbarui.');
 
@@ -126,6 +148,72 @@ class UserController extends Controller
         Toast::success('Pengguna dihapus.');
 
         return back();
+    }
+
+    /**
+     * Kolom biaya akses mitra; selain role Mitra dikosongkan.
+     *
+     * @return array{mitra_monthly_fee: int, mitra_access_until: ?string}
+     */
+    private function mitraAttributes(UserRequest $request, string $role): array
+    {
+        if ($role !== Permissions::MITRA_ROLE) {
+            return ['mitra_monthly_fee' => 0, 'mitra_access_until' => null];
+        }
+
+        return [
+            'mitra_monthly_fee' => $request->integer('mitra_monthly_fee'),
+            'mitra_access_until' => $request->filled('mitra_access_until') ? CarbonImmutable::parse($request->input('mitra_access_until'))->toDateString() : null,
+        ];
+    }
+
+    /**
+     * Mitra berbayar yang belum pernah aktif langsung ditagih biaya aktivasi; invoice aktivasi yang masih terbuka disesuaikan
+     * ke biaya terbaru agar mitra tidak diminta membayar nominal lama. Kegagalan di sini tidak boleh menggagalkan penyimpanan akun.
+     */
+    private function issueInitialMitraInvoice(User $user): void
+    {
+        if (! $user->isMitra() || $user->mitra_access_until !== null) {
+            return;
+        }
+
+        $this->syncOpenInitialInvoiceFee($user);
+
+        if (! $user->is_active || $user->mitra_monthly_fee <= 0) {
+            return;
+        }
+
+        try {
+            app(MitraInvoiceGenerator::class)->issueInitial($user, CarbonImmutable::today());
+        } catch (ValidationException|LogicException $exception) {
+            Toast::error('Pengguna disimpan, tetapi invoice aktivasi belum terbit: '.$exception->getMessage());
+        }
+    }
+
+    /**
+     * Invoice aktivasi yang belum dibayar sama sekali mengikuti biaya terbaru; bila biaya jadi gratis, invoice dibatalkan.
+     * Invoice yang sudah dicicil dibiarkan karena nominalnya sudah berjalan.
+     */
+    private function syncOpenInitialInvoiceFee(User $user): void
+    {
+        $invoice = $user->mitraInvoices()->where('status', InvoiceStatus::Unpaid)->where('amount_paid', 0)->oldest('id')->first();
+
+        if ($invoice === null || $invoice->total === $user->mitra_monthly_fee) {
+            return;
+        }
+
+        DB::transaction(function () use ($invoice, $user): void {
+            $fee = $user->mitra_monthly_fee;
+
+            if ($fee <= 0) {
+                $invoice->update(['status' => InvoiceStatus::Cancelled]);
+
+                return;
+            }
+
+            $invoice->update(['subtotal' => $fee, 'total' => $fee]);
+            $invoice->items()->update(['unit_price' => $fee, 'amount' => $fee]);
+        });
     }
 
     /**

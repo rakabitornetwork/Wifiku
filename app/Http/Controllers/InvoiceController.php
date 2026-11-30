@@ -24,10 +24,11 @@ class InvoiceController extends Controller
         $status = InvoiceStatus::tryFrom((string) $request->query('status'));
 
         $invoices = Invoice::query()
-            ->with(['customer:id,customer_code,name', 'vpnAccount:id,name,username,portal_token'])
+            ->with(['customer:id,customer_code,name', 'vpnAccount:id,name,username,portal_token', 'mitra:id,name'])
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('invoice_number', 'like', "%{$search}%")
                     ->orWhereHas('customer', fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('customer_code', 'like', "%{$search}%"))
+                    ->orWhereHas('mitra', fn ($query) => $query->where('name', 'like', "%{$search}%"))
                     ->orWhereHas('vpnAccount', fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('username', 'like', "%{$search}%"));
             }))
             ->when($status, fn ($query) => $query->where('status', $status))

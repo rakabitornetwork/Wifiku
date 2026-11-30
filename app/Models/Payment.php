@@ -26,6 +26,7 @@ class Payment extends Model
     {
         return [
             'method' => PaymentMethod::class,
+            'mitra_id' => 'integer',
             'amount' => 'integer',
             'fee' => 'integer',
             'status' => PaymentStatus::class,

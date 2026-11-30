@@ -42,6 +42,7 @@ class Customer extends Model
     protected function casts(): array
     {
         return [
+            'mitra_id' => 'integer',
             'odp_port' => 'integer',
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',

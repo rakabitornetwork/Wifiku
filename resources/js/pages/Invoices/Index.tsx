@@ -29,6 +29,7 @@ type InvoiceRow = {
     status: string;
     customer: { id: number; customer_code: string; name: string } | null;
     vpn_account: { id: number; name: string; username: string; portal_token: string } | null;
+    mitra: { id: number; name: string } | null;
 };
 
 type Filters = { search: string; status: string };
@@ -106,7 +107,7 @@ export default function InvoicesIndex({
                 <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
                     <SearchInput
                         value={filters.search}
-                        placeholder="Cari no. invoice, nama, atau kode pelanggan..."
+                        placeholder="Cari no. invoice, nama pelanggan/mitra, atau kode..."
                         extra={{ status: filters.status || undefined }}
                     />
                     <Select
@@ -163,6 +164,8 @@ export default function InvoicesIndex({
                                         <Td className="num whitespace-nowrap text-muted-foreground">
                                             {invoice.customer ? (
                                                 invoice.customer.customer_code
+                                            ) : invoice.mitra ? (
+                                                <Badge tone="blue">Mitra</Badge>
                                             ) : (
                                                 <Badge tone="blue">VPN</Badge>
                                             )}
@@ -170,6 +173,11 @@ export default function InvoicesIndex({
                                         <Td className="whitespace-nowrap">
                                             {invoice.customer ? (
                                                 invoice.customer.name
+                                            ) : invoice.mitra ? (
+                                                <>
+                                                    {invoice.mitra.name}
+                                                    <span className="ml-1.5 text-xs text-muted-foreground">Biaya akses mitra</span>
+                                                </>
                                             ) : (
                                                 <>
                                                     {invoice.vpn_account?.name}
@@ -245,6 +253,7 @@ export default function InvoicesIndex({
                                                             description="Invoice dihapus permanen (jejaknya tetap ada di Audit Log) dan periodenya bisa ditagih lagi. Bila pelanggan terisolir karena invoice ini, layanannya dibuka kembali selama tidak ada tunggakan lain. Invoice yang sudah ada pembayarannya tidak bisa dihapus."
                                                         />
                                                     )}
+                                                {(invoice.customer || invoice.vpn_account) && (
                                                 <a
                                                     href={invoice.customer ? `/isolir/${invoice.customer.customer_code}` : `/layanan-vpn/${invoice.vpn_account?.portal_token}`}
                                                     target="_blank"
@@ -258,6 +267,7 @@ export default function InvoicesIndex({
                                                 >
                                                     <ExternalLink className="size-4" />
                                                 </a>
+                                                )}
                                             </div>
                                         </Td>
                                     </tr>
@@ -281,7 +291,7 @@ export default function InvoicesIndex({
                 title="Pembayaran Tunai"
                 description={
                     paying
-                        ? `${paying.invoice_number} · ${paying.customer?.name ?? paying.vpn_account?.name}`
+                        ? `${paying.invoice_number} · ${paying.customer?.name ?? paying.vpn_account?.name ?? paying.mitra?.name}`
                         : undefined
                 }
                 footer={

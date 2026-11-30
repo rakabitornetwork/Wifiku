@@ -13,6 +13,7 @@ type Customer = {
     id: number;
     customer_code: string;
     router_id: number;
+    mitra_id: number | null;
     package_id: number;
     odp_id: number | null;
     odp_port: number | null;
@@ -38,13 +39,16 @@ type Props = {
     routers: { id: number; name: string }[];
     packages: { id: number; router_id: number | null; name: string; price: number }[];
     odps: { id: number; router_id: number; name: string; code: string; total_ports: number }[];
+    mitras: { id: number; name: string }[];
+    can_assign_mitra: boolean;
 };
 
 const str = (value: string | number | null | undefined): string => (value === null || value === undefined ? '' : String(value));
 
-export default function CustomerForm({ customer, routers, packages, odps }: Props) {
+export default function CustomerForm({ customer, routers, packages, odps, mitras, can_assign_mitra }: Props) {
     const form = useForm({
         router_id: str(customer?.router_id),
+        mitra_id: str(customer?.mitra_id),
         package_id: str(customer?.package_id),
         odp_id: str(customer?.odp_id),
         odp_port: str(customer?.odp_port),
@@ -157,6 +161,18 @@ export default function CustomerForm({ customer, routers, packages, odps }: Prop
                                 ))}
                             </Select>
                         </Field>
+                        {can_assign_mitra && (
+                            <Field label="Mitra pemilik" error={form.errors.mitra_id} hint="Kosong = dikelola Owner. Pelanggan milik mitra hanya membayar tunai lewat mitra; tagihan online yang tertunda dibatalkan saat dipindahkan.">
+                                <Select value={form.data.mitra_id} onChange={set('mitra_id')}>
+                                    <option value="">Owner (tanpa mitra)</option>
+                                    {mitras.map((item) => (
+                                        <option key={item.id} value={item.id}>
+                                            {item.name}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </Field>
+                        )}
                         <Field label="Paket internet" error={form.errors.package_id}>
                             <Select value={form.data.package_id} onChange={set('package_id')} disabled={!routerId} required>
                                 <option value="">{routerId ? 'Pilih paket' : 'Pilih router dulu'}</option>
