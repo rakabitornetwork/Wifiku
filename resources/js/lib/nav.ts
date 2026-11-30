@@ -57,9 +57,9 @@ export const navigation: NavGroup[] = [
         items: [
             { label: 'Data Pelanggan', href: '/customers', icon: Users, match: '/customers', exclude: ['/customers/offline'], permission: 'customers.view' },
             { label: 'Pelanggan Terputus', href: '/customers/offline', icon: WifiOff, match: '/customers/offline', permission: 'customers.view' },
-            { label: 'Member VPN', href: '/vpn/members', icon: UsersRound, match: '/vpn/members', permission: 'vpn.manage' },
             { label: 'Paket Bandwidth', href: '/packages', icon: Package, match: '/packages', permission: 'packages.manage' },
             { label: 'Voucher Hotspot', href: '/hotspot/batches', icon: Wifi, match: '/hotspot', permission: 'vouchers.manage' },
+            { label: 'Member VPN', href: '/vpn/members', icon: UsersRound, match: '/vpn/members', permission: 'vpn.manage' },
         ],
     },
     {
@@ -81,28 +81,27 @@ export const navigation: NavGroup[] = [
         ],
     },
     {
+        title: 'Komunikasi',
+        items: [
+            { label: 'Tiket & Broadcast Gangguan', href: '/outages', icon: Megaphone, match: '/outages', permission: 'outages.manage' },
+            { label: 'Pesan & Notifikasi', href: '/settings/notifications', icon: Bell, match: '/settings/notifications', alsoMatch: ['/settings/message-templates', '/settings/bot-replies', '/pesan'], permission: 'settings.manage' },
+        ],
+    },
+    {
+        title: 'Sistem & Tim',
+        items: [
+            { label: 'Pengaturan', href: '/settings/integrations', icon: Settings, match: '/settings/integrations', permission: 'settings.manage' },
+            { label: 'Payment Gateway', href: '/settings/payment-gateways', icon: CreditCard, match: '/settings/payment-gateways', permission: 'settings.manage' },
+            { label: 'Teknisi & RBAC', href: '/users', icon: UserCog, match: '/users', permission: 'users.manage' },
+            { label: 'Audit Log', href: '/audit-log', icon: ScrollText, match: '/audit-log', permission: 'audit.view' },
+            { label: 'Pembaruan Aplikasi', href: '/settings/update', icon: CloudDownload, match: '/settings/update', permission: 'system.update' },
+        ],
+    },
+    {
         title: 'Landing Page',
         items: [
             { label: 'Ilustrasi Landing', href: '/ilustrasi-landing', icon: Sparkles, match: '/ilustrasi-landing', permission: 'settings.manage' },
             { label: 'Galeri Landing', href: '/galeri-landing', icon: Images, match: '/galeri-landing', permission: 'settings.manage' },
         ],
     },
-    {
-        title: 'Komunikasi',
-        items: [
-            { label: 'Pesan & Notifikasi', href: '/settings/notifications', icon: Bell, match: '/settings/notifications', alsoMatch: ['/settings/message-templates', '/settings/bot-replies', '/pesan'], permission: 'settings.manage' },
-            { label: 'Tiket & Broadcast Gangguan', href: '/outages', icon: Megaphone, match: '/outages', permission: 'outages.manage' },
-        ],
-    },
-    {
-        title: 'Sistem & Tim',
-        items: [
-            { label: 'Teknisi & RBAC', href: '/users', icon: UserCog, match: '/users', permission: 'users.manage' },
-            { label: 'Audit Log', href: '/audit-log', icon: ScrollText, match: '/audit-log', permission: 'audit.view' },
-            { label: 'Payment Gateway', href: '/settings/payment-gateways', icon: CreditCard, match: '/settings/payment-gateways', permission: 'settings.manage' },
-            { label: 'Pembaruan Aplikasi', href: '/settings/update', icon: CloudDownload, match: '/settings/update', permission: 'system.update' },
-            { label: 'Pengaturan', href: '/settings/integrations', icon: Settings, match: '/settings/integrations', permission: 'settings.manage' },
-        ],
-    },
 ];
-
