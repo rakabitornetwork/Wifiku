@@ -35,7 +35,8 @@ class CustomerFactory extends Factory
             'billing_cycle' => BillingCycle::Fixed,
             'billing_day' => 1,
             'due_days' => 7,
-            'installed_at' => fake()->dateTimeBetween('-1 year'),
+            'installed_at' => $installedAt = fake()->dateTimeBetween('-1 year'),
+            'installed_on' => $installedAt,
             'status' => CustomerStatus::Active,
         ];
     }

@@ -124,9 +124,9 @@ class DashboardWidgetsTest extends TestCase
     {
         Outage::factory()->create(['title' => 'FO putus Desa A']);
         Outage::factory()->create(['status' => 'resolved']);
-        Customer::factory()->create(['status' => CustomerStatus::Active, 'promise_to_pay_until' => now()->subDay(), 'installed_at' => now()->subYear()]);
-        Customer::factory()->create(['status' => CustomerStatus::Active, 'promise_to_pay_until' => now()->addDays(3), 'installed_at' => now()->subYear()]);
-        Customer::factory()->create(['installed_at' => now()->startOfMonth()->addDay()]);
+        Customer::factory()->create(['status' => CustomerStatus::Active, 'promise_to_pay_until' => now()->subDay(), 'installed_at' => now()->subYear(), 'installed_on' => now()->subYear()]);
+        Customer::factory()->create(['status' => CustomerStatus::Active, 'promise_to_pay_until' => now()->addDays(3), 'installed_at' => now()->subYear(), 'installed_on' => now()->subYear()]);
+        Customer::factory()->create(['installed_at' => now()->startOfMonth()->addDay(), 'installed_on' => now()->startOfMonth()->addDay()]);
         WhatsappMessage::factory()->create(['status' => WhatsappMessageStatus::Failed]);
         WhatsappMessage::factory()->create(['status' => WhatsappMessageStatus::Sent]);
 

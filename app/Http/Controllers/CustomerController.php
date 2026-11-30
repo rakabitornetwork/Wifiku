@@ -81,6 +81,7 @@ class CustomerController extends Controller
                 'latitude', 'longitude', 'pppoe_username', 'billing_cycle', 'billing_day', 'due_days', 'status',
             ]) + [
                 'installed_at' => $customer->installed_at->toDateString(),
+                'installed_on' => $customer->installed_on?->toDateString() ?? '',
                 'promise_to_pay_until' => $customer->promise_to_pay_until?->toDateString(),
             ],
             ...$this->formOptions($customer->package_id),

@@ -67,6 +67,7 @@ class CustomerRequest extends FormRequest
             'billing_day' => ['nullable', 'required_if:billing_cycle,fixed', 'integer', 'between:1,31'],
             'due_days' => ['required', 'integer', 'between:0,60'],
             'installed_at' => ['required', 'date'],
+            'installed_on' => ['nullable', 'date', 'before_or_equal:today'],
             'status' => ['required', Rule::enum(CustomerStatus::class)],
         ];
     }

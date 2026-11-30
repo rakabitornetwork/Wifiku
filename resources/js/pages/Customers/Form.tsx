@@ -28,6 +28,7 @@ type Customer = {
     billing_day: number;
     due_days: number;
     installed_at: string;
+    installed_on: string;
     promise_to_pay_until: string | null;
     status: string;
 };
@@ -60,6 +61,7 @@ export default function CustomerForm({ customer, routers, packages, odps }: Prop
         billing_day: str(customer?.billing_day ?? 1),
         due_days: str(customer?.due_days ?? 7),
         installed_at: customer?.installed_at ?? new Date().toISOString().slice(0, 10),
+        installed_on: customer?.installed_on ?? new Date().toISOString().slice(0, 10),
         status: customer?.status ?? 'active',
     });
 
@@ -190,13 +192,16 @@ export default function CustomerForm({ customer, routers, packages, odps }: Prop
                 <Card>
                     <CardHeader title="Penagihan & status" />
                     <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
-                        <Field label="Tanggal pasang" error={form.errors.installed_at}>
+                        <Field label="Tanggal pasang" error={form.errors.installed_on} hint="Kapan layanan pertama kali dipasang. Tidak memengaruhi tagihan.">
+                            <Input type="date" value={form.data.installed_on} onChange={set('installed_on')} />
+                        </Field>
+                        <Field label="Awal penagihan" error={form.errors.installed_at} hint="Penagihan dihitung mulai tanggal ini; prorata bila jatuh di tengah siklus.">
                             <Input type="date" value={form.data.installed_at} onChange={set('installed_at')} required />
                         </Field>
                         <Field label="Siklus tagihan" error={form.errors.billing_cycle}>
                             <Select value={form.data.billing_cycle} onChange={set('billing_cycle')}>
                                 <option value="fixed">Fixed Date (tanggal tetap)</option>
-                                <option value="anniversary">Anniversary (mengikuti tanggal pasang)</option>
+                                <option value="anniversary">Anniversary (mengikuti awal penagihan)</option>
                             </Select>
                         </Field>
                         {form.data.billing_cycle === 'fixed' ? (

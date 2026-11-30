@@ -94,6 +94,29 @@ class CustomerControllerTest extends TestCase
         }
     }
 
+    public function test_installation_date_is_stored_separately_from_billing_start(): void
+    {
+        $router = Router::factory()->create();
+        $package = Package::factory()->for($router)->create();
+
+        $this->actingAs($this->admin())->post('/customers', $this->validPayload($router, $package, ['installed_on' => '2022-01-01', 'installed_at' => '2026-12-05']))->assertSessionHasNoErrors();
+
+        $customer = Customer::where('pppoe_username', 'budi.santoso')->sole();
+        $this->assertSame('2022-01-01', $customer->installed_on->toDateString());
+        $this->assertSame('2026-12-05', $customer->installed_at->toDateString());
+    }
+
+    public function test_installation_date_is_optional_and_cannot_be_in_the_future(): void
+    {
+        $router = Router::factory()->create();
+        $package = Package::factory()->for($router)->create();
+
+        $this->actingAs($this->admin())->post('/customers', $this->validPayload($router, $package))->assertSessionHasNoErrors();
+        $this->assertNull(Customer::where('pppoe_username', 'budi.santoso')->sole()->installed_on);
+
+        $this->actingAs($this->admin())->post('/customers', $this->validPayload($router, $package, ['pppoe_username' => 'masa-depan', 'installed_on' => now()->addDay()->toDateString()]))->assertSessionHasErrors('installed_on');
+    }
+
     public function test_generated_codes_increment_per_month(): void
     {
         $router = Router::factory()->create();

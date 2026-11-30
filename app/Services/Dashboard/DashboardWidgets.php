@@ -380,7 +380,7 @@ class DashboardWidgets
             $items[] = [
                 'key' => 'new_customers',
                 'label' => 'Pemasangan baru bulan ini',
-                'value' => Customer::query()->whereBetween('installed_at', [$now->startOfMonth()->toDateString(), $now->endOfMonth()->toDateString()])->count(),
+                'value' => Customer::query()->whereBetween('installed_on', [$now->startOfMonth()->toDateString(), $now->endOfMonth()->toDateString()])->count(),
                 'tone' => 'green',
                 'href' => '/customers',
                 'hint' => null,

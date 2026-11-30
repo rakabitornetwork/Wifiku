@@ -76,7 +76,7 @@ class CustomerPortalController extends Controller
                 'package' => $customer->package?->name,
                 'address' => collect([$customer->address, $customer->village])->filter()->implode(', ') ?: null,
                 'status' => $customer->status->value,
-                'installed_at' => $customer->installed_at?->toDateString(),
+                'installed_on' => $customer->installed_on?->toDateString(),
                 'promise_to_pay_until' => $customer->promise_to_pay_until?->toDateString(),
             ],
             'usage' => [

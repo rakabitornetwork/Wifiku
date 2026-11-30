@@ -26,7 +26,7 @@ type Live = {
 
 type Props = {
     company: { name: string; logo: string | null };
-    customer: { customer_code: string; name: string; package: string | null; address: string | null; status: string; installed_at: string | null; promise_to_pay_until: string | null };
+    customer: { customer_code: string; name: string; package: string | null; address: string | null; status: string; installed_on: string | null; promise_to_pay_until: string | null };
     invoices: Invoice[];
     usage: Usage;
     outstanding: number;
