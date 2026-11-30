@@ -1,8 +1,9 @@
 import { router, useForm, usePage } from "@inertiajs/react";
-import { Banknote, ExternalLink, RefreshCw } from "lucide-react";
+import { Banknote, ExternalLink, MessageCircle, RefreshCw } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import { ConfirmDelete } from "@/Components/ConfirmDelete";
+import { ManualWhatsappModal } from "@/Components/ManualWhatsappModal";
 import { PageHeader } from "@/Components/PageHeader";
 import { SearchInput } from "@/Components/SearchInput";
 import { Badge, StatusBadge } from "@/Components/ui/Badge";
@@ -44,6 +45,7 @@ export default function InvoicesIndex({
     const canCollect =
         props.auth?.user.permissions.includes("payments.collect") ?? false;
     const [paying, setPaying] = useState<InvoiceRow | null>(null);
+    const [messaging, setMessaging] = useState<InvoiceRow | null>(null);
     const form = useForm({ amount: "" });
 
     const applyFilter = (status: string) =>
@@ -226,6 +228,11 @@ export default function InvoicesIndex({
                                                             Bayar tunai
                                                         </Button>
                                                     )}
+                                                {canCollect && invoice.customer && (invoice.status === "unpaid" || invoice.status === "partial") && (
+                                                    <Button variant="success" size="icon" onClick={() => setMessaging(invoice)} aria-label="Kirim WhatsApp" title="Kirim tagihan lewat WhatsApp">
+                                                        <MessageCircle className="size-4" />
+                                                    </Button>
+                                                )}
                                                 {canCollect &&
                                                     invoice.customer &&
                                                     (invoice.status === "unpaid" ||
@@ -260,6 +267,12 @@ export default function InvoicesIndex({
                 )}
                 <Pagination meta={invoices} />
             </Card>
+
+            <ManualWhatsappModal
+                customer={messaging?.customer ? { id: messaging.customer.id, name: messaging.customer.name } : null}
+                invoiceId={messaging?.id ?? null}
+                onClose={() => setMessaging(null)}
+            />
 
             <Modal
                 open={paying !== null}

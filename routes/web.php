@@ -15,6 +15,7 @@ use App\Http\Controllers\CustomerOfflineController;
 use App\Http\Controllers\CustomerPortalAuthController;
 use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\CustomerTrafficController;
+use App\Http\Controllers\CustomerWhatsappController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
@@ -241,6 +242,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/customers/{customer}/manual-invoice', [ManualInvoiceController::class, 'defaults'])->name('customers.manual-invoice.defaults');
         Route::post('/customers/{customer}/manual-invoice', [ManualInvoiceController::class, 'store'])->name('customers.manual-invoice.store');
         Route::delete('/invoices/{invoice}', [InvoiceController::class, 'destroy'])->name('invoices.destroy');
+        Route::get('/customers/{customer}/whatsapp', [CustomerWhatsappController::class, 'options'])->name('customers.whatsapp.options');
+        Route::post('/customers/{customer}/whatsapp', [CustomerWhatsappController::class, 'store'])->name('customers.whatsapp.store');
         Route::post('/invoices/generate', [InvoiceController::class, 'generate'])->name('invoices.generate');
         Route::post('/invoices/{invoice}/payments', [InvoicePaymentController::class, 'store'])->name('invoices.payments.store');
     });

@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Outage;
 use App\Models\Payment;
+use App\Models\WhatsappMessage;
 use App\Services\Billing\ProrataCalculator;
 use App\Services\Chat\CustomerTelegramChannel;
 use App\Services\Messaging\MessageTemplates;
@@ -82,7 +83,15 @@ class CustomerNotifier
 
         $customer = $invoice->customer;
 
-        $this->send($customer, 'invoice_issued', [
+        $this->send($customer, 'invoice_issued', $this->invoiceIssuedVariables($invoice, $customer));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function invoiceIssuedVariables(Invoice $invoice, Customer $customer): array
+    {
+        return [
             ...$this->base($customer),
             'periode_mulai' => $this->date($invoice->period_start),
             'periode_selesai' => $this->date($invoice->period_end),
@@ -90,7 +99,49 @@ class CustomerNotifier
             'total' => $this->rupiah($invoice->total),
             'jatuh_tempo' => $this->date($invoice->due_date),
             'rincian' => $this->invoiceBreakdown($invoice, $customer),
-        ]);
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function reminderVariables(Invoice $invoice, Customer $customer): array
+    {
+        return [
+            ...$this->base($customer),
+            'no_invoice' => $invoice->invoice_number,
+            'sisa' => $this->rupiah($invoice->total - $invoice->amount_paid),
+            'jatuh_tempo' => $this->date($invoice->due_date),
+        ];
+    }
+
+    /**
+     * Jenis pesan yang bisa dikirim manual oleh admin, dengan template yang dipakainya.
+     */
+    public const MANUAL_KINDS = ['invoice', 'reminder', 'isolated', 'reopened'];
+
+    /**
+     * Kirim satu pesan template ke WhatsApp pelanggan atas permintaan admin: langsung (tanpa jeda acak), tanpa melihat
+     * saklar notifikasi otomatis, dan hanya lewat WhatsApp. $invoice wajib untuk jenis invoice dan reminder.
+     */
+    public function manual(Customer $customer, string $kind, ?Invoice $invoice = null): WhatsappMessage
+    {
+        [$templateKey, $variables] = match ($kind) {
+            'invoice' => ['invoice_issued', $this->invoiceIssuedVariables($invoice, $customer)],
+            'reminder' => ['invoice_reminder', $this->reminderVariables($invoice, $customer)],
+            'isolated' => ['isolated', $this->base($customer)],
+            'reopened' => ['reopened', $this->base($customer)],
+        };
+
+        return $this->whatsapp->queue($customer->whatsapp, $this->templates->definition($templateKey)['type'], $this->templates->render($templateKey, $variables), $customer, immediate: true);
+    }
+
+    /**
+     * Kirim teks bebas ke WhatsApp pelanggan atas permintaan admin (langsung, tanpa jeda acak).
+     */
+    public function manualText(Customer $customer, string $text): WhatsappMessage
+    {
+        return $this->whatsapp->queue($customer->whatsapp, WhatsappMessageType::Chat, $text, $customer, immediate: true);
     }
 
     public function invoiceReminder(Invoice $invoice): void
@@ -103,12 +154,7 @@ class CustomerNotifier
 
         $customer = $invoice->customer;
 
-        $this->send($customer, 'invoice_reminder', [
-            ...$this->base($customer),
-            'no_invoice' => $invoice->invoice_number,
-            'sisa' => $this->rupiah($invoice->total - $invoice->amount_paid),
-            'jatuh_tempo' => $this->date($invoice->due_date),
-        ]);
+        $this->send($customer, 'invoice_reminder', $this->reminderVariables($invoice, $customer));
     }
 
     public function invoiceDueToday(Invoice $invoice): void
