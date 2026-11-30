@@ -35,6 +35,24 @@ class GenerateMonthlyInvoicesJobTest extends TestCase
         Queue::assertPushed(GenerateCustomerInvoiceJob::class, fn ($job) => $job->customer->is($isolated));
     }
 
+    public function test_postpaid_dispatches_only_for_customers_whose_finished_period_is_unbilled(): void
+    {
+        $this->travelTo('2026-12-20 08:00');
+        Queue::fake([GenerateCustomerInvoiceJob::class]);
+
+        $due = Customer::factory()->create(['billing_day' => 20, 'installed_at' => '2022-01-01']);
+        $partial = Customer::factory()->create(['billing_day' => 20, 'installed_at' => '2026-11-25']);
+        Customer::factory()->create(['billing_day' => 20, 'installed_at' => '2026-12-20']);
+        $billed = Customer::factory()->create(['billing_day' => 20, 'installed_at' => '2022-01-01']);
+        Invoice::factory()->for($billed)->create(['period_start' => '2026-11-20', 'period_end' => '2026-12-19']);
+
+        (new GenerateMonthlyInvoicesJob)->handle();
+
+        Queue::assertPushed(GenerateCustomerInvoiceJob::class, 2);
+        Queue::assertPushed(GenerateCustomerInvoiceJob::class, fn ($job) => $job->customer->is($due));
+        Queue::assertPushed(GenerateCustomerInvoiceJob::class, fn ($job) => $job->customer->is($partial));
+    }
+
     public function test_customers_on_a_free_package_are_not_billed(): void
     {
         $this->travelTo('2026-11-05');

@@ -12,6 +12,7 @@ use App\Models\Package;
 use App\Models\WhatsappMessage;
 use App\Services\Billing\InvoiceGeneratorService;
 use App\Services\Network\IsolationService;
+use App\Services\Settings\SettingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,6 +21,21 @@ use Tests\TestCase;
 class InvoiceGeneratorServiceTest extends TestCase
 {
     use RefreshDatabase;
+
+    /**
+     * Tes di kelas ini mengukur perilaku bayar di muka; mode bayar di akhir diuji terpisah dan menyetel modenya sendiri.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->setBillingMode('prepaid');
+    }
+
+    private function setBillingMode(string $mode): void
+    {
+        $this->app->make(SettingService::class)->set('billing', 'mode', $mode);
+    }
 
     private function generator(): InvoiceGeneratorService
     {
@@ -71,6 +87,57 @@ class InvoiceGeneratorServiceTest extends TestCase
         $this->assertFalse($invoice->is_prorated);
         $this->assertSame(InvoiceItemType::Package, $invoice->items()->sole()->type);
         $this->assertSame('INV/2611/00001', $invoice->invoice_number);
+    }
+
+    public function test_postpaid_bills_the_period_that_just_ended_on_the_billing_day(): void
+    {
+        $this->setBillingMode('postpaid');
+        $customer = $this->customer(['billing_day' => 20, 'due_days' => 0, 'installed_at' => '2022-01-01']);
+
+        $invoice = $this->generator()->generateFor($customer, CarbonImmutable::parse('2026-12-20'));
+
+        $this->assertSame('2026-11-20', $invoice->period_start->toDateString());
+        $this->assertSame('2026-12-19', $invoice->period_end->toDateString());
+        $this->assertSame('2026-12-20', $invoice->issue_date->toDateString());
+        $this->assertSame('2026-12-20', $invoice->due_date->toDateString());
+        $this->assertSame(300000, $invoice->total);
+        $this->assertFalse($invoice->is_prorated);
+    }
+
+    public function test_postpaid_does_not_bill_a_period_still_in_progress(): void
+    {
+        $this->setBillingMode('postpaid');
+        $customer = $this->customer(['billing_day' => 20, 'installed_at' => '2026-11-20']);
+
+        $this->assertNull($this->generator()->generateFor($customer, CarbonImmutable::parse('2026-11-30')));
+        $this->assertSame(0, Invoice::count());
+    }
+
+    public function test_postpaid_first_invoice_is_prorated_from_install_date_and_issued_at_period_end(): void
+    {
+        $this->setBillingMode('postpaid');
+        $customer = $this->customer(['billing_day' => 20, 'installed_at' => '2026-11-25']);
+
+        $this->assertNull($this->generator()->generateFor($customer, CarbonImmutable::parse('2026-12-10')));
+
+        $invoice = $this->generator()->generateFor($customer, CarbonImmutable::parse('2026-12-20'));
+
+        $this->assertSame('2026-11-25', $invoice->period_start->toDateString());
+        $this->assertSame('2026-12-19', $invoice->period_end->toDateString());
+        $this->assertTrue($invoice->is_prorated);
+        $this->assertSame(25, $invoice->prorata_days);
+    }
+
+    public function test_postpaid_running_again_returns_the_same_invoice(): void
+    {
+        $this->setBillingMode('postpaid');
+        $customer = $this->customer(['billing_day' => 20, 'installed_at' => '2022-01-01']);
+
+        $first = $this->generator()->generateFor($customer, CarbonImmutable::parse('2026-12-20'));
+        $again = $this->generator()->generateFor($customer, CarbonImmutable::parse('2026-12-21'));
+
+        $this->assertTrue($first->is($again));
+        $this->assertSame(1, Invoice::count());
     }
 
     public function test_zero_due_days_makes_invoice_due_on_the_issue_date(): void

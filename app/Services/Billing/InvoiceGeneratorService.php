@@ -7,6 +7,7 @@ use App\Enums\InvoiceItemType;
 use App\Enums\InvoiceStatus;
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\Services\Settings\SettingService;
 use App\Services\Whatsapp\CustomerNotifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -26,6 +27,7 @@ class InvoiceGeneratorService
     public function __construct(
         private readonly ProrataCalculator $prorata,
         private readonly CustomerNotifier $notifier,
+        private readonly SettingService $settings,
     ) {}
 
     /**
@@ -36,6 +38,27 @@ class InvoiceGeneratorService
     public function cycleContaining(int $billingDay, CarbonImmutable $date): array
     {
         return $this->prorata->cycleContaining($billingDay, $date);
+    }
+
+    /**
+     * Bayar di akhir (bawaan): pelanggan memakai layanan dulu, invoice periode yang baru selesai terbit pada tanggal tagihan.
+     * Bayar di muka: invoice periode yang baru dimulai terbit pada tanggal tagihan.
+     */
+    public function isPostpaid(): bool
+    {
+        return $this->settings->get('billing', 'mode') !== 'prepaid';
+    }
+
+    /**
+     * Siklus yang ditagih pada $today: siklus berjalan (bayar di muka) atau siklus sebelumnya yang baru selesai (bayar di akhir).
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
+     */
+    public function billableCycle(int $billingDay, CarbonImmutable $today): array
+    {
+        [$start, $end] = $this->cycleContaining($billingDay, $today->startOfDay());
+
+        return $this->isPostpaid() ? $this->cycleContaining($billingDay, $start->subDay()) : [$start, $end];
     }
 
     /**
@@ -52,7 +75,10 @@ class InvoiceGeneratorService
 
         $installedAt = CarbonImmutable::parse($customer->installed_at)->startOfDay();
 
-        if ($installedAt->greaterThan($today)) {
+        [$cycleStart, $cycleEnd] = $this->billableCycle($customer->billing_day, $today);
+
+        // Bayar di muka: belum terpasang hari ini. Bayar di akhir: layanan baru mulai setelah periode yang ditagih berakhir.
+        if ($installedAt->greaterThan($this->isPostpaid() ? $cycleEnd : $today)) {
             return null;
         }
 
@@ -63,8 +89,6 @@ class InvoiceGeneratorService
         if ($customer->package->price <= 0) {
             return null;
         }
-
-        [$cycleStart, $cycleEnd] = $this->cycleContaining($customer->billing_day, $today);
 
         if ($existing = $this->existingFor($customer, $cycleEnd)) {
             return $existing;

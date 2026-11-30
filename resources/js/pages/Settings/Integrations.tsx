@@ -6,7 +6,7 @@ import { LogoCard } from '@/Components/LogoCard';
 import { PageHeader } from '@/Components/PageHeader';
 import { Button } from '@/Components/ui/Button';
 import { Card, CardHeader } from '@/Components/ui/Card';
-import { Field, Input, Textarea } from '@/Components/ui/Field';
+import { Field, Input, Select, Textarea } from '@/Components/ui/Field';
 
 type SettingField = {
     name: string;
@@ -15,6 +15,7 @@ type SettingField = {
     secret: boolean;
     value: string | null;
     is_set: boolean;
+    options: Record<string, string> | null;
 };
 type Group = { group: string; title: string; fields: SettingField[] };
 
@@ -80,7 +81,15 @@ export default function Integrations({ groups, logo }: { groups: Group[]; logo: 
 
                                 return (
                                     <Field key={field.name} label={field.label} error={error} hint={hint} className={multiline.has(field.name) ? 'sm:col-span-2' : undefined}>
-                                        {multiline.has(field.name) ? (
+                                        {field.options ? (
+                                            <Select value={value} onChange={(event) => setField(field.name, event.target.value)}>
+                                                {Object.entries(field.options).map(([optionValue, optionLabel]) => (
+                                                    <option key={optionValue} value={optionValue}>
+                                                        {optionLabel}
+                                                    </option>
+                                                ))}
+                                            </Select>
+                                        ) : multiline.has(field.name) ? (
                                             <Textarea value={value} onChange={(event) => setField(field.name, event.target.value)} />
                                         ) : field.secret ? (
                                             <div className="relative">

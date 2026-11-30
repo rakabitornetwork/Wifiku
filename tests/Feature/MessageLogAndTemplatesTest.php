@@ -148,8 +148,20 @@ class MessageLogAndTemplatesTest extends TestCase
         $this->assertSame(0, MessageTemplate::count());
     }
 
+    public function test_the_postpaid_welcome_message_says_the_first_bill_comes_after_the_period(): void
+    {
+        $this->travelTo('2026-12-13 10:00:00');
+        $package = Package::factory()->create(['price' => 150000]);
+        $customer = Customer::factory()->for($package)->create(['whatsapp' => '6281234567890', 'billing_day' => 3, 'due_days' => 7, 'installed_at' => '2026-12-13']);
+
+        app(CustomerNotifier::class)->welcome($customer->fresh());
+
+        $this->assertStringContainsString('Tagihan pertama (prorata 21/31 hari): Rp 101.613, terbit 03/01/2027, jatuh tempo 10/01/2027.', WhatsappMessage::sole()->body);
+    }
+
     public function test_the_welcome_message_summarises_the_first_prorata_bill_and_the_following_ones(): void
     {
+        app(SettingService::class)->set('billing', 'mode', 'prepaid');
         $this->travelTo('2026-12-13 10:00:00');
         $package = Package::factory()->create(['price' => 150000]);
         $customer = Customer::factory()->for($package)->create(['whatsapp' => '6281234567890', 'billing_day' => 3, 'due_days' => 7, 'installed_at' => '2026-12-13']);

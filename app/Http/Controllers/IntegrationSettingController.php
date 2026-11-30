@@ -93,6 +93,7 @@ class IntegrationSettingController extends Controller
                 'name' => $name,
                 'label' => $definition['label'],
                 'hint' => $definition['hint'] ?? null,
+                'options' => $definition['options'] ?? null,
                 'secret' => $secret,
                 // Nilai rahasia tidak pernah dikirim ke browser.
                 'value' => $secret ? null : $value,

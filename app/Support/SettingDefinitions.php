@@ -21,6 +21,7 @@ class SettingDefinitions
         'company.facebook' => ['label' => 'URL Facebook', 'default' => null, 'rules' => ['nullable', 'url', 'max:255']],
         'isolir.title' => ['label' => 'Judul halaman isolir', 'default' => 'Layanan Internet Anda Sedang Diisolir', 'rules' => ['required', 'string', 'max:150']],
         'isolir.message' => ['label' => 'Pesan halaman isolir', 'default' => 'Mohon segera melunasi tagihan Anda agar layanan dapat digunakan kembali.', 'rules' => ['nullable', 'string', 'max:1000']],
+        'billing.mode' => ['label' => 'Mode penagihan', 'default' => 'postpaid', 'rules' => ['required', 'in:postpaid,prepaid'], 'options' => ['postpaid' => 'Bayar di akhir: pakai dulu, bayar setelah periode berakhir', 'prepaid' => 'Bayar di muka: bayar dulu, pakai kemudian'], 'hint' => 'Bayar di akhir: invoice periode 20 Nov–19 Des terbit 20 Des. Bayar di muka: invoice itu terbit 20 Nov.'],
         'billing.reminder_days_before' => ['label' => 'Pengingat sebelum jatuh tempo (hari)', 'default' => '3', 'rules' => ['required', 'integer', 'between:1,30']],
         'billing.extension_admin_max_days' => ['label' => 'Batas perpanjangan oleh Admin/Kasir (hari)', 'default' => '14', 'rules' => ['required', 'integer', 'between:1,365'], 'hint' => 'Perpanjangan (Janji Bayar) yang lebih lama dari ini hanya bisa diberikan Owner.'],
         'billing.extension_owner_max_days' => ['label' => 'Batas perpanjangan oleh Owner (hari)', 'default' => '62', 'rules' => ['required', 'integer', 'between:1,365'], 'hint' => 'Dihitung dari hari ini. 62 hari ≈ 2 bulan.'],
