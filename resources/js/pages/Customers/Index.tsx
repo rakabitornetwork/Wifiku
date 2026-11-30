@@ -1,10 +1,11 @@
 import { Link, router } from '@inertiajs/react';
-import { Activity, ArrowDown, ArrowUp, CalendarClock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Activity, ArrowDown, ArrowUp, CalendarClock, FilePlus2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { ConfirmDelete } from '@/Components/ConfirmDelete';
 import { PageHeader } from '@/Components/PageHeader';
 import { RouterTrafficModal } from '@/Components/RouterTrafficModal';
+import { ManualInvoiceModal } from '@/Components/ManualInvoiceModal';
 import { PaymentExtensionModal } from '@/Components/PaymentExtensionModal';
 import { SearchInput } from '@/Components/SearchInput';
 import { StatusBadge } from '@/Components/ui/Badge';
@@ -89,6 +90,7 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
     const sort = useServerSort();
     const can = useCan();
     const [extending, setExtending] = useState<{ id: number; name: string } | null>(null);
+    const [invoicing, setInvoicing] = useState<{ id: number; name: string } | null>(null);
 
     return (
         <>
@@ -218,6 +220,11 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
                                                     </Button>
                                                 )}
                                                 {can('payments.collect') && customer.status !== 'inactive' && (
+                                                    <Button variant="secondary" size="icon" onClick={() => setInvoicing({ id: customer.id, name: customer.name })} aria-label="Buat tagihan" title="Buat tagihan manual (periode dan jatuh tempo pilihan)">
+                                                        <FilePlus2 className="size-4" />
+                                                    </Button>
+                                                )}
+                                                {can('payments.collect') && customer.status !== 'inactive' && (
                                                     <Button variant="warning" size="icon" onClick={() => setExtending({ id: customer.id, name: customer.name })} aria-label="Perpanjangan pembayaran" title="Perpanjangan pembayaran (Janji Bayar)">
                                                         <CalendarClock className="size-4" />
                                                     </Button>
@@ -242,6 +249,7 @@ export default function CustomersIndex({ customers, routers, filters }: Props) {
             </Card>
 
             <PaymentExtensionModal customer={extending} onClose={() => setExtending(null)} />
+            <ManualInvoiceModal customer={invoicing} onClose={() => setInvoicing(null)} />
             <RouterTrafficModal customer={live} onClose={() => setLive(null)} />
 
             <Modal

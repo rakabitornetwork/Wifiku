@@ -126,7 +126,7 @@ class InvoiceGeneratorService
     /**
      * @param  array{amount: int, days: int, period_days: int}|null  $prorata
      */
-    private function createInvoice(Customer $customer, CarbonImmutable $today, CarbonImmutable $serviceStart, CarbonImmutable $cycleEnd, int $total, ?array $prorata): Invoice
+    private function createInvoice(Customer $customer, CarbonImmutable $today, CarbonImmutable $serviceStart, CarbonImmutable $cycleEnd, int $total, ?array $prorata, ?CarbonImmutable $dueDate = null): Invoice
     {
         $invoice = Invoice::create([
             'invoice_number' => $this->nextNumber($today),
@@ -134,7 +134,7 @@ class InvoiceGeneratorService
             'period_start' => $serviceStart,
             'period_end' => $cycleEnd,
             'issue_date' => $today,
-            'due_date' => $today->addDays($customer->due_days),
+            'due_date' => $dueDate ?? $today->addDays($customer->due_days),
             'is_prorated' => $prorata !== null,
             'prorata_days' => $prorata['days'] ?? null,
             'period_days' => $prorata['period_days'] ?? null,
@@ -161,9 +161,29 @@ class InvoiceGeneratorService
         return $invoice;
     }
 
-    private function existingFor(Customer $customer, CarbonImmutable $cycleEnd): ?Invoice
+    public function existingFor(Customer $customer, CarbonImmutable $cycleEnd): ?Invoice
     {
         return Invoice::withTrashed()->where('customer_id', $customer->id)->where('period_end', $cycleEnd)->first();
+    }
+
+    /**
+     * Terbitkan invoice atas permintaan admin untuk periode dan jatuh tempo pilihan (boleh sudah lewat). Tidak mengirim
+     * pesan apa pun; pemanggil memutuskan pesan tagihan atau isolir. Pemanggil memastikan periodenya belum ditagih.
+     */
+    public function issueManually(Customer $customer, CarbonImmutable $periodStart, CarbonImmutable $periodEnd, CarbonImmutable $dueDate, int $total): Invoice
+    {
+        $today = CarbonImmutable::today();
+
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return DB::transaction(fn () => $this->createInvoice($customer, $today, $periodStart->startOfDay(), $periodEnd->startOfDay(), $total, null, $dueDate->startOfDay()));
+            } catch (UniqueConstraintViolationException $exception) {
+                // Nomor invoice bentrok dengan proses lain: coba nomor berikutnya.
+                if ($attempt >= self::MAX_NUMBER_ATTEMPTS) {
+                    throw $exception;
+                }
+            }
+        }
     }
 
     /**

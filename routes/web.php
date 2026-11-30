@@ -28,6 +28,7 @@ use App\Http\Controllers\IsolirController;
 use App\Http\Controllers\IsolirPaymentController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LandingImageController;
+use App\Http\Controllers\ManualInvoiceController;
 use App\Http\Controllers\MessageLogController;
 use App\Http\Controllers\MessageTemplateController;
 use App\Http\Controllers\MonitoringController;
@@ -237,6 +238,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:payments.collect')->group(function () {
         Route::get('/customers/{customer}/extensions', [PaymentExtensionController::class, 'index'])->name('customers.extensions.index');
         Route::post('/customers/{customer}/extensions', [PaymentExtensionController::class, 'store'])->name('customers.extensions.store');
+        Route::get('/customers/{customer}/manual-invoice', [ManualInvoiceController::class, 'defaults'])->name('customers.manual-invoice.defaults');
+        Route::post('/customers/{customer}/manual-invoice', [ManualInvoiceController::class, 'store'])->name('customers.manual-invoice.store');
         Route::post('/invoices/generate', [InvoiceController::class, 'generate'])->name('invoices.generate');
         Route::post('/invoices/{invoice}/payments', [InvoicePaymentController::class, 'store'])->name('invoices.payments.store');
     });
