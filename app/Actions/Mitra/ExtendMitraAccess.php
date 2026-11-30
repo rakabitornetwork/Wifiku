@@ -21,11 +21,13 @@ class ExtendMitraAccess
         }
 
         $current = $mitra->mitra_access_until;
+        $accessUntil = $current !== null && $current->greaterThan($invoice->period_end) ? $current : $invoice->period_end;
 
-        // Aktivasi pertama dihitung satu bulan penuh sejak dibayar (bukan sejak invoice terbit), minimal sampai akhir periode invoice.
-        $accessUntil = $current === null
-            ? collect([$invoice->period_end, today()->addMonthNoOverflow()->subDay()])->max()
-            : ($invoice->period_end->greaterThan($current) ? $invoice->period_end : $current);
+        // Aktivasi pertama, atau pembayaran yang datang setelah akhir periode invoice sudah lewat (mitra lama terkunci),
+        // dihitung satu bulan penuh sejak dibayar agar akses langsung terbuka lagi, minimal sampai akhir periode invoice.
+        if ($current === null || $accessUntil->lessThan(today())) {
+            $accessUntil = collect([$accessUntil, today()->addMonthNoOverflow()->subDay()])->max();
+        }
 
         $mitra->update(['mitra_access_until' => $accessUntil]);
 

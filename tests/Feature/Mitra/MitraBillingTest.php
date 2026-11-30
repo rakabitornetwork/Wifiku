@@ -185,6 +185,23 @@ class MitraBillingTest extends TestCase
         $this->assertSame($this->today->addMonthNoOverflow()->subDay()->toDateString(), $mitra->refresh()->mitra_access_until->toDateString());
     }
 
+    public function test_long_lapsed_mitra_paying_old_renewal_invoice_regains_a_full_month(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-01-01 09:00'));
+        $mitra = $this->mitra(100000, '2026-01-03');
+        $invoice = $this->generator()->generateFor($mitra, CarbonImmutable::today());
+        $this->assertSame('2026-02-03', $invoice->period_end->toDateString());
+
+        // Baru dibayar lebih dari sebulan kemudian: akhir periode invoice sudah lewat.
+        $this->travelTo(CarbonImmutable::parse('2026-02-15 09:00'));
+        app(ApplyPayment::class)->handle($this->gatewayPaymentFor($invoice), 'T0001-REF');
+
+        $mitra->refresh();
+        $this->assertSame('2026-03-14', $mitra->mitra_access_until->toDateString());
+        $this->assertTrue($mitra->hasActiveMitraAccess());
+        $this->assertNull($this->generator()->generateFor($mitra, CarbonImmutable::parse('2026-02-16')));
+    }
+
     public function test_online_payment_is_refused_for_mitra_customer(): void
     {
         $this->activeTripay();
