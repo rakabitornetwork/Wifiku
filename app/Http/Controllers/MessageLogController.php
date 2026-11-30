@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\WhatsappMessageType;
 use App\Models\Customer;
 use App\Models\TelegramMessage;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,8 +54,8 @@ class MessageLogController extends Controller
             'hidden' => (bool) $row->is_sensitive || in_array($row->type, self::SENSITIVE_TYPES, true),
             'error' => $row->error,
             'attempts' => (int) $row->attempts,
-            'created_at' => $row->created_at,
-            'sent_at' => $row->sent_at,
+            'created_at' => $this->isoInAppTimezone($row->created_at),
+            'sent_at' => $this->isoInAppTimezone($row->sent_at),
             'customer' => ($customer = $customers->get($row->customer_id)) ? ['id' => $customer->id, 'name' => $customer->name, 'code' => $customer->customer_code] : null,
         ]));
 
@@ -88,5 +89,15 @@ class MessageLogController extends Controller
                     $query->orWhere($query->from === 'whatsapp_messages' ? 'phone' : 'chat_id', 'like', $like);
                 });
             });
+    }
+
+    /**
+     * Baris dari query mentah (DB::table) membawa waktu apa adanya: teks tanpa zona yang tersimpan menurut zona waktu
+     * aplikasi. Tanpa zona, browser menafsirkannya sebagai UTC dan tampilannya bergeser (WIB +7 jam), jadi dikirim
+     * sebagai ISO 8601 lengkap dengan offset.
+     */
+    private function isoInAppTimezone(?string $value): ?string
+    {
+        return $value === null ? null : CarbonImmutable::parse($value, config('app.timezone'))->toIso8601String();
     }
 }

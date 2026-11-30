@@ -14,6 +14,7 @@ use App\Services\Messaging\MessageTemplates;
 use App\Services\Settings\SettingService;
 use App\Services\Whatsapp\CustomerNotifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -79,6 +80,17 @@ class MessageLogAndTemplatesTest extends TestCase
         $this->get('/pesan?search=Budi')->assertInertia(fn (Assert $page) => $page->where('messages.total', 2));
         $this->get('/pesan?search=987654')->assertInertia(fn (Assert $page) => $page->where('messages.total', 0));
         $this->get('/pesan?search=rahasia123')->assertInertia(fn (Assert $page) => $page->where('messages.total', 0));
+    }
+
+    public function test_the_message_log_sends_times_with_the_app_timezone_offset_so_the_browser_does_not_shift_them(): void
+    {
+        config(['app.timezone' => 'Asia/Jakarta']);
+        $message = WhatsappMessage::factory()->create(['status' => 'sent']);
+        DB::table('whatsapp_messages')->where('id', $message->id)->update(['created_at' => '2026-11-30 08:59:47', 'sent_at' => '2026-11-30 09:00:12']);
+
+        $this->actingAs($this->owner())->get('/pesan')->assertInertia(fn (Assert $page) => $page
+            ->where('messages.data.0.created_at', '2026-11-30T08:59:47+07:00')
+            ->where('messages.data.0.sent_at', '2026-11-30T09:00:12+07:00'));
     }
 
     public function test_a_sensitive_whatsapp_message_is_redacted_once_sent(): void
