@@ -30,7 +30,7 @@ class DatabaseSeederTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertDatabaseCount('users', 1);
-        $this->assertDatabaseCount('roles', 3);
+        $this->assertDatabaseCount('roles', 4);
         $this->assertDatabaseCount('payment_gateways', 3);
     }
 

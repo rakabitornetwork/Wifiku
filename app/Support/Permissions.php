@@ -52,13 +52,18 @@ class Permissions
     public const OWNER_ONLY = [self::USERS_MANAGE, self::AUDIT_VIEW, self::SETTINGS_MANAGE, self::SYSTEM_UPDATE];
 
     /**
+     * Role mitra penagih: tanpa permission admin, hanya mengakses portal /mitra.
+     */
+    public const MITRA_ROLE = 'Mitra';
+
+    /**
      * @return list<string>
      */
     public static function all(): array
     {
         $constants = (new \ReflectionClass(self::class))->getConstants();
 
-        return array_values(array_filter($constants, fn (mixed $value, string $name): bool => $name !== 'OWNER_ONLY', ARRAY_FILTER_USE_BOTH));
+        return array_values(array_filter($constants, fn (mixed $value, string $name): bool => ! in_array($name, ['OWNER_ONLY', 'MITRA_ROLE'], true), ARRAY_FILTER_USE_BOTH));
     }
 
     /**
@@ -72,6 +77,7 @@ class Permissions
             'Owner' => self::all(),
             'Admin' => array_values(array_diff(self::all(), self::OWNER_ONLY)),
             'Teknisi' => [self::CUSTOMERS_VIEW, self::ASSETS_MANAGE, self::TOPOLOGY_VIEW, self::OUTAGES_MANAGE],
+            self::MITRA_ROLE => [],
         ];
     }
 }

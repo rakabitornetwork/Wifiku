@@ -27,6 +27,7 @@ class SettingDefinitions
         'billing.extension_admin_max_days' => ['label' => 'Batas perpanjangan oleh Admin/Kasir (hari)', 'default' => '14', 'rules' => ['required', 'integer', 'between:1,365'], 'hint' => 'Perpanjangan (Janji Bayar) yang lebih lama dari ini hanya bisa diberikan Owner.'],
         'billing.extension_owner_max_days' => ['label' => 'Batas perpanjangan oleh Owner (hari)', 'default' => '62', 'rules' => ['required', 'integer', 'between:1,365'], 'hint' => 'Dihitung dari hari ini. 62 hari ≈ 2 bulan.'],
         'billing.vpn_invoice_days_before' => ['label' => 'Terbitkan tagihan VPN sebelum masa berlaku habis (hari)', 'default' => '5', 'rules' => ['required', 'integer', 'between:1,30'], 'hint' => 'Tagihan perpanjangan VPN Tunnel terbit otomatis sekian hari sebelum akun kedaluwarsa.'],
+        'billing.mitra_invoice_days_before' => ['label' => 'Terbitkan tagihan akses mitra sebelum masa akses habis (hari)', 'default' => '3', 'rules' => ['required', 'integer', 'between:1,30'], 'hint' => 'Tagihan perpanjangan akses Mitra Penagih terbit otomatis sekian hari sebelum masa akses habis.'],
         'whatsapp.enabled' => ['label' => 'Aktifkan WhatsApp', 'default' => '1', 'rules' => ['nullable', 'in:0,1']],
         'whatsapp.base_url' => ['label' => 'Base URL', 'default' => null, 'rules' => ['nullable', 'url', 'max:255'], 'hint' => 'URL Evolution API, mis. https://evo.example.com'],
         'whatsapp.instance' => ['label' => 'Nama instance', 'default' => null, 'rules' => ['nullable', 'string', 'max:100', 'regex:/^[A-Za-z0-9_.-]+$/']],

@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['invoice_number', 'customer_id', 'vpn_account_id', 'period_start', 'period_end', 'issue_date', 'due_date', 'is_prorated', 'prorata_days', 'period_days', 'subtotal', 'discount', 'tax', 'total', 'amount_paid', 'status', 'paid_at', 'reminder_sent_at', 'due_reminder_sent_at', 'notes'])]
+#[Fillable(['invoice_number', 'customer_id', 'vpn_account_id', 'mitra_id', 'period_start', 'period_end', 'issue_date', 'due_date', 'is_prorated', 'prorata_days', 'period_days', 'subtotal', 'discount', 'tax', 'total', 'amount_paid', 'status', 'paid_at', 'reminder_sent_at', 'due_reminder_sent_at', 'notes'])]
 class Invoice extends Model
 {
     /** @use HasFactory<InvoiceFactory> */
@@ -23,7 +23,7 @@ class Invoice extends Model
      *
      * @var list<string>
      */
-    protected array $audited = ['invoice_number', 'customer_id', 'vpn_account_id', 'due_date', 'discount', 'tax', 'total', 'amount_paid', 'status', 'notes'];
+    protected array $audited = ['invoice_number', 'customer_id', 'vpn_account_id', 'mitra_id', 'due_date', 'discount', 'tax', 'total', 'amount_paid', 'status', 'notes'];
 
     /**
      * Invoice dibuat massal oleh sistem; hanya perubahan sesudahnya yang dicatat.
@@ -62,6 +62,14 @@ class Invoice extends Model
             'reminder_sent_at' => 'datetime',
             'due_reminder_sent_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function mitra(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'mitra_id');
     }
 
     /**

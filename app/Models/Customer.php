@@ -8,13 +8,14 @@ use App\Models\Concerns\Audited;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['customer_code', 'router_id', 'package_id', 'odp_id', 'odp_port', 'name', 'whatsapp', 'address', 'village', 'latitude', 'longitude', 'cable_path', 'pppoe_username', 'pppoe_password', 'billing_cycle', 'billing_day', 'due_days', 'installed_at', 'installed_on', 'status', 'promise_to_pay_until', 'isolated_at', 'router_synced_at'])]
+#[Fillable(['customer_code', 'router_id', 'mitra_id', 'package_id', 'odp_id', 'odp_port', 'name', 'whatsapp', 'address', 'village', 'latitude', 'longitude', 'cable_path', 'pppoe_username', 'pppoe_password', 'billing_cycle', 'billing_day', 'due_days', 'installed_at', 'installed_on', 'status', 'promise_to_pay_until', 'isolated_at', 'router_synced_at'])]
 #[Hidden(['pppoe_password'])]
 class Customer extends Model
 {
@@ -26,7 +27,7 @@ class Customer extends Model
      *
      * @var list<string>
      */
-    protected array $audited = ['customer_code', 'router_id', 'package_id', 'odp_id', 'odp_port', 'name', 'whatsapp', 'address', 'village', 'latitude', 'longitude', 'pppoe_username', 'billing_cycle', 'billing_day', 'due_days', 'installed_at', 'installed_on', 'status', 'promise_to_pay_until'];
+    protected array $audited = ['customer_code', 'router_id', 'mitra_id', 'package_id', 'odp_id', 'odp_port', 'name', 'whatsapp', 'address', 'village', 'latitude', 'longitude', 'pppoe_username', 'billing_cycle', 'billing_day', 'due_days', 'installed_at', 'installed_on', 'status', 'promise_to_pay_until'];
 
     public static function auditName(): string
     {
@@ -58,6 +59,24 @@ class Customer extends Model
             'pppoe_online' => 'boolean',
             'pppoe_changed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function mitra(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'mitra_id');
+    }
+
+    /**
+     * Pelanggan milik mitra tertentu.
+     *
+     * @param  Builder<Customer>  $query
+     */
+    public function scopeOwnedBy(Builder $query, User $mitra): void
+    {
+        $query->where('customers.mitra_id', $mitra->id);
     }
 
     /**

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
-#[Fillable(['invoice_id', 'customer_id', 'payment_gateway_id', 'method', 'channel', 'merchant_ref', 'gateway_ref', 'amount', 'fee', 'status', 'checkout_url', 'qr_string', 'va_number', 'expires_at', 'paid_at', 'received_by'])]
+#[Fillable(['invoice_id', 'customer_id', 'payment_gateway_id', 'method', 'channel', 'merchant_ref', 'gateway_ref', 'amount', 'fee', 'status', 'checkout_url', 'qr_string', 'va_number', 'expires_at', 'paid_at', 'received_by', 'mitra_id'])]
 class Payment extends Model
 {
     /** @use HasFactory<PaymentFactory> */
@@ -48,6 +48,14 @@ class Payment extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function mitra(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'mitra_id');
     }
 
     /**
