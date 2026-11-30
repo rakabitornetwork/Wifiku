@@ -90,7 +90,7 @@ Perilaku:
 
 **Files:**
 - Create: `app/Services/Mitra/MitraInvoiceGenerator.php`, `app/Actions/Mitra/ExtendMitraAccess.php`, `app/Jobs/Billing/GenerateMitraInvoicesJob.php`, `app/Services/Whatsapp/MitraNotifier.php`
-- Modify: `app/Actions/Payment/ApplyPayment.php`, `app/Actions/Payment/CreateOnlinePayment.php`, `app/Services/Whatsapp/CustomerNotifier.php` (`invoiceIssued`/`paymentReceived` bercabang ke `MitraNotifier` bila `mitra_id`), `routes/console.php`, `app/Enums/InvoiceItemType.php` (case `MitraAccess = 'mitra_access'` bila enum ini dipakai untuk item; cek sibling VPN)
+- Modify: `app/Actions/Payment/ApplyPayment.php`, `app/Actions/Payment/CreateOnlinePayment.php`, `app/Services/Whatsapp/CustomerNotifier.php` (`invoiceIssued`/`paymentReceived` bercabang ke `MitraNotifier` bila `mitra_id`), `routes/console.php`, `app/Enums/InvoiceItemType.php` (tambah case `MitraAccess = 'mitra_access'`, sejajar `Vpn`)
 - Test: `tests/Feature/Mitra/MitraBillingTest.php`
 
 **Interfaces — Produces:**
