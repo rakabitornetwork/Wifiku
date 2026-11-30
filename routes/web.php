@@ -32,6 +32,8 @@ use App\Http\Controllers\LandingImageController;
 use App\Http\Controllers\ManualInvoiceController;
 use App\Http\Controllers\MessageLogController;
 use App\Http\Controllers\MessageTemplateController;
+use App\Http\Controllers\Mitra\MitraBillingController;
+use App\Http\Controllers\Mitra\MitraCustomerController;
 use App\Http\Controllers\MonitoringController;
 use App\Http\Controllers\OdpController;
 use App\Http\Controllers\OutageController;
@@ -153,9 +155,17 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:5,1')->name('password.update');
 });
 
-Route::middleware('auth')->group(function () {
-    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
+Route::middleware(['auth', 'mitra'])->prefix('mitra')->name('mitra.')->group(function () {
+    Route::get('/tagihan-akses', [MitraBillingController::class, 'index'])->name('billing');
+
+    Route::middleware('mitra.access')->group(function () {
+        Route::get('/', [MitraCustomerController::class, 'index'])->name('customers');
+    });
+});
+
+Route::middleware(['auth', 'not-mitra'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');

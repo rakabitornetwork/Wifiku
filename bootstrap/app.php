@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Middleware\EnsureCustomerPortalSession;
+use App\Http\Middleware\EnsureMitra;
+use App\Http\Middleware\EnsureMitraAccessActive;
+use App\Http\Middleware\EnsureNotMitra;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -28,6 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'portal.customer' => EnsureCustomerPortalSession::class,
+            'not-mitra' => EnsureNotMitra::class,
+            'mitra' => EnsureMitra::class,
+            'mitra.access' => EnsureMitraAccessActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

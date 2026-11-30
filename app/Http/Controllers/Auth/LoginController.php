@@ -29,6 +29,12 @@ class LoginController extends Controller
         $request->session()->regenerate();
         $request->user()->forceFill(['last_login_at' => now()])->save();
 
+        if ($request->user()->isMitra()) {
+            $request->session()->forget('url.intended');
+
+            return redirect()->route('mitra.customers');
+        }
+
         return redirect()->intended(route('dashboard'));
     }
 
