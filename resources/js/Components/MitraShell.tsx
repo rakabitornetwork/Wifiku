@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { Banknote, LogOut, Moon, ReceiptText, Sun, Users } from 'lucide-react';
+import { Banknote, LogOut, Moon, ReceiptText, Sun, UserRound, Users } from 'lucide-react';
 import { type ReactNode } from 'react';
 
 import { BrandLogo, useBrand } from '@/Components/BrandLogo';
@@ -12,6 +12,7 @@ const tabs = [
     { label: 'Pelanggan', href: '/mitra', icon: Users, match: (url: string) => url === '/mitra' || url.startsWith('/mitra?') },
     { label: 'Rekap', href: '/mitra/rekap', icon: Banknote, match: (url: string) => url.startsWith('/mitra/rekap') },
     { label: 'Tagihan Akses', href: '/mitra/tagihan-akses', icon: ReceiptText, match: (url: string) => url.startsWith('/mitra/tagihan-akses') },
+    { label: 'Akun', href: '/mitra/akun', icon: UserRound, match: (url: string) => url.startsWith('/mitra/akun') },
 ];
 
 /** Kerangka area mitra penagih: header berisi nama perusahaan, nama mitra, ganti tema dan keluar; tab navigasi di bawahnya. */
@@ -40,7 +41,7 @@ export function MitraShell({ children }: { children: ReactNode }) {
                         </Button>
                     </div>
                 </header>
-                <nav className="mx-auto grid max-w-3xl grid-cols-3 gap-1 px-2 pb-2" aria-label="Menu mitra">
+                <nav className="mx-auto grid max-w-3xl grid-cols-4 gap-1 px-2 pb-2" aria-label="Menu mitra">
                     {tabs.map((tab) => (
                         <Link
                             key={tab.href}
