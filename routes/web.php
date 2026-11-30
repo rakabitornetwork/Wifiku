@@ -42,6 +42,7 @@ use App\Http\Controllers\OutageController;
 use App\Http\Controllers\PackageController;
 use App\Http\Controllers\PaymentExtensionController;
 use App\Http\Controllers\PaymentGatewayController;
+use App\Http\Controllers\PaymentVoidController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ResellerController;
@@ -252,6 +253,8 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
     });
 
     Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index')->middleware('can:invoices.view');
+    Route::get('/invoices/{invoice}/cash-payments', [PaymentVoidController::class, 'index'])->name('invoices.cash-payments');
+    Route::post('/payments/{payment}/void', [PaymentVoidController::class, 'store'])->name('payments.void');
     Route::middleware('can:payments.collect')->group(function () {
         Route::get('/customers/{customer}/extensions', [PaymentExtensionController::class, 'index'])->name('customers.extensions.index');
         Route::post('/customers/{customer}/extensions', [PaymentExtensionController::class, 'store'])->name('customers.extensions.store');

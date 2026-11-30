@@ -1,9 +1,10 @@
 import { router, useForm, usePage } from "@inertiajs/react";
-import { Banknote, ExternalLink, MessageCircle, RefreshCw } from "lucide-react";
+import { Banknote, ExternalLink, MessageCircle, RefreshCw, Undo2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import { ConfirmDelete } from "@/Components/ConfirmDelete";
 import { ManualWhatsappModal } from "@/Components/ManualWhatsappModal";
+import { VoidPaymentModal } from "@/Components/VoidPaymentModal";
 import { PageHeader } from "@/Components/PageHeader";
 import { SearchInput } from "@/Components/SearchInput";
 import { Badge, StatusBadge } from "@/Components/ui/Badge";
@@ -30,6 +31,7 @@ type InvoiceRow = {
     customer: { id: number; customer_code: string; name: string } | null;
     vpn_account: { id: number; name: string; username: string; portal_token: string } | null;
     mitra: { id: number; name: string } | null;
+    has_cash_payments: boolean;
 };
 
 type Filters = { search: string; status: string };
@@ -46,7 +48,9 @@ export default function InvoicesIndex({
     const canCollect =
         props.auth?.user.permissions.includes("payments.collect") ?? false;
     const [paying, setPaying] = useState<InvoiceRow | null>(null);
+    const isOwner = props.auth?.user.roles.includes("Owner") ?? false;
     const [messaging, setMessaging] = useState<InvoiceRow | null>(null);
+    const [voiding, setVoiding] = useState<InvoiceRow | null>(null);
     const form = useForm({ amount: "" });
 
     const applyFilter = (status: string) =>
@@ -253,6 +257,11 @@ export default function InvoicesIndex({
                                                             description="Invoice dihapus permanen (jejaknya tetap ada di Audit Log) dan periodenya bisa ditagih lagi. Bila pelanggan terisolir karena invoice ini, layanannya dibuka kembali selama tidak ada tunggakan lain. Invoice yang sudah ada pembayarannya tidak bisa dihapus."
                                                         />
                                                     )}
+                                                {isOwner && invoice.has_cash_payments && (
+                                                    <Button variant="remove" size="icon" onClick={() => setVoiding(invoice)} aria-label="Batalkan pembayaran" title="Batalkan pembayaran">
+                                                        <Undo2 className="size-4" />
+                                                    </Button>
+                                                )}
                                                 {(invoice.customer || invoice.vpn_account) && (
                                                 <a
                                                     href={invoice.customer ? `/isolir/${invoice.customer.customer_code}` : `/layanan-vpn/${invoice.vpn_account?.portal_token}`}
@@ -278,6 +287,8 @@ export default function InvoicesIndex({
                 )}
                 <Pagination meta={invoices} />
             </Card>
+
+            <VoidPaymentModal invoice={voiding} onClose={() => setVoiding(null)} />
 
             <ManualWhatsappModal
                 customer={messaging?.customer ? { id: messaging.customer.id, name: messaging.customer.name } : null}

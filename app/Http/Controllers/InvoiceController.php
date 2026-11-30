@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Actions\Invoice\DeleteInvoice;
 use App\Enums\InvoiceStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Jobs\Billing\GenerateMonthlyInvoicesJob;
 use App\Models\Customer;
 use App\Models\Invoice;
@@ -25,6 +27,7 @@ class InvoiceController extends Controller
 
         $invoices = Invoice::query()
             ->with(['customer:id,customer_code,name', 'vpnAccount:id,name,username,portal_token', 'mitra:id,name'])
+            ->withExists(['payments as has_cash_payments' => fn ($query) => $query->where('method', PaymentMethod::Cash)->where('status', PaymentStatus::Paid)])
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('invoice_number', 'like', "%{$search}%")
                     ->orWhereHas('customer', fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('customer_code', 'like', "%{$search}%"))
