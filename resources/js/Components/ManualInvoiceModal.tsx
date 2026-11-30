@@ -91,7 +91,7 @@ export function ManualInvoiceModal({ customer, onClose }: Props) {
             {loadError && <p className="text-sm text-destructive">{loadError}</p>}
             {!defaults && !loadError && <p className="text-sm text-muted-foreground">Memuat...</p>}
             {defaults && (
-                <form id="manual-invoice-form" onSubmit={submit} className="space-y-4">
+                <form id="manual-invoice-form" onSubmit={submit} className="animate-fade-in space-y-4">
                     {defaults.existing && (
                         <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
                             Periode yang berakhir {formatDate(defaults.period_end)} sudah punya tagihan <span className="num font-medium">{defaults.existing}</span>. Ubah periode di bawah, atau batalkan tagihan itu dulu.

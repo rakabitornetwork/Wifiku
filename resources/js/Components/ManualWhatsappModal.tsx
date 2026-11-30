@@ -94,7 +94,7 @@ export function ManualWhatsappModal({ customer, invoiceId = null, onClose }: Pro
             {loadError && <p className="text-sm text-destructive">{loadError}</p>}
             {!options && !loadError && <p className="text-sm text-muted-foreground">Memuat...</p>}
             {options && (
-                <form id="manual-whatsapp-form" onSubmit={submit} className="space-y-4">
+                <form id="manual-whatsapp-form" onSubmit={submit} className="animate-fade-in space-y-4">
                     {!options.configured && <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">WhatsApp belum aktif atau belum dikonfigurasi di Pengaturan, jadi pesan tidak bisa dikirim.</div>}
                     {!options.phone && <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">Pelanggan ini belum punya nomor WhatsApp.</div>}
                     {options.phone && (
@@ -115,9 +115,9 @@ export function ManualWhatsappModal({ customer, invoiceId = null, onClose }: Pro
 
                     {needsInvoice &&
                         (options.invoices.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">Pelanggan ini tidak punya invoice yang belum lunas.</p>
+                            <p className="animate-fade-in text-sm text-muted-foreground">Pelanggan ini tidak punya invoice yang belum lunas.</p>
                         ) : (
-                            <Field label="Invoice" error={form.errors.invoice_id}>
+                            <Field label="Invoice" error={form.errors.invoice_id} className="animate-fade-in">
                                 <Select value={form.data.invoice_id} onChange={(event) => form.setData('invoice_id', event.target.value)}>
                                     {options.invoices.map((invoice) => (
                                         <option key={invoice.id} value={invoice.id}>
@@ -129,7 +129,7 @@ export function ManualWhatsappModal({ customer, invoiceId = null, onClose }: Pro
                         ))}
 
                     {form.data.kind === 'custom' && (
-                        <Field label="Isi pesan" error={form.errors.text} hint={`${form.data.text.length}/1000 karakter`}>
+                        <Field label="Isi pesan" error={form.errors.text} hint={`${form.data.text.length}/1000 karakter`} className="animate-fade-in">
                             <Textarea rows={5} maxLength={1000} value={form.data.text} onChange={(event) => form.setData('text', event.target.value)} placeholder="Tulis pesan untuk pelanggan..." required />
                         </Field>
                     )}

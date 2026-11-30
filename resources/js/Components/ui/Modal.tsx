@@ -19,6 +19,44 @@ type Props = {
 /** Lama animasi tutup (ms); jendela baru dilepas dari DOM setelahnya. Harus sama dengan durasi animate-modal-out di app.css. */
 const CLOSE_MS = 200;
 
+/** Ruang di sekeliling isi (px) agar cincin fokus input tidak terpotong oleh overflow-hidden. */
+const BLEED = 4;
+
+/**
+ * Tinggi isi dialog dianimasikan saat berubah (data selesai dimuat, kolom muncul atau hilang). Tanpa ini dialog yang
+ * selalu di tengah layar melompat naik atau turun tiap kali tingginya berubah. Pengukuran memakai ResizeObserver pada isi,
+ * jadi tidak ada putaran umpan balik; render pertama memakai tinggi alami sehingga animasi masuk dialog tidak terganggu.
+ */
+function AnimatedHeight({ children }: { children: ReactNode }) {
+    const inner = useRef<HTMLDivElement>(null);
+    const [height, setHeight] = useState<number | undefined>(undefined);
+
+    useEffect(() => {
+        const element = inner.current;
+
+        if (!element) {
+            return;
+        }
+
+        const measure = () => setHeight(element.offsetHeight + BLEED * 2);
+        measure();
+
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+
+        return () => observer.disconnect();
+    }, []);
+
+    return (
+        <div
+            className="overflow-hidden transition-[height] duration-200 ease-out motion-reduce:transition-none"
+            style={{ height, margin: -BLEED, padding: BLEED }}
+        >
+            <div ref={inner}>{children}</div>
+        </div>
+    );
+}
+
 export function Modal(props: Props) {
     const { open, onClose } = props;
     const latest = useRef(props);
@@ -82,7 +120,9 @@ export function Modal(props: Props) {
                         <X className="size-4" />
                     </Button>
                 </div>
-                <div className="overflow-y-auto px-5 py-4">{children}</div>
+                <div className="overflow-y-auto px-5 py-4">
+                    <AnimatedHeight>{children}</AnimatedHeight>
+                </div>
                 {footer && <div className="flex justify-end gap-2 border-t px-5 py-3">{footer}</div>}
             </div>
         </div>
