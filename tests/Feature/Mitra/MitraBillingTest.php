@@ -20,6 +20,7 @@ use App\Services\Settings\SettingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Tests\Concerns\CreatesUsers;
@@ -200,6 +201,20 @@ class MitraBillingTest extends TestCase
         $this->assertSame('2026-03-14', $mitra->mitra_access_until->toDateString());
         $this->assertTrue($mitra->hasActiveMitraAccess());
         $this->assertNull($this->generator()->generateFor($mitra, CarbonImmutable::parse('2026-02-16')));
+    }
+
+    public function test_access_invoice_whatsapp_waits_for_the_outer_transaction_to_commit(): void
+    {
+        $mitra = $this->mitra(100000, null);
+
+        DB::transaction(function () use ($mitra): void {
+            $this->generator()->issueInitial($mitra, $this->today);
+
+            $this->assertSame(1, Invoice::where('mitra_id', $mitra->id)->count());
+            $this->assertSame(0, WhatsappMessage::where('phone', $mitra->phone)->count());
+        });
+
+        $this->assertSame(1, WhatsappMessage::where('phone', $mitra->phone)->count());
     }
 
     public function test_online_payment_is_refused_for_mitra_customer(): void

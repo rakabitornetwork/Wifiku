@@ -25,6 +25,7 @@ class RecordCashPayment
      *
      * Urutan kunci aman terhadap ApplyPayment/VoidCashPayment (Payment lalu Invoice): Payment yang dikunci ApplyPayment
      * di sini baru dibuat di dalam transaksi ini, jadi tidak mungkin sedang dipegang proses lain.
+     * Efek samping ApplyPayment (WhatsApp, buka isolir, perpanjangan akses) ditunda sampai transaksi ini commit.
      *
      * @throws ValidationException bila invoice sudah lunas/dibatalkan atau nominal melebihi sisa tagihan (kunci `amount`).
      */

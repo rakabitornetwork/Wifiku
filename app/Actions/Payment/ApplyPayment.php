@@ -66,6 +66,18 @@ class ApplyPayment
             return false;
         }
 
+        // Efek samping (WhatsApp lewat pacer yang memakai cache lock, job buka isolir, perpanjangan VPN/mitra) baru dijalankan
+        // setelah transaksi terluar commit. Tanpa transaksi terbuka (webhook) langsung berjalan; bila pemanggil rollback, dibuang.
+        DB::afterCommit(fn () => $this->runSideEffects($payment));
+
+        return true;
+    }
+
+    /**
+     * Notifikasi dan tindak lanjut setelah pembayaran terbukukan.
+     */
+    private function runSideEffects(Payment $payment): void
+    {
         $payment->load('invoice.customer', 'invoice.vpnAccount.server', 'invoice.mitra');
 
         if ($payment->method === PaymentMethod::Gateway) {
@@ -78,7 +90,7 @@ class ApplyPayment
         // Tagihan tanpa pelanggan, tanpa akun VPN, dan tanpa mitra (mis. akunnya dihapus sebelum bayar): uang sudah dibukukan,
         // tetapi tidak ada tujuan notifikasi maupun pembukaan layanan.
         if ($payment->invoice->vpn_account_id === null && $payment->invoice->mitra_id === null && $payment->invoice->customer === null) {
-            return true;
+            return;
         }
 
         $this->notifier->paymentReceived($payment);
@@ -88,7 +100,7 @@ class ApplyPayment
                 $this->extendVpnAccount->handle($payment->invoice);
             }
 
-            return true;
+            return;
         }
 
         // Biaya akses Mitra Penagih: perpanjang masa akses mitra bila lunas; tidak ada layanan pelanggan yang dibuka.
@@ -97,7 +109,7 @@ class ApplyPayment
                 $this->extendMitraAccess->handle($payment->invoice);
             }
 
-            return true;
+            return;
         }
 
         $customer = $payment->invoice->customer;
@@ -105,7 +117,5 @@ class ApplyPayment
         if ($customer->status === CustomerStatus::Isolated && ! $this->isolation->hasOverdueInvoices($customer)) {
             ReopenCustomerJob::dispatch($customer);
         }
-
-        return true;
     }
 }

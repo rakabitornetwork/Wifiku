@@ -3,15 +3,22 @@
 namespace Tests\Feature\Actions\Payment;
 
 use App\Actions\Payment\RecordCashPayment;
+use App\Enums\CustomerStatus;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Jobs\Network\ReopenCustomerJob;
+use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\User;
+use App\Models\WhatsappMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 class RecordCashPaymentTest extends TestCase
@@ -77,5 +84,44 @@ class RecordCashPaymentTest extends TestCase
 
         $this->assertSame(1, Payment::count());
         $this->assertSame(200000, $invoice->fresh()->amount_paid);
+    }
+
+    public function test_receipt_and_reopen_are_dispatched_only_after_the_outer_transaction_commits(): void
+    {
+        Queue::fake();
+        $customer = Customer::factory()->create(['status' => CustomerStatus::Isolated, 'whatsapp' => '6281234567891']);
+        $invoice = Invoice::factory()->create(['customer_id' => $customer->id, 'total' => 200000, 'amount_paid' => 0, 'status' => InvoiceStatus::Unpaid, 'due_date' => now()->subDays(3)]);
+
+        // Selama transaksi pencatatan masih terbuka, efek samping (WhatsApp lewat pacer, job buka isolir) belum boleh berjalan.
+        DB::transaction(function () use ($invoice): void {
+            $this->app->make(RecordCashPayment::class)->handle($invoice, 200000, User::factory()->create());
+
+            $this->assertSame(InvoiceStatus::Paid, $invoice->fresh()->status);
+            $this->assertSame(0, WhatsappMessage::count());
+            Queue::assertNotPushed(ReopenCustomerJob::class);
+        });
+
+        $this->assertSame(1, WhatsappMessage::where('phone', '6281234567891')->count());
+        Queue::assertPushed(ReopenCustomerJob::class);
+    }
+
+    public function test_side_effects_are_discarded_when_the_outer_transaction_rolls_back(): void
+    {
+        Queue::fake();
+        $customer = Customer::factory()->create(['status' => CustomerStatus::Isolated, 'whatsapp' => '6281234567891']);
+        $invoice = Invoice::factory()->create(['customer_id' => $customer->id, 'total' => 200000, 'amount_paid' => 0, 'status' => InvoiceStatus::Unpaid, 'due_date' => now()->subDays(3)]);
+
+        try {
+            DB::transaction(function () use ($invoice): void {
+                $this->app->make(RecordCashPayment::class)->handle($invoice, 200000, User::factory()->create());
+
+                throw new RuntimeException('batal');
+            });
+        } catch (RuntimeException) {
+        }
+
+        $this->assertSame(0, Payment::count());
+        $this->assertSame(0, WhatsappMessage::count());
+        Queue::assertNotPushed(ReopenCustomerJob::class);
     }
 }

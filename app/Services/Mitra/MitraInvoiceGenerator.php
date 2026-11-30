@@ -75,7 +75,7 @@ class MitraInvoiceGenerator
             return $invoice;
         }
 
-        $this->notifier->invoiceIssued($invoice->setRelation('mitra', $mitra));
+        $this->notifyIssued($invoice, $mitra);
 
         return $invoice;
     }
@@ -111,9 +111,19 @@ class MitraInvoiceGenerator
             return $invoice;
         }
 
-        $this->notifier->invoiceIssued($invoice->setRelation('mitra', $mitra));
+        $this->notifyIssued($invoice, $mitra);
 
         return $invoice;
+    }
+
+    /**
+     * Pesan WhatsApp invoice terbit dikirim setelah transaksi terluar commit (mis. simpan akun mitra di UserController):
+     * antrean WhatsApp memakai cache lock pacer di database yang sama, jadi tidak boleh ditunggu selagi memegang kunci tulis.
+     * Tanpa transaksi terbuka (job harian) langsung berjalan; bila transaksi pemanggil rollback, pesan tidak dikirim.
+     */
+    private function notifyIssued(Invoice $invoice, User $mitra): void
+    {
+        DB::afterCommit(fn () => $this->notifier->invoiceIssued($invoice->setRelation('mitra', $mitra)));
     }
 
     /**
