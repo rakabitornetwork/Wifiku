@@ -95,6 +95,14 @@ class MitraAreaTest extends TestCase
         $this->actingAs($this->mitra())->post("/mitra/tagihan/{$invoice->id}/bayar-tunai", ['amount' => 1000])->assertNotFound();
     }
 
+    public function test_invalid_amount_on_other_mitras_invoice_still_returns_404(): void
+    {
+        $invoice = $this->invoiceFor($this->customerOf($this->mitra()));
+
+        $this->actingAs($this->mitra())->post("/mitra/tagihan/{$invoice->id}/bayar-tunai", ['amount' => 0])->assertNotFound();
+        $this->actingAs($this->mitra())->post("/mitra/tagihan/{$invoice->id}/bayar-tunai", [])->assertNotFound();
+    }
+
     public function test_second_cash_payment_beyond_outstanding_is_rejected(): void
     {
         Queue::fake();

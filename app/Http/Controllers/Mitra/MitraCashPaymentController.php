@@ -12,16 +12,12 @@ use Illuminate\Http\RedirectResponse;
 class MitraCashPaymentController extends Controller
 {
     /**
-     * Mitra mencatat uang tunai yang diterima dari pelanggannya sendiri; invoice milik pihak lain dijawab 404.
+     * Mitra mencatat uang tunai yang diterima dari pelanggannya sendiri; invoice milik pihak lain sudah dijawab 404
+     * oleh MitraCashPaymentRequest sebelum validasi.
      */
     public function store(MitraCashPaymentRequest $request, Invoice $invoice, RecordCashPayment $recordCashPayment): RedirectResponse
     {
-        $mitra = $request->user();
-        $invoice->load('customer');
-
-        abort_if($invoice->customer_id === null || $invoice->customer?->mitra_id !== $mitra->id, 404);
-
-        $payment = $recordCashPayment->handle($invoice, $request->integer('amount'), $mitra);
+        $payment = $recordCashPayment->handle($invoice, $request->integer('amount'), $request->user());
 
         Toast::success('Pembayaran tunai Rp '.number_format($payment->amount, 0, ',', '.').' dicatat untuk '.$invoice->customer->name.'.');
 
