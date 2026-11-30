@@ -80,22 +80,43 @@ class MitraPublicSurfaceTest extends TestCase
         $this->assertSame(0, Payment::count());
     }
 
-    public function test_portal_dashboard_hides_gateway_for_mitra_customer(): void
+    /**
+     * Masuk ke portal pelanggan lewat OTP WhatsApp seperti pelanggan sungguhan.
+     */
+    private function loginToPortal(Customer $customer): void
     {
-        $this->activeGateway();
-        $customer = $this->mitraCustomer();
-
         Queue::fake();
         $this->withoutMiddleware(ThrottleRequests::class);
         $this->post('/portal/kode', ['whatsapp' => $customer->whatsapp]);
         preg_match('/\*(\d{6})\*/', (string) WhatsappMessage::latest('id')->value('body'), $match);
         $this->post('/portal/verifikasi', ['otp' => $match[1] ?? ''])->assertRedirect('/pelanggan');
+    }
+
+    public function test_portal_dashboard_hides_gateway_for_mitra_customer(): void
+    {
+        $this->activeGateway();
+        $customer = $this->mitraCustomer();
+
+        $this->loginToPortal($customer);
         $response = $this->get('/pelanggan')->assertOk();
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('payment.available', false)
             ->where('payment.channels', [])
             ->where('mitra.name', 'Pak Mitra'));
+    }
+
+    public function test_portal_pay_endpoint_refuses_mitra_customer(): void
+    {
+        $this->activeGateway();
+        $customer = $this->mitraCustomer();
+        $invoice = $customer->invoices()->first();
+
+        $this->loginToPortal($customer);
+        $this->post('/pelanggan/bayar', ['invoice_number' => $invoice->invoice_number, 'channel' => 'QRIS'])
+            ->assertSessionHasErrors('invoice_number');
+
+        $this->assertSame(0, Payment::count());
     }
 
     public function test_chatbot_billing_reply_points_to_mitra_not_pay_link(): void
