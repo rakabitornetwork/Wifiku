@@ -116,21 +116,13 @@ class InvoiceGeneratorService
         $prorata = $isProrated ? $this->prorata->calculate($price, $serviceStart, $cycleStart, $cycleEnd) : null;
         $total = $prorata['amount'] ?? $price;
 
-        for ($attempt = 1; ; $attempt++) {
-            try {
-                $invoice = DB::transaction(fn () => $this->createInvoice($customer, $today, $serviceStart, $cycleEnd, $total, $prorata, $this->dueDateFor($customer, $today, $cycleEnd)));
+        $invoice = $this->createWithRetry(
+            fn (): Invoice => $this->createInvoice($customer, $today, $serviceStart, $cycleEnd, $total, $prorata, $this->dueDateFor($customer, $today, $cycleEnd)),
+            fn (): ?Invoice => $this->existingFor($customer, $cycleEnd),
+        );
 
-                break;
-            } catch (UniqueConstraintViolationException $exception) {
-                // Proses lain sudah menagih siklus ini, atau nomor invoice bentrok: pakai yang ada / coba nomor berikutnya.
-                if ($existing = $this->existingFor($customer, $cycleEnd)) {
-                    return $existing;
-                }
-
-                if ($attempt >= self::MAX_NUMBER_ATTEMPTS) {
-                    throw $exception;
-                }
-            }
+        if (! $invoice->wasRecentlyCreated) {
+            return $invoice;
         }
 
         $this->notifier->invoiceIssued($invoice->setRelation('customer', $customer));
@@ -198,16 +190,66 @@ class InvoiceGeneratorService
     {
         $today = CarbonImmutable::today();
 
+        return $this->createWithRetry(fn (): Invoice => $this->createInvoice($customer, $today, $periodStart->startOfDay(), $periodEnd->startOfDay(), $total, null, $dueDate->startOfDay()));
+    }
+
+    /**
+     * Jalankan $create dalam transaksi dan ulangi bila bentrok indeks unik (nomor invoice dipakai proses lain, atau
+     * periode yang sama sudah ditagih). Pada bentrok, $existing dipanggil lebih dulu: bila mengembalikan invoice, invoice
+     * itu yang dipakai. Pemanggil membedakan invoice baru dari yang sudah ada lewat `wasRecentlyCreated`.
+     *
+     * @param  callable(): Invoice  $create
+     * @param  (callable(): ?Invoice)|null  $existing
+     */
+    public function createWithRetry(callable $create, ?callable $existing = null): Invoice
+    {
         for ($attempt = 1; ; $attempt++) {
             try {
-                return DB::transaction(fn () => $this->createInvoice($customer, $today, $periodStart->startOfDay(), $periodEnd->startOfDay(), $total, null, $dueDate->startOfDay()));
+                return DB::transaction($create);
             } catch (UniqueConstraintViolationException $exception) {
-                // Nomor invoice bentrok dengan proses lain: coba nomor berikutnya.
+                if ($existing !== null && ($found = $existing()) !== null) {
+                    return $found;
+                }
+
                 if ($attempt >= self::MAX_NUMBER_ATTEMPTS) {
                     throw $exception;
                 }
             }
         }
+    }
+
+    /**
+     * Invoice satu baris tanpa prorata, diskon, atau pajak untuk tagihan di luar siklus pelanggan (VPN Tunnel, biaya akses mitra).
+     *
+     * @param  array<string, int>  $owner  kolom pemilik invoice, mis. `['vpn_account_id' => 1]`
+     */
+    public function createFlatInvoice(array $owner, CarbonImmutable $today, CarbonImmutable $periodStart, CarbonImmutable $periodEnd, CarbonImmutable $dueDate, int $total, InvoiceItemType $itemType, string $description): Invoice
+    {
+        $invoice = Invoice::create([
+            ...$owner,
+            'invoice_number' => $this->nextNumber($today),
+            'period_start' => $periodStart,
+            'period_end' => $periodEnd,
+            'issue_date' => $today,
+            'due_date' => $dueDate,
+            'is_prorated' => false,
+            'subtotal' => $total,
+            'discount' => 0,
+            'tax' => 0,
+            'total' => $total,
+            'amount_paid' => 0,
+            'status' => InvoiceStatus::Unpaid,
+        ]);
+
+        $invoice->items()->create([
+            'type' => $itemType,
+            'description' => $description,
+            'quantity' => 1,
+            'unit_price' => $total,
+            'amount' => $total,
+        ]);
+
+        return $invoice;
     }
 
     /**

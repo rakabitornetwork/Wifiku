@@ -4,8 +4,10 @@ namespace App\Models;
 
 use App\Enums\InvoiceStatus;
 use App\Models\Concerns\Audited;
+use Carbon\CarbonInterface;
 use Database\Factories\InvoiceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -62,6 +64,16 @@ class Invoice extends Model
             'reminder_sent_at' => 'datetime',
             'due_reminder_sent_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Invoice yang belum dibatalkan dan periodenya melewati $date, yaitu sudah menagih masa sesudah tanggal itu.
+     *
+     * @param  Builder<Invoice>  $query
+     */
+    public function scopeExtendingPast(Builder $query, CarbonInterface $date): void
+    {
+        $query->where('status', '!=', InvoiceStatus::Cancelled)->where('period_end', '>', $date);
     }
 
     /**

@@ -135,6 +135,32 @@ class MitraBillingTest extends TestCase
         $this->assertSame(1, Invoice::count());
     }
 
+    public function test_initial_invoice_can_be_reissued_after_cancel_same_day(): void
+    {
+        $mitra = $this->mitra(150000, null);
+        $cancelled = $this->generator()->issueInitial($mitra, $this->today);
+        $cancelled->update(['status' => InvoiceStatus::Cancelled]);
+        $mitra->forceFill(['mitra_monthly_fee' => 175000])->save();
+
+        $invoice = $this->generator()->issueInitial($mitra->refresh(), $this->today);
+
+        $this->assertSame(InvoiceStatus::Unpaid, $invoice->status);
+        $this->assertSame(175000, $invoice->total);
+        $this->assertSame(175000, $invoice->items()->sole()->amount);
+        $this->assertSame($this->today->toDateString(), $invoice->due_date->toDateString());
+        $this->assertSame(1, Invoice::withTrashed()->count());
+
+        $invoice->update(['status' => InvoiceStatus::Cancelled]);
+        $invoice->delete();
+
+        $reissued = $this->generator()->issueInitial($mitra, $this->today);
+
+        $this->assertSame(InvoiceStatus::Unpaid, $reissued->status);
+        $this->assertFalse($reissued->trashed());
+        $this->assertSame(1, Invoice::withTrashed()->count());
+        $this->assertSame(3, WhatsappMessage::where('phone', $mitra->phone)->count());
+    }
+
     public function test_paid_access_invoice_extends_access(): void
     {
         $mitra = $this->mitra(100000, $this->today->subDays(5)->toDateString());

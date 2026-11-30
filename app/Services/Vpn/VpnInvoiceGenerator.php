@@ -3,7 +3,6 @@
 namespace App\Services\Vpn;
 
 use App\Enums\InvoiceItemType;
-use App\Enums\InvoiceStatus;
 use App\Enums\VpnAccountStatus;
 use App\Models\Invoice;
 use App\Models\VpnAccount;
@@ -11,8 +10,6 @@ use App\Services\Billing\InvoiceGeneratorService;
 use App\Services\Settings\SettingService;
 use App\Services\Whatsapp\CustomerNotifier;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Menerbitkan tagihan perpanjangan satu bulan untuk akun VPN menjelang masa berlakunya habis.
@@ -23,8 +20,6 @@ use Illuminate\Support\Facades\DB;
  */
 class VpnInvoiceGenerator
 {
-    private const MAX_NUMBER_ATTEMPTS = 5;
-
     public function __construct(
         private readonly InvoiceGeneratorService $numbers,
         private readonly SettingService $settings,
@@ -52,10 +47,7 @@ class VpnInvoiceGenerator
             return false;
         }
 
-        return ! $account->invoices()
-            ->where('status', '!=', InvoiceStatus::Cancelled)
-            ->where('period_end', '>', $expiresAt)
-            ->exists();
+        return ! $account->invoices()->extendingPast($expiresAt)->exists();
     }
 
     /**
@@ -75,21 +67,14 @@ class VpnInvoiceGenerator
         // Jatuh tempo = hari terakhir masa berlaku; akun yang sudah kedaluwarsa dibayar hari ini juga.
         $dueDate = $expiresAt->greaterThan($today) ? $expiresAt : $today;
 
-        for ($attempt = 1; ; $attempt++) {
-            try {
-                $invoice = DB::transaction(fn () => $this->createInvoice($account, $today, $periodStart, $periodEnd, $dueDate));
+        // Proses lain sudah menagih periode ini: pakai invoice itu tanpa mengirim pesan lagi.
+        $invoice = $this->numbers->createWithRetry(
+            fn (): Invoice => $this->createInvoice($account, $today, $periodStart, $periodEnd, $dueDate),
+            fn (): ?Invoice => $account->invoices()->where('period_start', $periodStart)->first(),
+        );
 
-                break;
-            } catch (UniqueConstraintViolationException $exception) {
-                // Proses lain sudah menagih periode ini, atau nomor invoice bentrok.
-                if ($existing = $account->invoices()->where('period_start', $periodStart)->first()) {
-                    return $existing;
-                }
-
-                if ($attempt >= self::MAX_NUMBER_ATTEMPTS) {
-                    throw $exception;
-                }
-            }
+        if (! $invoice->wasRecentlyCreated) {
+            return $invoice;
         }
 
         $this->notifier->invoiceIssued($invoice->setRelation('vpnAccount', $account));
@@ -105,17 +90,7 @@ class VpnInvoiceGenerator
         $today = $today->startOfDay();
         $periodEnd = $today->addMonthNoOverflow()->subDay();
 
-        for ($attempt = 1; ; $attempt++) {
-            try {
-                $invoice = DB::transaction(fn () => $this->createInvoice($account, $today, $today, $periodEnd, $today->addDay()));
-
-                break;
-            } catch (UniqueConstraintViolationException $exception) {
-                if ($attempt >= self::MAX_NUMBER_ATTEMPTS) {
-                    throw $exception;
-                }
-            }
-        }
+        $invoice = $this->numbers->createWithRetry(fn (): Invoice => $this->createInvoice($account, $today, $today, $periodEnd, $today->addDay()));
 
         $this->notifier->invoiceIssued($invoice->setRelation('vpnAccount', $account));
 
@@ -124,32 +99,15 @@ class VpnInvoiceGenerator
 
     private function createInvoice(VpnAccount $account, CarbonImmutable $today, CarbonImmutable $periodStart, CarbonImmutable $periodEnd, CarbonImmutable $dueDate): Invoice
     {
-        $total = $account->monthly_price;
-
-        $invoice = Invoice::create([
-            'invoice_number' => $this->numbers->nextNumber($today),
-            'vpn_account_id' => $account->id,
-            'period_start' => $periodStart,
-            'period_end' => $periodEnd,
-            'issue_date' => $today,
-            'due_date' => $dueDate,
-            'is_prorated' => false,
-            'subtotal' => $total,
-            'discount' => 0,
-            'tax' => 0,
-            'total' => $total,
-            'amount_paid' => 0,
-            'status' => InvoiceStatus::Unpaid,
-        ]);
-
-        $invoice->items()->create([
-            'type' => InvoiceItemType::Vpn,
-            'description' => "VPN Tunnel {$account->username} ({$account->protocol->label()}, {$periodStart->format('d/m/Y')} – {$periodEnd->format('d/m/Y')})",
-            'quantity' => 1,
-            'unit_price' => $total,
-            'amount' => $total,
-        ]);
-
-        return $invoice;
+        return $this->numbers->createFlatInvoice(
+            ['vpn_account_id' => $account->id],
+            $today,
+            $periodStart,
+            $periodEnd,
+            $dueDate,
+            $account->monthly_price,
+            InvoiceItemType::Vpn,
+            "VPN Tunnel {$account->username} ({$account->protocol->label()}, {$periodStart->format('d/m/Y')} – {$periodEnd->format('d/m/Y')})",
+        );
     }
 }

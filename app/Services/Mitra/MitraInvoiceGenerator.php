@@ -10,8 +10,8 @@ use App\Services\Billing\InvoiceGeneratorService;
 use App\Services\Settings\SettingService;
 use App\Services\Whatsapp\CustomerNotifier;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 
 /**
@@ -23,8 +23,6 @@ use LogicException;
  */
 class MitraInvoiceGenerator
 {
-    private const MAX_NUMBER_ATTEMPTS = 5;
-
     public function __construct(
         private readonly InvoiceGeneratorService $numbers,
         private readonly SettingService $settings,
@@ -48,10 +46,7 @@ class MitraInvoiceGenerator
             return false;
         }
 
-        return ! $mitra->mitraInvoices()
-            ->where('status', '!=', InvoiceStatus::Cancelled)
-            ->where('period_end', '>', $accessUntil)
-            ->exists();
+        return ! $mitra->mitraInvoices()->extendingPast($accessUntil)->exists();
     }
 
     /**
@@ -70,21 +65,14 @@ class MitraInvoiceGenerator
         $periodEnd = $periodStart->addMonthNoOverflow()->subDay();
         $dueDate = $accessUntil->greaterThan($today) ? $accessUntil : $today;
 
-        for ($attempt = 1; ; $attempt++) {
-            try {
-                $invoice = DB::transaction(fn () => $this->createInvoice($mitra, $today, $periodStart, $periodEnd, $dueDate));
+        // Proses lain sudah menagih periode ini: pakai invoice itu tanpa mengirim pesan lagi.
+        $invoice = $this->numbers->createWithRetry(
+            fn (): Invoice => $this->createInvoice($mitra, $today, $periodStart, $periodEnd, $dueDate),
+            fn (): ?Invoice => $mitra->mitraInvoices()->where('period_start', $periodStart)->first(),
+        );
 
-                break;
-            } catch (UniqueConstraintViolationException $exception) {
-                // Proses lain sudah menagih periode ini, atau nomor invoice bentrok.
-                if ($existing = $mitra->mitraInvoices()->where('period_start', $periodStart)->first()) {
-                    return $existing;
-                }
-
-                if ($attempt >= self::MAX_NUMBER_ATTEMPTS) {
-                    throw $exception;
-                }
-            }
+        if (! $invoice->wasRecentlyCreated) {
+            return $invoice;
         }
 
         $this->notifier->invoiceIssued($invoice->setRelation('mitra', $mitra));
@@ -95,8 +83,10 @@ class MitraInvoiceGenerator
     /**
      * Invoice aktivasi untuk mitra yang belum pernah membayar akses (`mitra_access_until` masih null), jatuh tempo hari ini.
      * Bila mitra masih punya invoice akses yang belum lunas, invoice itu yang dikembalikan sehingga aman dipanggil berulang.
+     * Invoice aktivasi hari ini yang sudah dibatalkan/dihapus diterbitkan ulang di baris yang sama dengan biaya saat ini.
      *
      * @throws LogicException bila mitra tidak dikenai biaya atau sudah pernah aktif.
+     * @throws ValidationException bila invoice aktivasi hari ini sudah ada pembayarannya.
      */
     public function issueInitial(User $mitra, CarbonImmutable $today): Invoice
     {
@@ -111,20 +101,14 @@ class MitraInvoiceGenerator
         $today = $today->startOfDay();
         $periodEnd = $today->addMonthNoOverflow()->subDay();
 
-        for ($attempt = 1; ; $attempt++) {
-            try {
-                $invoice = DB::transaction(fn () => $this->createInvoice($mitra, $today, $today, $periodEnd, $today));
+        $reissued = $this->reissueCancelledInitial($mitra, $today, $periodEnd);
+        $invoice = $reissued ?? $this->numbers->createWithRetry(
+            fn (): Invoice => $this->createInvoice($mitra, $today, $today, $periodEnd, $today),
+            fn (): ?Invoice => $this->openInvoice($mitra),
+        );
 
-                break;
-            } catch (UniqueConstraintViolationException $exception) {
-                if ($open = $this->openInvoice($mitra)) {
-                    return $open;
-                }
-
-                if ($attempt >= self::MAX_NUMBER_ATTEMPTS) {
-                    throw $exception;
-                }
-            }
+        if ($reissued === null && ! $invoice->wasRecentlyCreated) {
+            return $invoice;
         }
 
         $this->notifier->invoiceIssued($invoice->setRelation('mitra', $mitra));
@@ -148,34 +132,76 @@ class MitraInvoiceGenerator
             ->first();
     }
 
+    /**
+     * Invoice aktivasi yang dibatalkan atau dihapus hari ini tetap memesan pasangan unik (mitra_id, period_start). Daripada
+     * bentrok, baris itu dibuka kembali sebagai tagihan baru dengan biaya saat ini. Null bila slot hari ini masih kosong.
+     *
+     * @throws ValidationException
+     */
+    private function reissueCancelledInitial(User $mitra, CarbonImmutable $today, CarbonImmutable $periodEnd): ?Invoice
+    {
+        return DB::transaction(function () use ($mitra, $today, $periodEnd): ?Invoice {
+            $invoice = Invoice::withTrashed()
+                ->where('mitra_id', $mitra->id)
+                ->whereDate('period_start', $today->toDateString())
+                ->lockForUpdate()
+                ->first();
+
+            if ($invoice === null) {
+                return null;
+            }
+
+            if ($invoice->amount_paid > 0 || ($invoice->status !== InvoiceStatus::Cancelled && ! $invoice->trashed())) {
+                throw ValidationException::withMessages(['invoice' => "Invoice aktivasi hari ini ({$invoice->invoice_number}) sudah ada pembayarannya; terbitkan ulang besok."]);
+            }
+
+            $total = $mitra->mitra_monthly_fee;
+
+            if ($invoice->trashed()) {
+                $invoice->restore();
+            }
+
+            $invoice->update([
+                'period_end' => $periodEnd,
+                'issue_date' => $today,
+                'due_date' => $today,
+                'subtotal' => $total,
+                'total' => $total,
+                'status' => InvoiceStatus::Unpaid,
+                'paid_at' => null,
+                'reminder_sent_at' => null,
+                'due_reminder_sent_at' => null,
+            ]);
+
+            $invoice->items()->delete();
+            $invoice->items()->create([
+                'type' => InvoiceItemType::MitraAccess,
+                'description' => $this->description($today, $periodEnd),
+                'quantity' => 1,
+                'unit_price' => $total,
+                'amount' => $total,
+            ]);
+
+            return $invoice;
+        });
+    }
+
     private function createInvoice(User $mitra, CarbonImmutable $today, CarbonImmutable $periodStart, CarbonImmutable $periodEnd, CarbonImmutable $dueDate): Invoice
     {
-        $total = $mitra->mitra_monthly_fee;
+        return $this->numbers->createFlatInvoice(
+            ['mitra_id' => $mitra->id],
+            $today,
+            $periodStart,
+            $periodEnd,
+            $dueDate,
+            $mitra->mitra_monthly_fee,
+            InvoiceItemType::MitraAccess,
+            $this->description($periodStart, $periodEnd),
+        );
+    }
 
-        $invoice = Invoice::create([
-            'invoice_number' => $this->numbers->nextNumber($today),
-            'mitra_id' => $mitra->id,
-            'period_start' => $periodStart,
-            'period_end' => $periodEnd,
-            'issue_date' => $today,
-            'due_date' => $dueDate,
-            'is_prorated' => false,
-            'subtotal' => $total,
-            'discount' => 0,
-            'tax' => 0,
-            'total' => $total,
-            'amount_paid' => 0,
-            'status' => InvoiceStatus::Unpaid,
-        ]);
-
-        $invoice->items()->create([
-            'type' => InvoiceItemType::MitraAccess,
-            'description' => "Biaya akses mitra ({$periodStart->format('d/m/Y')} – {$periodEnd->format('d/m/Y')})",
-            'quantity' => 1,
-            'unit_price' => $total,
-            'amount' => $total,
-        ]);
-
-        return $invoice;
+    private function description(CarbonImmutable $periodStart, CarbonImmutable $periodEnd): string
+    {
+        return "Biaya akses mitra ({$periodStart->format('d/m/Y')} – {$periodEnd->format('d/m/Y')})";
     }
 }
