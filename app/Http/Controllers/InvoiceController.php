@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Invoice\DeleteInvoice;
 use App\Enums\InvoiceStatus;
 use App\Jobs\Billing\GenerateMonthlyInvoicesJob;
 use App\Models\Customer;
@@ -11,6 +12,7 @@ use Illuminate\Database\Query\Expression;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -49,6 +51,28 @@ class InvoiceController extends Controller
         GenerateMonthlyInvoicesJob::dispatch();
 
         Toast::success('Generate invoice siklus berjalan sedang diproses di antrean.');
+
+        return back();
+    }
+
+    /**
+     * Hapus permanen invoice pelanggan yang belum pernah dibayar, agar periodenya bisa ditagih lagi.
+     */
+    public function destroy(Request $request, Invoice $invoice, DeleteInvoice $delete): RedirectResponse
+    {
+        $number = $invoice->invoice_number;
+
+        try {
+            $reopening = $delete->handle($invoice, $request->user());
+        } catch (ValidationException $exception) {
+            Toast::error($exception->validator->errors()->first());
+
+            return back();
+        }
+
+        Toast::success($reopening
+            ? "Invoice {$number} dihapus. Pelanggan terisolir dibuka kembali bila tidak ada tunggakan lain."
+            : "Invoice {$number} dihapus; periodenya bisa ditagih lagi.");
 
         return back();
     }

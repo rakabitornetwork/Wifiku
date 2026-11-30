@@ -2,6 +2,7 @@ import { router, useForm, usePage } from "@inertiajs/react";
 import { Banknote, ExternalLink, RefreshCw } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
+import { ConfirmDelete } from "@/Components/ConfirmDelete";
 import { PageHeader } from "@/Components/PageHeader";
 import { SearchInput } from "@/Components/SearchInput";
 import { Badge, StatusBadge } from "@/Components/ui/Badge";
@@ -224,6 +225,17 @@ export default function InvoicesIndex({
                                                             <Banknote className="size-3.5" />{" "}
                                                             Bayar tunai
                                                         </Button>
+                                                    )}
+                                                {canCollect &&
+                                                    invoice.customer &&
+                                                    (invoice.status === "unpaid" ||
+                                                        invoice.status === "cancelled") &&
+                                                    invoice.amount_paid === 0 && (
+                                                        <ConfirmDelete
+                                                            url={`/invoices/${invoice.id}`}
+                                                            title={`Hapus invoice ${invoice.invoice_number}?`}
+                                                            description="Invoice dihapus permanen (jejaknya tetap ada di Audit Log) dan periodenya bisa ditagih lagi. Bila pelanggan terisolir karena invoice ini, layanannya dibuka kembali selama tidak ada tunggakan lain. Invoice yang sudah ada pembayarannya tidak bisa dihapus."
+                                                        />
                                                     )}
                                                 <a
                                                     href={invoice.customer ? `/isolir/${invoice.customer.customer_code}` : `/layanan-vpn/${invoice.vpn_account?.portal_token}`}

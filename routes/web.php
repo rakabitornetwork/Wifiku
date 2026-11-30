@@ -240,6 +240,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/customers/{customer}/extensions', [PaymentExtensionController::class, 'store'])->name('customers.extensions.store');
         Route::get('/customers/{customer}/manual-invoice', [ManualInvoiceController::class, 'defaults'])->name('customers.manual-invoice.defaults');
         Route::post('/customers/{customer}/manual-invoice', [ManualInvoiceController::class, 'store'])->name('customers.manual-invoice.store');
+        Route::delete('/invoices/{invoice}', [InvoiceController::class, 'destroy'])->name('invoices.destroy');
         Route::post('/invoices/generate', [InvoiceController::class, 'generate'])->name('invoices.generate');
         Route::post('/invoices/{invoice}/payments', [InvoicePaymentController::class, 'store'])->name('invoices.payments.store');
     });
