@@ -35,6 +35,16 @@ class SendInvoiceRemindersJobTest extends TestCase
         $this->assertNotNull($due->fresh()->reminder_sent_at);
     }
 
+    public function test_no_reminder_is_sent_on_the_day_the_invoice_was_issued(): void
+    {
+        $this->travelTo('2026-11-30 09:00');
+        Invoice::factory()->create(['issue_date' => '2026-11-30', 'due_date' => '2026-12-03', 'status' => InvoiceStatus::Unpaid]);
+
+        $this->runJob();
+
+        $this->assertSame(0, WhatsappMessage::where('type', WhatsappMessageType::Reminder)->count());
+    }
+
     public function test_partial_invoice_reminder_states_remaining_balance(): void
     {
         $this->travelTo('2026-11-05 09:00');

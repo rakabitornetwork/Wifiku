@@ -50,15 +50,30 @@ class InvoiceGeneratorService
     }
 
     /**
-     * Siklus yang ditagih pada $today: siklus berjalan (bayar di muka) atau siklus sebelumnya yang baru selesai (bayar di akhir).
+     * Berapa hari sebelum tanggal tagihan invoice (bayar di akhir) diterbitkan; selalu 0 pada mode bayar di muka.
+     */
+    public function issueLeadDays(): int
+    {
+        return $this->isPostpaid() ? max(0, (int) $this->settings->get('billing', 'issue_days_before')) : 0;
+    }
+
+    /**
+     * Siklus yang ditagih pada $today: siklus berjalan (bayar di muka) atau siklus yang berakhir tepat sebelum tanggal
+     * tagihan terdekat (bayar di akhir). Dengan lead N hari, siklus itu sudah ditagih N hari sebelum tanggal tagihan.
      *
      * @return array{0: CarbonImmutable, 1: CarbonImmutable}
      */
     public function billableCycle(int $billingDay, CarbonImmutable $today): array
     {
-        [$start, $end] = $this->cycleContaining($billingDay, $today->startOfDay());
+        $today = $today->startOfDay();
 
-        return $this->isPostpaid() ? $this->cycleContaining($billingDay, $start->subDay()) : [$start, $end];
+        if (! $this->isPostpaid()) {
+            return $this->cycleContaining($billingDay, $today);
+        }
+
+        [$start] = $this->cycleContaining($billingDay, $today->addDays($this->issueLeadDays()));
+
+        return $this->cycleContaining($billingDay, $start->subDay());
     }
 
     /**
@@ -103,7 +118,7 @@ class InvoiceGeneratorService
 
         for ($attempt = 1; ; $attempt++) {
             try {
-                $invoice = DB::transaction(fn () => $this->createInvoice($customer, $today, $serviceStart, $cycleEnd, $total, $prorata));
+                $invoice = DB::transaction(fn () => $this->createInvoice($customer, $today, $serviceStart, $cycleEnd, $total, $prorata, $this->dueDateFor($customer, $today, $cycleEnd)));
 
                 break;
             } catch (UniqueConstraintViolationException $exception) {
@@ -159,6 +174,15 @@ class InvoiceGeneratorService
         ]);
 
         return $invoice;
+    }
+
+    /**
+     * Jatuh tempo: bayar di akhir mengikuti tanggal tagihan (hari setelah periode berakhir), bukan tanggal terbit, supaya
+     * invoice yang terbit lebih awal tetap jatuh tempo pada tanggal tagihan. Bayar di muka: tanggal terbit + due_days.
+     */
+    private function dueDateFor(Customer $customer, CarbonImmutable $today, CarbonImmutable $cycleEnd): ?CarbonImmutable
+    {
+        return $this->isPostpaid() ? $today->max($cycleEnd->addDay())->addDays($customer->due_days) : null;
     }
 
     public function existingFor(Customer $customer, CarbonImmutable $cycleEnd): ?Invoice

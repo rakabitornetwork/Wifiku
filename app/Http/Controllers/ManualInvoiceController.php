@@ -27,7 +27,7 @@ class ManualInvoiceController extends Controller
             'package' => $customer->package?->name,
             'period_start' => $start->toDateString(),
             'period_end' => $end->toDateString(),
-            'due_date' => $today->addDays($customer->due_days)->toDateString(),
+            'due_date' => ($generator->isPostpaid() ? $today->max($end->addDay()) : $today)->addDays($customer->due_days)->toDateString(),
             'amount' => $customer->package?->price ?? 0,
             'existing' => $generator->existingFor($customer, $end)?->invoice_number,
             'under_promise' => $customer->promise_to_pay_until !== null && $customer->promise_to_pay_until->greaterThanOrEqualTo($today),

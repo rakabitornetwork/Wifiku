@@ -8,6 +8,7 @@ use App\Jobs\Billing\GenerateMonthlyInvoicesJob;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Package;
+use App\Services\Settings\SettingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -51,6 +52,23 @@ class GenerateMonthlyInvoicesJobTest extends TestCase
         Queue::assertPushed(GenerateCustomerInvoiceJob::class, 2);
         Queue::assertPushed(GenerateCustomerInvoiceJob::class, fn ($job) => $job->customer->is($due));
         Queue::assertPushed(GenerateCustomerInvoiceJob::class, fn ($job) => $job->customer->is($partial));
+    }
+
+    public function test_postpaid_lead_days_pull_in_customers_whose_billing_date_is_near(): void
+    {
+        $this->travelTo('2026-11-30 08:00');
+        Queue::fake([GenerateCustomerInvoiceJob::class]);
+        app(SettingService::class)->set('billing', 'issue_days_before', '3');
+
+        $soon = Customer::factory()->create(['billing_day' => 3, 'installed_at' => '2026-11-03']);
+        Customer::factory()->create(['billing_day' => 10, 'installed_at' => '2026-11-10']);
+        $tomorrow = Customer::factory()->create(['billing_day' => 1, 'installed_at' => '2026-11-01']);
+
+        (new GenerateMonthlyInvoicesJob)->handle();
+
+        Queue::assertPushed(GenerateCustomerInvoiceJob::class, 2);
+        Queue::assertPushed(GenerateCustomerInvoiceJob::class, fn ($job) => $job->customer->is($soon));
+        Queue::assertPushed(GenerateCustomerInvoiceJob::class, fn ($job) => $job->customer->is($tomorrow));
     }
 
     public function test_customers_on_a_free_package_are_not_billed(): void

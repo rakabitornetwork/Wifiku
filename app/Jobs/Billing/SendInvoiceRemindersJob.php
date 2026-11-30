@@ -39,6 +39,9 @@ class SendInvoiceRemindersJob implements ShouldQueue
             ->with(['customer', 'vpnAccount'])
             ->whereIn('status', [InvoiceStatus::Unpaid, InvoiceStatus::Partial])
             ->where('due_date', $dueDate)
+            // Invoice pelanggan: pada hari terbit, pesan tagihan itu sendiri sudah menjadi pemberitahuannya, jadi jangan kirim dua
+            // pesan berturut-turut. Invoice VPN tidak terpengaruh.
+            ->where(fn ($query) => $query->whereNull('customer_id')->orWhere('issue_date', '<', CarbonImmutable::today()))
             ->whereNull('reminder_sent_at')
             ->chunkById(200, function (Collection $invoices) use ($notifier): void {
                 foreach ($invoices as $invoice) {

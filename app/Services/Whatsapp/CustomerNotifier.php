@@ -55,8 +55,9 @@ class CustomerNotifier
         [$cycleStart, $cycleEnd] = $this->prorata->cycleContaining($customer->billing_day, $day);
         $installed = CarbonImmutable::parse($customer->installed_at)->startOfDay();
         $postpaid = $this->isPostpaid();
-        $issue = $postpaid ? $cycleEnd->addDay() : ($day->equalTo($today) && now()->hour >= 8 ? $day->addDay() : $day);
-        $due = $issue->addDays($customer->due_days);
+        $billingDate = $cycleEnd->addDay();
+        $issue = $postpaid ? $billingDate->subDays($this->issueLeadDays())->max($today) : ($day->equalTo($today) && now()->hour >= 8 ? $day->addDay() : $day);
+        $due = ($postpaid ? $billingDate : $issue)->addDays($customer->due_days);
 
         $first = $installed->greaterThan($cycleStart)
             ? $this->prorata->calculate($price, $installed, $cycleStart, $cycleEnd)
@@ -306,7 +307,7 @@ class CustomerNotifier
 
         $afterPeriod = CarbonImmutable::parse($invoice->period_end)->addDay();
         $next = $this->isPostpaid()
-            ? $this->prorata->cycleContaining($customer->billing_day, $afterPeriod)[1]->addDay()
+            ? $this->prorata->cycleContaining($customer->billing_day, $afterPeriod)[1]->addDay()->subDays($this->issueLeadDays())
             : $afterPeriod;
         $nextAmount = $invoice->is_prorated ? ' Mulai tagihan berikutnya, biaya penuh '.$this->rupiah($monthly).' per bulan.' : '';
         $lines[] = "• Tagihan berikutnya terbit {$this->date($next)}.{$nextAmount}";
@@ -317,6 +318,14 @@ class CustomerNotifier
     private function isPostpaid(): bool
     {
         return $this->settings->get('billing', 'mode') !== 'prepaid';
+    }
+
+    /**
+     * Berapa hari sebelum tanggal tagihan invoice diterbitkan (hanya mode bayar di akhir).
+     */
+    private function issueLeadDays(): int
+    {
+        return $this->isPostpaid() ? max(0, (int) $this->settings->get('billing', 'issue_days_before')) : 0;
     }
 
     private function portalUrl(Customer $customer): string

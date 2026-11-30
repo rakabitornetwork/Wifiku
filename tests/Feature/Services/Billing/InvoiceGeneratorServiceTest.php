@@ -148,6 +148,67 @@ class InvoiceGeneratorServiceTest extends TestCase
         $this->assertNotNull($this->generator()->generateFor($customer, CarbonImmutable::parse('2026-12-05')));
     }
 
+    public function test_postpaid_with_lead_days_issues_the_invoice_early_but_due_on_the_billing_date(): void
+    {
+        $this->setBillingMode('postpaid');
+        $this->app->make(SettingService::class)->set('billing', 'issue_days_before', '3');
+        $customer = $this->customer(['billing_day' => 3, 'due_days' => 0, 'installed_at' => '2026-11-03']);
+
+        $this->assertNull($this->generator()->generateFor($customer, CarbonImmutable::parse('2026-11-29')), 'terlalu dini: periode ini baru ditagih 3 hari sebelum tanggal tagihan');
+
+        $invoice = $this->generator()->generateFor($customer, CarbonImmutable::parse('2026-11-30'));
+
+        $this->assertSame('2026-11-03', $invoice->period_start->toDateString());
+        $this->assertSame('2026-12-02', $invoice->period_end->toDateString());
+        $this->assertSame('2026-11-30', $invoice->issue_date->toDateString());
+        $this->assertSame('2026-12-03', $invoice->due_date->toDateString());
+        $this->assertFalse($invoice->is_prorated);
+    }
+
+    public function test_the_billing_date_run_after_an_early_invoice_creates_no_duplicate(): void
+    {
+        $this->setBillingMode('postpaid');
+        $this->app->make(SettingService::class)->set('billing', 'issue_days_before', '3');
+        $customer = $this->customer(['billing_day' => 3, 'installed_at' => '2026-11-03']);
+
+        $early = $this->generator()->generateFor($customer, CarbonImmutable::parse('2026-11-30'));
+        $onTheDay = $this->generator()->generateFor($customer, CarbonImmutable::parse('2026-12-03'));
+
+        $this->assertTrue($early->is($onTheDay));
+        $this->assertSame(1, Invoice::count());
+    }
+
+    public function test_due_days_are_added_to_the_billing_date_not_the_issue_date(): void
+    {
+        $this->setBillingMode('postpaid');
+        $this->app->make(SettingService::class)->set('billing', 'issue_days_before', '3');
+        $customer = $this->customer(['billing_day' => 3, 'due_days' => 2, 'installed_at' => '2026-11-03']);
+
+        $invoice = $this->generator()->generateFor($customer, CarbonImmutable::parse('2026-11-30'));
+
+        $this->assertSame('2026-12-05', $invoice->due_date->toDateString());
+    }
+
+    public function test_a_late_run_after_the_billing_date_still_uses_today_as_the_due_base(): void
+    {
+        $this->setBillingMode('postpaid');
+        $this->app->make(SettingService::class)->set('billing', 'issue_days_before', '3');
+        $customer = $this->customer(['billing_day' => 3, 'due_days' => 0, 'installed_at' => '2026-11-03']);
+
+        $invoice = $this->generator()->generateFor($customer, CarbonImmutable::parse('2026-12-04'));
+
+        $this->assertSame('2026-12-04', $invoice->due_date->toDateString());
+    }
+
+    public function test_lead_days_do_not_apply_in_prepaid_mode(): void
+    {
+        $this->app->make(SettingService::class)->set('billing', 'issue_days_before', '3');
+        $generator = $this->generator();
+
+        $this->assertSame(0, $generator->issueLeadDays());
+        $this->assertSame('2026-11-03', $generator->billableCycle(3, CarbonImmutable::parse('2026-11-30'))[0]->toDateString());
+    }
+
     public function test_zero_due_days_makes_invoice_due_on_the_issue_date(): void
     {
         $invoice = $this->generator()->generateFor($this->customer(['due_days' => 0]), CarbonImmutable::parse('2026-11-01'));
