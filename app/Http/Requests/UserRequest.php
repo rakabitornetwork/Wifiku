@@ -52,6 +52,7 @@ class UserRequest extends FormRequest
             'is_active' => ['boolean'],
             'mitra_monthly_fee' => ['required_if:role,'.Permissions::MITRA_ROLE, 'nullable', 'integer', 'min:0', 'max:100000000'],
             'mitra_access_until' => ['nullable', 'date'],
+            'mitra_access_until_original' => ['nullable', 'date'],
         ];
     }
 }

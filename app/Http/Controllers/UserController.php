@@ -49,16 +49,24 @@ class UserController extends Controller
     {
         $role = $request->string('role')->toString();
 
-        $user = User::create([
-            ...$request->safe()->only(['name', 'email', 'phone', 'password']),
-            ...$this->mitraAttributes($request, $role),
-            'is_active' => $request->boolean('is_active', true),
-            'email_verified_at' => now(),
-        ]);
-        $user->syncRoles([$role]);
-        $this->issueInitialMitraInvoice($user);
+        // Akun, role, dan invoice aktivasi disimpan bersama: bila salah satunya gagal, tidak ada akun setengah jadi tanpa role.
+        [$user, $invoiceError] = DB::transaction(function () use ($request, $role): array {
+            $user = User::create([
+                ...$request->safe()->only(['name', 'email', 'phone', 'password']),
+                ...$this->mitraAttributes($request, $role),
+                'is_active' => $request->boolean('is_active', true),
+                'email_verified_at' => now(),
+            ]);
+            $user->syncRoles([$role]);
 
-        Toast::success("Pengguna {$user->name} dibuat.");
+            return [$user, $this->issueInitialMitraInvoice($user)];
+        });
+
+        if ($invoiceError !== null) {
+            Toast::error("Pengguna {$user->name} dibuat, tetapi invoice aktivasi belum terbit: {$invoiceError}");
+        } else {
+            Toast::success("Pengguna {$user->name} dibuat.");
+        }
 
         return back();
     }
@@ -86,17 +94,24 @@ class UserController extends Controller
             return back();
         }
 
-        $data = [...$request->safe()->only(['name', 'email', 'phone']), ...$this->mitraAttributes($request, $role)];
+        $data = [...$request->safe()->only(['name', 'email', 'phone']), ...$this->mitraAttributes($request, $role, $user)];
 
         if (filled($request->input('password'))) {
             $data['password'] = $request->input('password');
         }
 
-        $user->update([...$data, 'is_active' => $isActive]);
-        $user->syncRoles([$role]);
-        $this->issueInitialMitraInvoice($user->refresh());
+        $invoiceError = DB::transaction(function () use ($user, $data, $isActive, $role): ?string {
+            $user->update([...$data, 'is_active' => $isActive]);
+            $user->syncRoles([$role]);
 
-        Toast::success('Pengguna diperbarui.');
+            return $this->issueInitialMitraInvoice($user->refresh());
+        });
+
+        if ($invoiceError !== null) {
+            Toast::error("Pengguna diperbarui, tetapi invoice aktivasi belum terbit: {$invoiceError}");
+        } else {
+            Toast::success('Pengguna diperbarui.');
+        }
 
         return back();
     }
@@ -162,41 +177,56 @@ class UserController extends Controller
     /**
      * Kolom biaya akses mitra; selain role Mitra dikosongkan.
      *
-     * @return array{mitra_monthly_fee: int, mitra_access_until: ?string}
+     * Saat mengubah akun, tanggal akses hanya ditulis bila Owner benar-benar mengubahnya dari nilai yang dimuat formulir
+     * (`mitra_access_until_original`). Tanpa itu, perpanjangan dari pembayaran yang masuk selagi formulir terbuka akan tertimpa.
+     *
+     * @return array{mitra_monthly_fee: int, mitra_access_until?: ?string}
      */
-    private function mitraAttributes(UserRequest $request, string $role): array
+    private function mitraAttributes(UserRequest $request, string $role, ?User $user = null): array
     {
         if ($role !== Permissions::MITRA_ROLE) {
             return ['mitra_monthly_fee' => 0, 'mitra_access_until' => null];
         }
 
-        return [
-            'mitra_monthly_fee' => $request->integer('mitra_monthly_fee'),
-            'mitra_access_until' => $request->filled('mitra_access_until') ? CarbonImmutable::parse($request->input('mitra_access_until'))->toDateString() : null,
-        ];
+        $accessUntil = $this->dateInput($request->input('mitra_access_until'));
+        $attributes = ['mitra_monthly_fee' => $request->integer('mitra_monthly_fee')];
+
+        if ($user !== null && $request->has('mitra_access_until_original') && $accessUntil === $this->dateInput($request->input('mitra_access_until_original'))) {
+            return $attributes;
+        }
+
+        return [...$attributes, 'mitra_access_until' => $accessUntil];
+    }
+
+    private function dateInput(mixed $value): ?string
+    {
+        return filled($value) ? CarbonImmutable::parse($value)->toDateString() : null;
     }
 
     /**
      * Mitra berbayar yang belum pernah aktif langsung ditagih biaya aktivasi; invoice aktivasi yang masih terbuka disesuaikan
-     * ke biaya terbaru agar mitra tidak diminta membayar nominal lama. Kegagalan di sini tidak boleh menggagalkan penyimpanan akun.
+     * ke biaya terbaru agar mitra tidak diminta membayar nominal lama. Kegagalan yang sudah diperkirakan tidak menggagalkan
+     * penyimpanan akun; alasannya dikembalikan agar pemanggil menampilkannya kepada Owner (null bila tidak ada masalah).
      */
-    private function issueInitialMitraInvoice(User $user): void
+    private function issueInitialMitraInvoice(User $user): ?string
     {
         if (! $user->isMitra() || $user->mitra_access_until !== null) {
-            return;
+            return null;
         }
 
         $this->syncOpenInitialInvoiceFee($user);
 
         if (! $user->is_active || $user->mitra_monthly_fee <= 0) {
-            return;
+            return null;
         }
 
         try {
             app(MitraInvoiceGenerator::class)->issueInitial($user, CarbonImmutable::today());
         } catch (ValidationException|LogicException $exception) {
-            Toast::error('Pengguna disimpan, tetapi invoice aktivasi belum terbit: '.$exception->getMessage());
+            return $exception->getMessage();
         }
+
+        return null;
     }
 
     /**

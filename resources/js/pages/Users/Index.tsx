@@ -48,7 +48,9 @@ function MitraAccess({ user }: { user: UserRow }) {
     );
 }
 
-const emptyForm = { name: '', email: '', phone: '', role: 'Teknisi', password: '', is_active: true, mitra_monthly_fee: '0', mitra_access_until: '' };
+// `mitra_access_until_original` = tanggal saat formulir dibuka; server hanya menulis tanggal akses bila Owner mengubahnya,
+// agar perpanjangan dari pembayaran yang masuk selagi formulir terbuka tidak tertimpa.
+const emptyForm = { name: '', email: '', phone: '', role: 'Teknisi', password: '', is_active: true, mitra_monthly_fee: '0', mitra_access_until: '', mitra_access_until_original: '' };
 
 export default function UsersIndex({ users }: { users: Paginated<UserRow> }) {
     const sort = useServerSort();
@@ -65,7 +67,7 @@ export default function UsersIndex({ users }: { users: Paginated<UserRow> }) {
 
     const openEdit = (user: UserRow) => {
         setEditing(user);
-        form.setData({ name: user.name, email: user.email, phone: user.phone ?? '', role: user.role ?? 'Teknisi', password: '', is_active: user.is_active, mitra_monthly_fee: String(user.mitra_monthly_fee ?? 0), mitra_access_until: user.mitra_access_until ?? '' });
+        form.setData({ name: user.name, email: user.email, phone: user.phone ?? '', role: user.role ?? 'Teknisi', password: '', is_active: user.is_active, mitra_monthly_fee: String(user.mitra_monthly_fee ?? 0), mitra_access_until: user.mitra_access_until ?? '', mitra_access_until_original: user.mitra_access_until ?? '' });
         form.clearErrors();
         setOpen(true);
     };

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Mitra;
 
+use App\Actions\Payment\ApplyPayment;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
@@ -363,5 +364,60 @@ class MitraOwnerAdminTest extends TestCase
 
         $this->assertSame(InvoiceStatus::Cancelled, $invoice->refresh()->status);
         $this->assertSame(PaymentStatus::Expired, $payment->refresh()->status);
+    }
+
+    /**
+     * Bayar lunas sebuah invoice akses lewat gateway seperti yang dilakukan webhook.
+     */
+    private function payAccessInvoiceOnline(Invoice $invoice): void
+    {
+        $payment = Payment::factory()->create(['invoice_id' => $invoice->id, 'customer_id' => null, 'method' => PaymentMethod::Gateway, 'status' => PaymentStatus::Pending, 'amount' => $invoice->total, 'paid_at' => null]);
+
+        app(ApplyPayment::class)->handle($payment, 'REF-1');
+    }
+
+    public function test_saving_unchanged_form_keeps_access_extended_by_payment_made_while_form_was_open(): void
+    {
+        $owner = $this->owner();
+        $this->actingAs($owner)->post('/users', $this->userPayload())->assertSessionHasNoErrors();
+        $mitra = User::where('email', 'mitra.baru@example.com')->firstOrFail();
+
+        // Owner membuka formulir saat tanggal akses masih kosong; sementara itu mitra membayar invoice aktivasi.
+        $this->payAccessInvoiceOnline(Invoice::where('mitra_id', $mitra->id)->sole());
+        $paidUntil = $mitra->refresh()->mitra_access_until->toDateString();
+
+        $this->put("/users/{$mitra->id}", $this->userPayload(['password' => '', 'name' => 'Nama Baru', 'mitra_access_until' => '', 'mitra_access_until_original' => '']))->assertSessionHasNoErrors();
+
+        $mitra->refresh();
+        $this->assertSame('Nama Baru', $mitra->name);
+        $this->assertSame($paidUntil, $mitra->mitra_access_until?->toDateString());
+        $this->assertSame(1, Invoice::where('mitra_id', $mitra->id)->count());
+    }
+
+    public function test_owner_can_still_change_access_date_explicitly(): void
+    {
+        $mitra = $this->mitra(100000, '+6 days');
+        $original = $mitra->mitra_access_until->toDateString();
+        $changed = now()->addDays(40)->toDateString();
+
+        $this->actingAs($this->owner())->put("/users/{$mitra->id}", $this->userPayload(['email' => $mitra->email, 'phone' => $mitra->phone, 'password' => '', 'mitra_access_until' => $changed, 'mitra_access_until_original' => $original]))->assertSessionHasNoErrors();
+
+        $this->assertSame($changed, $mitra->refresh()->mitra_access_until->toDateString());
+    }
+
+    public function test_failed_activation_invoice_is_reported_in_the_final_toast(): void
+    {
+        $owner = $this->owner();
+        $this->actingAs($owner)->post('/users', $this->userPayload())->assertSessionHasNoErrors();
+        $mitra = User::where('email', 'mitra.baru@example.com')->firstOrFail();
+        $this->payAccessInvoiceOnline(Invoice::where('mitra_id', $mitra->id)->sole());
+        $paidUntil = $mitra->refresh()->mitra_access_until->toDateString();
+
+        // Owner sengaja mengosongkan tanggal akses di hari yang sama: invoice aktivasi hari ini sudah dibayar, jadi tidak bisa diterbitkan ulang.
+        $this->put("/users/{$mitra->id}", $this->userPayload(['password' => '', 'mitra_access_until' => '', 'mitra_access_until_original' => $paidUntil]))->assertSessionHasNoErrors();
+
+        $toast = session('inertia.flash_data')['toast'] ?? null;
+        $this->assertSame('error', $toast['type'] ?? null);
+        $this->assertStringContainsString('invoice aktivasi belum terbit', $toast['message']);
     }
 }
