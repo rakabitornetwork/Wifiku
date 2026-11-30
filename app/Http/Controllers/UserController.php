@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Enums\InvoiceStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Http\Requests\UserRequest;
+use App\Models\Payment;
 use App\Models\User;
 use App\Services\Mitra\MitraInvoiceGenerator;
 use App\Services\Whatsapp\AdminNotifier;
@@ -35,7 +38,7 @@ class UserController extends Controller
                     'avatar_url' => $user->avatarUrl(),
                     'role' => $user->roles->first()?->name,
                     'mitra_monthly_fee' => $user->mitra_monthly_fee,
-                    'mitra_access_until' => $user->mitra_access_until,
+                    'mitra_access_until' => $user->mitra_access_until?->toDateString(),
                     'mitra_customers_count' => $user->mitra_customers_count,
                     'mitra_has_access' => $user->isMitra() ? $user->hasActiveMitraAccess() : null,
                 ]),
@@ -137,6 +140,12 @@ class UserController extends Controller
             return back();
         }
 
+        if ($user->mitraCustomers()->exists() || $user->mitraInvoices()->exists()) {
+            Toast::error('Mitra masih memiliki pelanggan atau riwayat tagihan akses. Pindahkan dulu pelanggannya, lalu nonaktifkan akunnya (jangan dihapus).');
+
+            return back();
+        }
+
         if ($user->voucherBatchesCreated()->exists() || $user->expensesCreated()->exists() || $user->paymentsReceived()->exists()) {
             Toast::error('Pengguna memiliki riwayat transaksi. Nonaktifkan akun saja agar riwayat tetap utuh.');
 
@@ -204,6 +213,12 @@ class UserController extends Controller
 
         DB::transaction(function () use ($invoice, $user): void {
             $fee = $user->mitra_monthly_fee;
+
+            Payment::query()
+                ->where('invoice_id', $invoice->id)
+                ->where('method', PaymentMethod::Gateway->value)
+                ->where('status', PaymentStatus::Pending->value)
+                ->update(['status' => PaymentStatus::Expired->value]);
 
             if ($fee <= 0) {
                 $invoice->update(['status' => InvoiceStatus::Cancelled]);

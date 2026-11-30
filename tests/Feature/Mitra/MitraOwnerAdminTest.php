@@ -306,4 +306,62 @@ class MitraOwnerAdminTest extends TestCase
         $this->assertIsInt(Customer::find($customer->id)->mitra_id);
         $this->assertIsInt(Invoice::find($invoice->id)->mitra_id);
     }
+
+    public function test_access_date_is_plain_date_and_survives_round_trip_save(): void
+    {
+        $mitra = $this->mitra(100000, '+6 days');
+        $expected = $mitra->mitra_access_until->toDateString();
+        $owner = $this->owner();
+        $row = null;
+
+        $this->actingAs($owner)->get('/users')->assertInertia(function (Assert $page) use ($mitra, &$row) {
+            $row = collect($page->toArray()['props']['users']['data'])->firstWhere('id', $mitra->id);
+
+            return $page;
+        });
+        $this->assertSame($expected, $row['mitra_access_until']);
+
+        $this->put("/users/{$mitra->id}", $this->userPayload(['email' => $mitra->email, 'phone' => $mitra->phone, 'password' => '', 'name' => 'Nama Baru', 'mitra_monthly_fee' => $row['mitra_monthly_fee'], 'mitra_access_until' => $row['mitra_access_until']]))->assertSessionHasNoErrors();
+
+        $this->assertSame($expected, $mitra->refresh()->mitra_access_until->toDateString());
+    }
+
+    public function test_mitra_with_customers_or_invoices_cannot_be_deleted(): void
+    {
+        $owner = $this->actingAs($this->owner());
+        $free = $this->mitra(0, null);
+        Customer::factory()->create(['mitra_id' => $free->id]);
+        $paid = $this->mitra(100000, null);
+        Invoice::factory()->create(['customer_id' => null, 'mitra_id' => $paid->id]);
+
+        $owner->delete("/users/{$free->id}")->assertRedirect();
+        $owner->delete("/users/{$paid->id}")->assertRedirect();
+
+        $this->assertNotNull(User::find($free->id));
+        $this->assertNotNull(User::find($paid->id));
+    }
+
+    public function test_fee_change_expires_pending_gateway_payment_of_open_initial_invoice(): void
+    {
+        $mitra = $this->mitra(100000, null);
+        $invoice = Invoice::factory()->create(['customer_id' => null, 'mitra_id' => $mitra->id, 'total' => 100000, 'subtotal' => 100000]);
+        $payment = Payment::factory()->create(['invoice_id' => $invoice->id, 'customer_id' => null, 'method' => PaymentMethod::Gateway, 'status' => PaymentStatus::Pending]);
+
+        $this->actingAs($this->owner())->put("/users/{$mitra->id}", $this->userPayload(['email' => $mitra->email, 'phone' => $mitra->phone, 'password' => '', 'mitra_monthly_fee' => 250000]))->assertSessionHasNoErrors();
+
+        $this->assertSame(250000, $invoice->refresh()->total);
+        $this->assertSame(PaymentStatus::Expired, $payment->refresh()->status);
+    }
+
+    public function test_fee_zero_cancels_open_initial_invoice_and_expires_gateway_payment(): void
+    {
+        $mitra = $this->mitra(100000, null);
+        $invoice = Invoice::factory()->create(['customer_id' => null, 'mitra_id' => $mitra->id, 'total' => 100000, 'subtotal' => 100000]);
+        $payment = Payment::factory()->create(['invoice_id' => $invoice->id, 'customer_id' => null, 'method' => PaymentMethod::Gateway, 'status' => PaymentStatus::Pending]);
+
+        $this->actingAs($this->owner())->put("/users/{$mitra->id}", $this->userPayload(['email' => $mitra->email, 'phone' => $mitra->phone, 'password' => '', 'mitra_monthly_fee' => 0]))->assertSessionHasNoErrors();
+
+        $this->assertSame(InvoiceStatus::Cancelled, $invoice->refresh()->status);
+        $this->assertSame(PaymentStatus::Expired, $payment->refresh()->status);
+    }
 }
