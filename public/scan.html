@@ -323,7 +323,7 @@
     }
 
     // Kembali ke halaman login hotspot membawa kode voucher; ditolak bila alamat kembali tidak dikenali.
-    function goToLogin(voucherCode) {
+    function goToLogin(voucherCode, scannedText) {
       if (!returnUrlValid) {
         const feedback = document.getElementById('qr-feedback');
         feedback.innerText = 'Alamat login hotspot tidak dikenali. Buka kembali halaman ini dari tombol Scan QR di halaman login WiFi.';
@@ -331,8 +331,7 @@
         return;
       }
 
-      const separator = returnUrl.includes('?') ? '&' : '?';
-      window.location.href = `${returnUrl}${separator}username=${encodeURIComponent(voucherCode)}`;
+      window.location.href = buildLoginUrl(returnUrl, voucherCode, parsePasswordFromText(scannedText));
     }
 
     function goBack() {
@@ -402,6 +401,26 @@
       return text;
     }
 
+    // Sandi dari QR berbentuk URL (?password=...); voucher di aplikasi ini memakai sandi yang sama dengan kodenya.
+    function parsePasswordFromText(text) {
+      text = (text || '').trim();
+      try {
+        var password = new URL(text).searchParams.get('password');
+        if (password) return password;
+      } catch (e) {
+        var match = text.match(/[?&]password=([^&]+)/i);
+        if (match && match[1]) return decodeURIComponent(match[1]);
+      }
+      return '';
+    }
+
+    // Alamat kembali ke halaman login hotspot. MikroTik langsung masuk bila username DAN password ada di alamat; bila hanya
+    // username, router mencoba masuk dengan sandi kosong dan menampilkan "invalid username or password".
+    function buildLoginUrl(base, voucherCode, voucherPassword) {
+      const separator = base.includes('?') ? '&' : '?';
+      return `${base}${separator}username=${encodeURIComponent(voucherCode)}&password=${encodeURIComponent(voucherPassword || voucherCode)}`;
+    }
+
     // Inisialisasi awal saat halaman dimuat
     window.addEventListener('load', () => {
       if (typeof Html5Qrcode === 'undefined') {
@@ -437,7 +456,7 @@
             const voucherCode = parseVoucherFromText(decodedText);
             
             // Redirect kembali ke hotspot
-            setTimeout(() => goToLogin(voucherCode), 300);
+            setTimeout(() => goToLogin(voucherCode, decodedText), 300);
           })
           .catch(err => {
             document.getElementById('qr-feedback').innerHTML = `
@@ -494,7 +513,7 @@
           
           const voucherCode = parseVoucherFromText(decodedText);
           
-          html5QrCode.stop().then(() => goToLogin(voucherCode)).catch(() => goToLogin(voucherCode));
+          html5QrCode.stop().then(() => goToLogin(voucherCode, decodedText)).catch(() => goToLogin(voucherCode, decodedText));
         },
         (errorMessage) => {
           // Abaikan kesalahan scanning frame sementara
