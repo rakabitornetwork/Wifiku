@@ -3,6 +3,7 @@
 use App\Enums\AssetStatus;
 use App\Enums\AssetType;
 use App\Enums\RouterStatus;
+use App\Jobs\Billing\GenerateMitraInvoicesJob;
 use App\Jobs\Billing\GenerateMonthlyInvoicesJob;
 use App\Jobs\Billing\GenerateVpnInvoicesJob;
 use App\Jobs\Billing\SendDueDateRemindersJob;
@@ -32,6 +33,7 @@ Artisan::command('inspire', function () {
 // Billing: invoice siklus berjalan terbit pukul 08.00 (pesan tagihan tidak masuk tengah malam), isolir tunggakan lewat tengah malam,
 // lalu pengingat H-3, janji bayar, dan hari jatuh tempo di jam kerja.
 Schedule::job(new GenerateMonthlyInvoicesJob)->dailyAt('08:00')->name('generate-invoices')->onOneServer()->withoutOverlapping(60);
+Schedule::job(new GenerateMitraInvoicesJob)->dailyAt('08:00')->name('generate-mitra-invoices')->onOneServer()->withoutOverlapping(60);
 Schedule::job(new ProcessOverdueCustomersJob)->dailyAt('00:30')->name('auto-isolir')->onOneServer()->withoutOverlapping(60);
 Schedule::job(new SendInvoiceRemindersJob)->dailyAt('09:00')->name('invoice-reminders')->onOneServer()->withoutOverlapping(60);
 Schedule::job(new SendPromiseRemindersJob)->dailyAt('09:05')->name('promise-reminders')->onOneServer()->withoutOverlapping(60);

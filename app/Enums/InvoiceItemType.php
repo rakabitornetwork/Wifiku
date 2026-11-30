@@ -12,4 +12,5 @@ enum InvoiceItemType: string
     case Installation = 'installation';
     case Adjustment = 'adjustment';
     case Vpn = 'vpn';
+    case MitraAccess = 'mitra_access';
 }

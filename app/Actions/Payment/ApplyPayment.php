@@ -2,6 +2,7 @@
 
 namespace App\Actions\Payment;
 
+use App\Actions\Mitra\ExtendMitraAccess;
 use App\Actions\Vpn\ExtendVpnAccount;
 use App\Enums\CustomerStatus;
 use App\Enums\InvoiceStatus;
@@ -20,6 +21,7 @@ class ApplyPayment
         private readonly IsolationService $isolation,
         private readonly CustomerNotifier $notifier,
         private readonly ExtendVpnAccount $extendVpnAccount,
+        private readonly ExtendMitraAccess $extendMitraAccess,
     ) {}
 
     /**
@@ -64,7 +66,7 @@ class ApplyPayment
             return false;
         }
 
-        $payment->load('invoice.customer', 'invoice.vpnAccount.server');
+        $payment->load('invoice.customer', 'invoice.vpnAccount.server', 'invoice.mitra');
 
         if ($payment->method === PaymentMethod::Gateway) {
             activity('Pembayaran')
@@ -73,9 +75,9 @@ class ApplyPayment
                 ->log('Pembayaran online Rp '.number_format($payment->amount, 0, ',', '.').' diterima untuk '.$payment->invoice->invoice_number);
         }
 
-        // Tagihan tanpa pelanggan dan tanpa akun VPN (mis. akunnya dihapus sebelum bayar): uang sudah dibukukan,
+        // Tagihan tanpa pelanggan, tanpa akun VPN, dan tanpa mitra (mis. akunnya dihapus sebelum bayar): uang sudah dibukukan,
         // tetapi tidak ada tujuan notifikasi maupun pembukaan layanan.
-        if ($payment->invoice->vpn_account_id === null && $payment->invoice->customer === null) {
+        if ($payment->invoice->vpn_account_id === null && $payment->invoice->mitra_id === null && $payment->invoice->customer === null) {
             return true;
         }
 
@@ -84,6 +86,15 @@ class ApplyPayment
         if ($payment->invoice->vpn_account_id !== null) {
             if ($payment->invoice->status === InvoiceStatus::Paid) {
                 $this->extendVpnAccount->handle($payment->invoice);
+            }
+
+            return true;
+        }
+
+        // Biaya akses Mitra Penagih: perpanjang masa akses mitra bila lunas; tidak ada layanan pelanggan yang dibuka.
+        if ($payment->invoice->mitra_id !== null) {
+            if ($payment->invoice->status === InvoiceStatus::Paid) {
+                $this->extendMitraAccess->handle($payment->invoice);
             }
 
             return true;

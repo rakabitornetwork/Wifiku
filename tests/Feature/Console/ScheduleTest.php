@@ -14,6 +14,7 @@ class ScheduleTest extends TestCase
 
         $this->assertSame([
             'generate-invoices' => '0 8 * * *',
+            'generate-mitra-invoices' => '0 8 * * *',
             'auto-isolir' => '30 0 * * *',
             'invoice-reminders' => '0 9 * * *',
             'promise-reminders' => '5 9 * * *',

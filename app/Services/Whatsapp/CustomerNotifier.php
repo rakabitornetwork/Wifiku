@@ -27,6 +27,7 @@ class CustomerNotifier
         private readonly WhatsappNotificationService $whatsapp,
         private readonly SettingService $settings,
         private readonly VpnNotifier $vpn,
+        private readonly MitraNotifier $mitra,
         private readonly CustomerTelegramChannel $telegram,
         private readonly MessageTemplates $templates,
         private readonly ProrataCalculator $prorata,
@@ -78,6 +79,12 @@ class CustomerNotifier
     {
         if ($invoice->vpn_account_id !== null) {
             $this->vpn->invoiceIssued($invoice);
+
+            return;
+        }
+
+        if ($invoice->mitra_id !== null) {
+            $this->mitra->invoiceIssued($invoice);
 
             return;
         }
@@ -176,6 +183,12 @@ class CustomerNotifier
 
         if ($invoice->vpn_account_id !== null) {
             $this->vpn->paymentReceived($payment);
+
+            return;
+        }
+
+        if ($invoice->mitra_id !== null) {
+            $this->mitra->paymentReceived($payment);
 
             return;
         }

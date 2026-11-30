@@ -8,6 +8,7 @@ use App\Drivers\Payment\PaymentGatewayManager;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\Settings\SettingService;
@@ -26,6 +27,12 @@ class CreateOnlinePayment
      */
     public function handle(Invoice $invoice, string $channel): Payment
     {
+        // Uang pelanggan mitra diterima tunai oleh mitra; jangan sampai masuk ke rekening gateway perusahaan.
+        // Pemilik dibaca langsung dari database (bukan relasi yang mungkin sudah dimuat) karena ini satu-satunya penjaga di server.
+        if ($invoice->customer_id !== null && Customer::withTrashed()->whereKey($invoice->customer_id)->whereNotNull('mitra_id')->exists()) {
+            throw ValidationException::withMessages(['invoice_number' => 'Pelanggan ini membayar tunai melalui mitra.']);
+        }
+
         $outstanding = $invoice->total - $invoice->amount_paid;
 
         if (in_array($invoice->status, [InvoiceStatus::Paid, InvoiceStatus::Cancelled], true) || $outstanding <= 0) {
@@ -52,10 +59,17 @@ class CreateOnlinePayment
             return $reusable;
         }
 
-        $invoice->loadMissing('customer', 'vpnAccount');
+        $invoice->loadMissing('customer', 'vpnAccount', 'mitra');
         $customer = $invoice->customer;
         $vpnAccount = $invoice->vpnAccount;
-        $payer = $customer ?? $vpnAccount;
+        $mitra = $invoice->mitra;
+
+        // Pembayar: pelanggan (tagihan internet), pemilik akun VPN, atau mitra (biaya akses mitra).
+        [$payerName, $payerPhone, $description, $returnUrl, $emailUser] = match (true) {
+            $customer !== null => [$customer->name, $customer->whatsapp, 'Tagihan internet ', route('isolir.show', $customer->customer_code), strtolower($customer->customer_code)],
+            $vpnAccount !== null => [$vpnAccount->name, $vpnAccount->whatsapp, 'Tagihan VPN Tunnel ', route('vpn-portal.show', $vpnAccount->portal_token), 'vpn'.$vpnAccount->id],
+            default => [$mitra->name, $mitra->phone, 'Biaya akses mitra ', route('mitra.billing'), 'mitra'.$mitra->id],
+        };
 
         $payment = Payment::create([
             'invoice_id' => $invoice->id,
@@ -73,13 +87,13 @@ class CreateOnlinePayment
                 merchantRef: $payment->merchant_ref,
                 amount: $outstanding,
                 channel: $channel,
-                customerName: $payer->name,
-                // Gateway (mis. Tripay) mewajibkan nomor telepon; pelanggan tanpa WhatsApp memakai nomor CS perusahaan.
-                customerPhone: $payer->whatsapp ?: preg_replace('/\D+/', '', (string) $this->settings->get('company', 'cs_whatsapp')),
-                description: ($customer ? 'Tagihan internet ' : 'Tagihan VPN Tunnel ').$invoice->invoice_number,
+                customerName: $payerName,
+                // Gateway (mis. Tripay) mewajibkan nomor telepon; pembayar tanpa nomor WhatsApp memakai nomor CS perusahaan.
+                customerPhone: $payerPhone ?: preg_replace('/\D+/', '', (string) $this->settings->get('company', 'cs_whatsapp')),
+                description: $description.$invoice->invoice_number,
                 callbackUrl: route('webhooks.payment', $gateway->driver->value),
-                returnUrl: $customer ? route('isolir.show', $customer->customer_code) : route('vpn-portal.show', $vpnAccount->portal_token),
-                customerEmail: strtolower($customer?->customer_code ?? 'vpn'.$vpnAccount->id).'@'.(parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'pelanggan.local'),
+                returnUrl: $returnUrl,
+                customerEmail: $emailUser.'@'.(parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'pelanggan.local'),
                 expiresInMinutes: self::EXPIRES_IN_MINUTES,
             ));
         } catch (PaymentGatewayException $exception) {
