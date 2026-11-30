@@ -170,7 +170,8 @@ class MessageLogAndTemplatesTest extends TestCase
 
         $body = WhatsappMessage::sole()->body;
         $this->assertStringContainsString('Tagihan pertama (prorata 21/31 hari): Rp 101.613, terbit 14/12/2026, jatuh tempo 21/12/2026.', $body);
-        $this->assertStringContainsString('Selanjutnya Rp 150.000/bulan, terbit tiap tanggal 3, jatuh tempo 7 hari setelahnya.', $body);
+        $this->assertStringContainsString('Selanjutnya Rp 150.000/bulan, terbit tiap tanggal 3.', $body);
+        $this->assertStringNotContainsString('hari setelahnya', $body);
 
         WhatsappMessage::query()->delete();
         $full = Customer::factory()->for($package)->create(['whatsapp' => '6281234567891', 'billing_day' => 13, 'due_days' => 7, 'installed_at' => '2026-12-13']);

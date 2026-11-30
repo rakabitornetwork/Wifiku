@@ -274,6 +274,7 @@ class InvoiceGeneratorServiceTest extends TestCase
         $this->assertStringContainsString('ditagih 20 dari 30 hari (prorata bulan pertama)', $first);
         $this->assertStringContainsString('Rp 300.000 × 20/30 = Rp 200.000', $first);
         $this->assertStringContainsString('Tagihan berikutnya terbit 01/12/2026', $first);
+        $this->assertStringNotContainsString('hari setelahnya', $first);
         $this->assertStringContainsString('biaya penuh Rp 300.000 per bulan', $first);
         $this->assertStringNotContainsString('Tunggakan', $first);
 

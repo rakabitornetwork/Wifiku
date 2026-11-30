@@ -69,7 +69,7 @@ class CustomerNotifier
         return implode("\n", [
             'Info tagihan:',
             $firstLine,
-            "• Selanjutnya {$this->rupiah($price)}/bulan, terbit tiap tanggal {$customer->billing_day}, ".($customer->due_days === 0 ? 'jatuh tempo di hari terbit.' : "jatuh tempo {$customer->due_days} hari setelahnya."),
+            "• Selanjutnya {$this->rupiah($price)}/bulan, terbit tiap tanggal {$customer->billing_day}.",
         ]);
     }
 
@@ -309,7 +309,7 @@ class CustomerNotifier
             ? $this->prorata->cycleContaining($customer->billing_day, $afterPeriod)[1]->addDay()
             : $afterPeriod;
         $nextAmount = $invoice->is_prorated ? ' Mulai tagihan berikutnya, biaya penuh '.$this->rupiah($monthly).' per bulan.' : '';
-        $lines[] = "• Tagihan berikutnya terbit {$this->date($next)}, jatuh tempo {$customer->due_days} hari setelahnya.{$nextAmount}";
+        $lines[] = "• Tagihan berikutnya terbit {$this->date($next)}.{$nextAmount}";
 
         return implode("\n", $lines);
     }
