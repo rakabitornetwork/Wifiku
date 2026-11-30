@@ -33,7 +33,9 @@ use App\Http\Controllers\ManualInvoiceController;
 use App\Http\Controllers\MessageLogController;
 use App\Http\Controllers\MessageTemplateController;
 use App\Http\Controllers\Mitra\MitraBillingController;
+use App\Http\Controllers\Mitra\MitraCashPaymentController;
 use App\Http\Controllers\Mitra\MitraCustomerController;
+use App\Http\Controllers\Mitra\MitraRecapController;
 use App\Http\Controllers\MonitoringController;
 use App\Http\Controllers\OdpController;
 use App\Http\Controllers\OutageController;
@@ -159,9 +161,12 @@ Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')-
 
 Route::middleware(['auth', 'mitra'])->prefix('mitra')->name('mitra.')->group(function () {
     Route::get('/tagihan-akses', [MitraBillingController::class, 'index'])->name('billing');
+    Route::post('/tagihan-akses/{invoice}/bayar', [MitraBillingController::class, 'pay'])->middleware('throttle:10,1')->name('billing.pay');
 
     Route::middleware('mitra.access')->group(function () {
         Route::get('/', [MitraCustomerController::class, 'index'])->name('customers');
+        Route::post('/tagihan/{invoice}/bayar-tunai', [MitraCashPaymentController::class, 'store'])->middleware('throttle:30,1')->name('cash.store');
+        Route::get('/rekap', [MitraRecapController::class, 'index'])->name('recap');
     });
 });
 

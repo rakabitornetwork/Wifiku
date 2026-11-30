@@ -23,7 +23,7 @@ class MitraAccessTest extends TestCase
     public function test_mitra_json_request_to_admin_route_is_forbidden(): void
     {
         $this->actingAs($this->mitra())
-            ->getJson('/customers/search?q=a')
+            ->getJson('/dashboard')
             ->assertForbidden();
     }
 
@@ -44,7 +44,8 @@ class MitraAccessTest extends TestCase
         $this->get('/customers')->assertRedirect(route('login'));
 
         $this->post('/login', ['email' => $mitra->email, 'password' => 'rahasia-123'])
-            ->assertRedirect(route('mitra.customers'));
+            ->assertRedirect(route('mitra.customers'))
+            ->assertSessionMissing('url.intended');
     }
 
     public function test_staff_cannot_open_mitra_area(): void

@@ -1,1 +1,0 @@
-import{t as e}from"./jsx-runtime-BZi9cxqW.js";var t=e();function n(){return(0,t.jsxs)(`div`,{className:`p-6`,children:[(0,t.jsx)(`h1`,{className:`text-xl font-semibold`,children:`Pelanggan Saya`}),(0,t.jsx)(`p`,{className:`text-sm text-muted-foreground`,children:`Halaman ini sedang disiapkan.`})]})}export{n as default};
