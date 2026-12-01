@@ -58,12 +58,8 @@ class IntegrationSettingController extends Controller
      */
     public function notifications(SettingService $settings, ChatWebhookSecrets $secrets): Response
     {
-        // Pesan yang sudah jatuh tempo kirim lebih dari semenit tetapi masih antre menandakan queue worker tidak berjalan.
-        // Pesan yang sengaja dijadwalkan pacer untuk nanti (scheduled_at di masa depan) bukan tanda worker mati.
-        $stalled = WhatsappMessage::query()
-            ->where('status', WhatsappMessageStatus::Queued)
-            ->where('created_at', '<=', now()->subMinute())
-            ->where(fn ($query) => $query->whereNull('scheduled_at')->orWhere('scheduled_at', '<=', now()->subMinute()));
+        // Pesan yang tertahan lebih dari semenit menandakan queue worker tidak berjalan.
+        $stalled = WhatsappMessage::query()->where('status', WhatsappMessageStatus::Queued)->where('created_at', '<=', now()->subMinute());
 
         return Inertia::render('Settings/Notifications', [
             'groups' => $this->groups($settings, fn (string $group): bool => in_array($group, self::NOTIFICATION_GROUPS, true)),
