@@ -44,8 +44,8 @@ type Company = {
 
 type Layout = 'full' | 'half';
 
-const INK = '#0f172a';
-const ACCENT = '#2563eb';
+const INK = '#1e293b';
+const ACCENT = '#4a6fa5';
 const MUTED = '#64748b';
 const FONT = "'Plus Jakarta Sans', Inter, system-ui, sans-serif";
 
@@ -53,9 +53,9 @@ const FONT = "'Plus Jakarta Sans', Inter, system-ui, sans-serif";
 const HALF_MAX_ITEMS = 4;
 
 const statusStamp: Record<Status, { label: string; color: string }> = {
-    paid: { label: 'LUNAS', color: '#047857' },
-    partial: { label: 'DIBAYAR SEBAGIAN', color: '#b45309' },
-    unpaid: { label: 'BELUM LUNAS', color: '#b91c1c' },
+    paid: { label: 'LUNAS', color: '#3f8a6e' },
+    partial: { label: 'DIBAYAR SEBAGIAN', color: '#b0813a' },
+    unpaid: { label: 'BELUM LUNAS', color: '#bf5f58' },
     cancelled: { label: 'DIBATALKAN', color: '#64748b' },
 };
 
@@ -91,7 +91,7 @@ function FullInvoice({ doc, company }: { doc: Doc; company: Company }) {
             className="sheet relative mx-auto flex min-h-[297mm] w-[210mm] max-w-full flex-col overflow-hidden bg-white shadow-xl"
             style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact', fontFamily: FONT, color: INK }}
         >
-            <div className="h-[5mm]" style={{ background: `linear-gradient(90deg, #38bdf8 0%, #3b82f6 55%, #2563eb 100%)` }} />
+            <div className="h-[5mm]" style={{ background: `linear-gradient(90deg, #b4cdea 0%, #8fb0dc 55%, #6b93c7 100%)` }} />
 
             {(settled || invoice.status === 'cancelled') && (
                 <div
@@ -134,7 +134,7 @@ function FullInvoice({ doc, company }: { doc: Doc; company: Company }) {
                     </div>
                 </header>
 
-                <section className="mt-8 grid grid-cols-[1.3fr_1fr] gap-8 rounded-xl border border-slate-200 p-5" style={{ background: 'linear-gradient(135deg,#eff6ff 0%,#f8fafc 100%)' }}>
+                <section className="mt-8 grid grid-cols-[1.3fr_1fr] gap-8 rounded-xl border border-slate-200 p-5" style={{ background: 'linear-gradient(135deg,#f4f8fd 0%,#f8fafc 100%)' }}>
                     <div>
                         <div style={{ color: ACCENT }} className="text-[7.5pt] font-bold tracking-[0.14em] uppercase">
                             Ditagihkan kepada
@@ -160,7 +160,7 @@ function FullInvoice({ doc, company }: { doc: Doc; company: Company }) {
 
                 <table className="mt-7 w-full border-collapse text-[9.5pt]">
                     <thead>
-                        <tr style={{ background: 'linear-gradient(90deg,#0ea5e9,#2563eb)', color: '#fff' }}>
+                        <tr style={{ background: 'linear-gradient(90deg,#7ba0d1,#5f86bb)', color: '#fff' }}>
                             <th className="rounded-l-md px-3 py-2 text-left text-[8pt] font-semibold tracking-[0.1em] uppercase">Deskripsi</th>
                             <th className="w-[16mm] px-3 py-2 text-center text-[8pt] font-semibold tracking-[0.1em] uppercase">Qty</th>
                             <th className="w-[34mm] px-3 py-2 text-right text-[8pt] font-semibold tracking-[0.1em] uppercase">Harga</th>
@@ -244,14 +244,14 @@ function FullInvoice({ doc, company }: { doc: Doc; company: Company }) {
                             <span className="num">{formatRupiah(invoice.total)}</span>
                         </div>
                         {invoice.amount_paid > 0 && (
-                            <div className="flex justify-between py-1" style={{ color: '#047857' }}>
+                            <div className="flex justify-between py-1" style={{ color: '#3f8a6e' }}>
                                 <span>Sudah dibayar</span>
                                 <span className="num">− {formatRupiah(invoice.amount_paid)}</span>
                             </div>
                         )}
                         <div
                             className="mt-2 flex items-center justify-between rounded-lg px-4 py-3 text-white"
-                            style={{ background: settled ? 'linear-gradient(135deg,#10b981,#047857)' : 'linear-gradient(135deg,#0ea5e9,#2563eb)' }}
+                            style={{ background: settled ? 'linear-gradient(135deg,#7fb8a2,#5a9a84)' : 'linear-gradient(135deg,#7ba0d1,#587fb4)' }}
                         >
                             <span className="text-[8pt] font-semibold tracking-[0.12em] uppercase">{settled ? 'Lunas' : 'Sisa tagihan'}</span>
                             <span className="num text-[14pt] font-extrabold">{formatRupiah(settled ? invoice.total : remaining)}</span>
@@ -336,7 +336,7 @@ function HalfInvoice({ doc, company }: { doc: Doc; company: Company }) {
 
     return (
         <div className="half-invoice relative flex h-[148.5mm] w-[210mm] max-w-full flex-col overflow-hidden bg-white" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact', fontFamily: FONT, color: INK }}>
-            <div className="h-[2.5mm] shrink-0" style={{ background: `linear-gradient(90deg, #38bdf8 0%, #3b82f6 55%, #2563eb 100%)` }} />
+            <div className="h-[2.5mm] shrink-0" style={{ background: `linear-gradient(90deg, #b4cdea 0%, #8fb0dc 55%, #6b93c7 100%)` }} />
 
             {(settled || invoice.status === 'cancelled') && (
                 <div
@@ -375,7 +375,7 @@ function HalfInvoice({ doc, company }: { doc: Doc; company: Company }) {
                     </div>
                 </header>
 
-                <section className="mt-2.5 grid grid-cols-[1.25fr_1fr] gap-5 rounded-lg border border-slate-200 px-4 py-2.5" style={{ background: 'linear-gradient(135deg,#eff6ff 0%,#f8fafc 100%)' }}>
+                <section className="mt-2.5 grid grid-cols-[1.25fr_1fr] gap-5 rounded-lg border border-slate-200 px-4 py-2.5" style={{ background: 'linear-gradient(135deg,#f4f8fd 0%,#f8fafc 100%)' }}>
                     <div className="min-w-0">
                         <div style={{ color: ACCENT }} className="text-[6.5pt] font-bold tracking-[0.14em] uppercase">
                             Ditagihkan kepada
@@ -397,7 +397,7 @@ function HalfInvoice({ doc, company }: { doc: Doc; company: Company }) {
 
                 <table className="mt-2.5 w-full border-collapse text-[8.5pt]">
                     <thead>
-                        <tr style={{ background: 'linear-gradient(90deg,#0ea5e9,#2563eb)', color: '#fff' }}>
+                        <tr style={{ background: 'linear-gradient(90deg,#7ba0d1,#5f86bb)', color: '#fff' }}>
                             <th className="rounded-l px-2.5 py-1 text-left text-[7pt] font-semibold tracking-[0.1em] uppercase">Deskripsi</th>
                             <th className="w-[12mm] px-2 py-1 text-center text-[7pt] font-semibold tracking-[0.1em] uppercase">Qty</th>
                             <th className="w-[30mm] px-2 py-1 text-right text-[7pt] font-semibold tracking-[0.1em] uppercase">Harga</th>
@@ -507,14 +507,14 @@ function HalfInvoice({ doc, company }: { doc: Doc; company: Company }) {
                             <span className="num">{formatRupiah(invoice.total)}</span>
                         </div>
                         {invoice.amount_paid > 0 && !settled && (
-                            <div className="flex justify-between py-0.5" style={{ color: '#047857' }}>
+                            <div className="flex justify-between py-0.5" style={{ color: '#3f8a6e' }}>
                                 <span>Dibayar</span>
                                 <span className="num">− {formatRupiah(invoice.amount_paid)}</span>
                             </div>
                         )}
                         <div
                             className="mt-1 flex items-center justify-between rounded-md px-3 py-1.5 text-white"
-                            style={{ background: settled ? 'linear-gradient(135deg,#10b981,#047857)' : 'linear-gradient(135deg,#0ea5e9,#2563eb)' }}
+                            style={{ background: settled ? 'linear-gradient(135deg,#7fb8a2,#5a9a84)' : 'linear-gradient(135deg,#7ba0d1,#587fb4)' }}
                         >
                             <span className="text-[6.5pt] font-semibold tracking-[0.12em] uppercase">{settled ? 'Lunas' : 'Sisa'}</span>
                             <span className="num text-[11pt] font-extrabold">{formatRupiah(settled ? invoice.total : remaining)}</span>
@@ -597,7 +597,7 @@ export default function PrintInvoice({ documents, company }: Props) {
                             </button>
                         ))}
                     </div>
-                    <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-blue-700">
+                    <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-lg bg-[#4a6fa5] px-4 py-2 text-sm font-semibold text-white shadow hover:bg-[#3f6196]">
                         <Printer className="size-4" /> Cetak / Simpan PDF
                     </button>
                 </div>
