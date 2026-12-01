@@ -9,6 +9,7 @@ use App\Enums\PaymentStatus;
 use App\Jobs\Billing\GenerateMonthlyInvoicesJob;
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\Services\Settings\SettingService;
 use App\Support\Toast;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Http\RedirectResponse;
@@ -44,6 +45,55 @@ class InvoiceController extends Controller
         return Inertia::render('Invoices/Index', [
             'invoices' => $invoices,
             'filters' => ['search' => $search, 'status' => $status?->value ?? ''],
+        ]);
+    }
+
+    /**
+     * Halaman cetak invoice mandiri (tanpa sidebar), siap print A4 atau simpan sebagai PDF lewat dialog cetak browser.
+     */
+    public function print(Invoice $invoice, SettingService $settings): Response
+    {
+        $invoice->load([
+            'items',
+            'customer:id,customer_code,name,whatsapp,address,village,package_id',
+            'customer.package:id,name',
+            'vpnAccount:id,name,username',
+            'mitra:id,name,phone',
+            'payments' => fn ($query) => $query->where('status', PaymentStatus::Paid)->orderBy('paid_at'),
+        ]);
+
+        $billTo = match (true) {
+            $invoice->customer !== null => [
+                'name' => $invoice->customer->name,
+                'code' => $invoice->customer->customer_code,
+                'phone' => $invoice->customer->whatsapp,
+                'address' => collect([$invoice->customer->address, $invoice->customer->village])->filter()->implode(', '),
+                'package' => $invoice->customer->package?->name,
+            ],
+            $invoice->vpnAccount !== null => ['name' => $invoice->vpnAccount->name, 'code' => $invoice->vpnAccount->username, 'phone' => null, 'address' => null, 'package' => 'Layanan VPN'],
+            default => ['name' => $invoice->mitra?->name ?? '-', 'code' => null, 'phone' => $invoice->mitra?->phone, 'address' => null, 'package' => 'Akses Mitra'],
+        };
+
+        return Inertia::render('Print/Invoice', [
+            'invoice' => $invoice->only(['id', 'invoice_number', 'period_start', 'period_end', 'issue_date', 'due_date', 'is_prorated', 'prorata_days', 'period_days', 'subtotal', 'discount', 'tax', 'total', 'amount_paid', 'status', 'paid_at', 'notes'])
+                + [
+                    'items' => $invoice->items->map->only(['description', 'quantity', 'unit_price', 'amount'])->values(),
+                    'payments' => $invoice->payments->map(fn ($payment) => [
+                        'method' => $payment->method->value,
+                        'channel' => $payment->channel,
+                        'amount' => $payment->amount,
+                        'paid_at' => $payment->paid_at,
+                    ])->values(),
+                ],
+            'billTo' => $billTo,
+            'company' => [
+                'name' => $settings->get('company', 'name', config('app.name')),
+                'tagline' => $settings->get('company', 'tagline'),
+                'address' => $settings->get('company', 'address'),
+                'whatsapp' => $settings->get('company', 'cs_whatsapp'),
+                'email' => $settings->get('company', 'email'),
+            ],
+            'payUrl' => $invoice->customer !== null ? url("/isolir/{$invoice->customer->customer_code}") : null,
         ]);
     }
 

@@ -1,5 +1,5 @@
 import { router, useForm, usePage } from "@inertiajs/react";
-import { Banknote, ExternalLink, MessageCircle, RefreshCw, Undo2 } from "lucide-react";
+import { Banknote, ExternalLink, MessageCircle, Printer, RefreshCw, Undo2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import { ConfirmDelete } from "@/Components/ConfirmDelete";
@@ -222,6 +222,9 @@ export default function InvoicesIndex({
                                         </Td>
                                         <Td className="whitespace-nowrap">
                                             <div className="flex justify-end gap-1">
+                                                <a href={`/invoices/${invoice.id}/print`} target="_blank" rel="noreferrer" className={buttonClass("info", "icon")} aria-label="Cetak invoice" title="Cetak invoice">
+                                                    <Printer className="size-4" />
+                                                </a>
                                                 {canCollect &&
                                                     (invoice.status ===
                                                         "unpaid" ||

@@ -256,6 +256,7 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
     });
 
     Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index')->middleware('can:invoices.view');
+    Route::get('/invoices/{invoice}/print', [InvoiceController::class, 'print'])->name('invoices.print')->middleware('can:invoices.view');
     Route::get('/invoices/{invoice}/cash-payments', [PaymentVoidController::class, 'index'])->name('invoices.cash-payments');
     Route::post('/payments/{payment}/void', [PaymentVoidController::class, 'store'])->name('payments.void');
     Route::middleware('can:payments.collect')->group(function () {

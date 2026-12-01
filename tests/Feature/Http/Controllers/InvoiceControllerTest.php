@@ -29,6 +29,30 @@ class InvoiceControllerTest extends TestCase
         );
     }
 
+    public function test_prints_invoice_with_items_and_payment_history(): void
+    {
+        $customer = Customer::factory()->create(['name' => 'Budi Santoso']);
+        $invoice = Invoice::factory()->for($customer)->create(['total' => 200000, 'subtotal' => 200000]);
+        $invoice->items()->create(['type' => 'package', 'description' => 'Paket 10 Mbps', 'quantity' => 1, 'unit_price' => 200000, 'amount' => 200000]);
+
+        $this->actingAs($this->admin())->post("/invoices/{$invoice->id}/payments", ['amount' => 50000])->assertSessionDoesntHaveErrors();
+
+        $this->actingAs($this->admin())->get("/invoices/{$invoice->id}/print")->assertInertia(
+            fn (Assert $page) => $page->component('Print/Invoice')
+                ->where('invoice.invoice_number', $invoice->invoice_number)
+                ->has('invoice.items', 1)
+                ->has('invoice.payments', 1)
+                ->where('invoice.amount_paid', 50000)
+                ->where('billTo.name', 'Budi Santoso')
+                ->where('payUrl', url("/isolir/{$customer->customer_code}")),
+        );
+    }
+
+    public function test_guest_cannot_print_invoice(): void
+    {
+        $this->get('/invoices/'.Invoice::factory()->create()->id.'/print')->assertRedirect('/login');
+    }
+
     public function test_cashier_records_cash_payment(): void
     {
         $admin = $this->admin();
