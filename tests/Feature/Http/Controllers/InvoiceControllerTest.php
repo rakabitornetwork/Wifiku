@@ -6,6 +6,7 @@ use App\Enums\InvoiceStatus;
 use App\Jobs\Billing\GenerateMonthlyInvoicesJob;
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\Services\Settings\SettingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -45,6 +46,17 @@ class InvoiceControllerTest extends TestCase
                 ->where('invoice.amount_paid', 50000)
                 ->where('billTo.name', 'Budi Santoso')
                 ->where('payUrl', url("/isolir/{$customer->customer_code}")),
+        );
+    }
+
+    public function test_print_page_parses_bank_accounts_setting(): void
+    {
+        app(SettingService::class)->set('company', 'bank_accounts', "BCA | 1234567890 | Wifi Teslatech\n\nBRI|9876|\nrusak tanpa nomor");
+
+        $this->actingAs($this->admin())->get('/invoices/'.Invoice::factory()->create()->id.'/print')->assertInertia(
+            fn (Assert $page) => $page->has('company.bank_accounts', 2)
+                ->where('company.bank_accounts.0', ['bank' => 'BCA', 'number' => '1234567890', 'holder' => 'Wifi Teslatech'])
+                ->where('company.bank_accounts.1', ['bank' => 'BRI', 'number' => '9876', 'holder' => null]),
         );
     }
 

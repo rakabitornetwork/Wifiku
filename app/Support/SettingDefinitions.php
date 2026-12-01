@@ -15,6 +15,7 @@ class SettingDefinitions
         'company.cs_whatsapp' => ['label' => 'No. WhatsApp CS', 'default' => null, 'rules' => ['nullable', 'string', 'max:20'], 'hint' => 'Ditampilkan di halaman isolir, format 62xxx.'],
         'company.tagline' => ['label' => 'Tagline (landing page)', 'default' => 'Koneksi Rumah yang Stabil & Profesional', 'rules' => ['nullable', 'string', 'max:120']],
         'company.address' => ['label' => 'Alamat (landing page)', 'default' => null, 'rules' => ['nullable', 'string', 'max:255']],
+        'company.bank_accounts' => ['label' => 'Rekening bank (tercetak di invoice)', 'default' => null, 'rules' => ['nullable', 'string', 'max:1000'], 'hint' => 'Satu rekening per baris, format: Nama Bank | Nomor Rekening | Atas Nama. Contoh: BCA | 1234567890 | Wifi Teslatech'],
         'company.operating_hours' => ['label' => 'Jam operasional', 'default' => 'Senin – Sabtu, 08.00 – 18.00', 'rules' => ['nullable', 'string', 'max:120']],
         'company.email' => ['label' => 'Email kontak', 'default' => null, 'rules' => ['nullable', 'email', 'max:255']],
         'company.instagram' => ['label' => 'URL Instagram', 'default' => null, 'rules' => ['nullable', 'url', 'max:255']],

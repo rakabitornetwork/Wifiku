@@ -92,6 +92,7 @@ class InvoiceController extends Controller
                 'address' => $settings->get('company', 'address'),
                 'whatsapp' => $settings->get('company', 'cs_whatsapp'),
                 'email' => $settings->get('company', 'email'),
+                'bank_accounts' => $this->bankAccounts((string) $settings->get('company', 'bank_accounts')),
             ],
             'payUrl' => $invoice->customer !== null ? url("/isolir/{$invoice->customer->customer_code}") : null,
         ]);
@@ -129,6 +130,21 @@ class InvoiceController extends Controller
             : "Invoice {$number} dihapus; periodenya bisa ditagih lagi.");
 
         return back();
+    }
+
+    /**
+     * Urai pengaturan "Nama Bank | Nomor Rekening | Atas Nama" (satu rekening per baris).
+     *
+     * @return list<array{bank: string, number: string, holder: string|null}>
+     */
+    private function bankAccounts(string $raw): array
+    {
+        return collect(preg_split('/\R/', $raw) ?: [])
+            ->map(fn (string $line): array => array_map('trim', explode('|', $line)))
+            ->filter(fn (array $parts): bool => ($parts[0] ?? '') !== '' && ($parts[1] ?? '') !== '')
+            ->map(fn (array $parts): array => ['bank' => $parts[0], 'number' => $parts[1], 'holder' => ($parts[2] ?? '') !== '' ? $parts[2] : null])
+            ->values()
+            ->all();
     }
 
     /**

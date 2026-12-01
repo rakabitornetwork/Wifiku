@@ -28,7 +28,7 @@ type Props = {
         payments: { method: string; channel: string | null; amount: number; paid_at: string | null }[];
     };
     billTo: { name: string; code: string | null; phone: string | null; address: string | null; package: string | null };
-    company: { name: string; tagline: string | null; address: string | null; whatsapp: string | null; email: string | null };
+    company: { name: string; tagline: string | null; address: string | null; whatsapp: string | null; email: string | null; bank_accounts: { bank: string; number: string; holder: string | null }[] };
     payUrl: string | null;
 };
 
@@ -263,6 +263,28 @@ export default function PrintInvoice({ invoice, billTo, company, payUrl }: Props
                                     {payUrl}
                                 </div>
                             </div>
+                        </section>
+                    )}
+
+                    {company.bank_accounts.length > 0 && !settled && invoice.status !== 'cancelled' && (
+                        <section className="mt-5">
+                            <div style={{ color: ACCENT }} className="text-[7.5pt] font-bold tracking-[0.14em] uppercase">
+                                Pembayaran via transfer bank
+                            </div>
+                            <div className="mt-1.5 grid grid-cols-2 gap-3">
+                                {company.bank_accounts.map((account, index) => (
+                                    <div key={index} className="rounded-lg border border-slate-200 px-4 py-2.5" style={{ background: '#f8fafc' }}>
+                                        <div className="text-[8pt] font-bold tracking-wide uppercase" style={{ color: MUTED }}>
+                                            {account.bank}
+                                        </div>
+                                        <div className="num text-[13pt] leading-tight font-extrabold tracking-wider">{account.number}</div>
+                                        {account.holder && <div className="text-[8.5pt]">a.n. {account.holder}</div>}
+                                    </div>
+                                ))}
+                            </div>
+                            <p className="mt-1.5 text-[8pt]" style={{ color: MUTED }}>
+                                Cantumkan nomor invoice <span className="num font-semibold">{invoice.invoice_number}</span> pada berita transfer, lalu kirim bukti ke WhatsApp CS.
+                            </p>
                         </section>
                     )}
 

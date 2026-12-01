@@ -21,7 +21,7 @@ type Group = { group: string; title: string; fields: SettingField[] };
 
 type FormShape = { settings: Record<string, Record<string, string>> };
 
-const multiline = new Set(['isolir.message', 'genieacs.rx_power_paths']);
+const multiline = new Set(['isolir.message', 'genieacs.rx_power_paths', 'company.bank_accounts']);
 
 export default function Integrations({ groups, logo }: { groups: Group[]; logo: string | null }) {
     const initial: FormShape = { settings: {} };
