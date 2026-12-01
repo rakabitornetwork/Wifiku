@@ -58,12 +58,21 @@ class IntegrationSettingController extends Controller
      */
     public function notifications(SettingService $settings, ChatWebhookSecrets $secrets): Response
     {
-        // Pesan yang tertahan lebih dari semenit menandakan queue worker tidak berjalan.
-        $stalled = WhatsappMessage::query()->where('status', WhatsappMessageStatus::Queued)->where('created_at', '<=', now()->subMinute());
+        // Pesan yang sudah lewat jadwal kirimnya (atau tanpa jadwal) lebih dari semenit menandakan queue worker tidak berjalan.
+        // Pesan yang dijadwalkan WhatsappPacer ke waktu mendatang bukan masalah, jadi dihitung terpisah.
+        $queued = fn () => WhatsappMessage::query()->where('status', WhatsappMessageStatus::Queued);
+        $stalled = $queued()->where('created_at', '<=', now()->subMinute())
+            ->where(fn ($query) => $query->whereNull('scheduled_at')->orWhere('scheduled_at', '<=', now()->subMinute()));
+        $scheduled = $queued()->where('scheduled_at', '>', now());
 
         return Inertia::render('Settings/Notifications', [
             'groups' => $this->groups($settings, fn (string $group): bool => in_array($group, self::NOTIFICATION_GROUPS, true)),
-            'whatsappQueue' => ['stalled' => $stalled->count(), 'oldest_at' => $stalled->min('created_at')],
+            'whatsappQueue' => [
+                'stalled' => $stalled->count(),
+                'oldest_at' => $stalled->min('created_at'),
+                'scheduled' => $scheduled->count(),
+                'next_at' => $scheduled->min('scheduled_at'),
+            ],
             // Alamat webhook memuat rahasia; halaman ini khusus Owner.
             'webhooks' => ['whatsapp' => $secrets->whatsappUrl(), 'telegram' => $secrets->telegramUrl()],
         ]);

@@ -125,7 +125,7 @@ export default function Notifications({
     webhooks,
 }: {
     groups: Group[];
-    whatsappQueue: { stalled: number; oldest_at: string | null };
+    whatsappQueue: { stalled: number; oldest_at: string | null; scheduled: number; next_at: string | null };
     webhooks: { whatsapp: string; telegram: string };
 }) {
     const initial: FormShape = { settings: {} };
@@ -257,6 +257,12 @@ export default function Notifications({
                                 <code className="num">php artisan queue:work</code> (dan <code className="num">php artisan schedule:work</code> untuk tugas terjadwal).
                             </p>
                         </div>
+                    )}
+                    {whatsappQueue.scheduled > 0 && (
+                        <p className="mx-6 mb-5 text-sm text-muted-foreground">
+                            <strong className="num">{whatsappQueue.scheduled}</strong> pesan WhatsApp dijadwalkan sesuai ritme kirim
+                            {whatsappQueue.next_at ? `; berikutnya ${formatDate(whatsappQueue.next_at)}` : ''}.
+                        </p>
                     )}
                     <div className="space-y-3 border-t p-6">
                         <div className="text-xs font-semibold text-muted-foreground">Status &amp; koneksi</div>

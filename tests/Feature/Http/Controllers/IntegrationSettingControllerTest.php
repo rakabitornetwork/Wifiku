@@ -136,9 +136,18 @@ class IntegrationSettingControllerTest extends TestCase
         WhatsappMessage::factory()->create(['status' => 'queued', 'created_at' => now()->subMinutes(5)]);
         WhatsappMessage::factory()->create(['status' => 'queued']);
         WhatsappMessage::factory()->create(['status' => 'sent', 'created_at' => now()->subMinutes(5)]);
+        WhatsappMessage::factory()->create(['status' => 'queued', 'created_at' => now()->subMinutes(5), 'scheduled_at' => now()->subMinutes(3)]);
 
         $this->actingAs($this->owner())->get('/settings/notifications')
-            ->assertInertia(fn (Assert $page) => $page->where('whatsappQueue.stalled', 1)->has('whatsappQueue.oldest_at'));
+            ->assertInertia(fn (Assert $page) => $page->where('whatsappQueue.stalled', 2)->has('whatsappQueue.oldest_at'));
+    }
+
+    public function test_messages_paced_for_the_future_are_not_reported_as_stalled(): void
+    {
+        WhatsappMessage::factory()->create(['status' => 'queued', 'created_at' => now()->subHours(3), 'scheduled_at' => now()->addHour()]);
+
+        $this->actingAs($this->owner())->get('/settings/notifications')
+            ->assertInertia(fn (Assert $page) => $page->where('whatsappQueue.stalled', 0)->where('whatsappQueue.scheduled', 1)->has('whatsappQueue.next_at'));
     }
 
     public function test_each_settings_page_saves_only_its_own_groups(): void
