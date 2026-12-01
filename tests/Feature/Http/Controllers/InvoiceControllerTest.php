@@ -40,13 +40,27 @@ class InvoiceControllerTest extends TestCase
 
         $this->actingAs($this->admin())->get("/invoices/{$invoice->id}/print")->assertInertia(
             fn (Assert $page) => $page->component('Print/Invoice')
-                ->where('invoice.invoice_number', $invoice->invoice_number)
-                ->has('invoice.items', 1)
-                ->has('invoice.payments', 1)
-                ->where('invoice.amount_paid', 50000)
-                ->where('billTo.name', 'Budi Santoso')
-                ->where('payUrl', url("/isolir/{$customer->customer_code}")),
+                ->has('documents', 1)
+                ->where('documents.0.invoice.invoice_number', $invoice->invoice_number)
+                ->has('documents.0.invoice.items', 1)
+                ->has('documents.0.invoice.payments', 1)
+                ->where('documents.0.invoice.amount_paid', 50000)
+                ->where('documents.0.billTo.name', 'Budi Santoso')
+                ->where('documents.0.payUrl', url("/isolir/{$customer->customer_code}")),
         );
+    }
+
+    public function test_prints_many_invoices_at_once(): void
+    {
+        $first = Invoice::factory()->create();
+        $second = Invoice::factory()->create();
+        Invoice::factory()->create();
+
+        $this->actingAs($this->admin())->get('/invoices/print?ids[]='.$first->id.'&ids[]='.$second->id)->assertInertia(
+            fn (Assert $page) => $page->component('Print/Invoice')->has('documents', 2)->where('documents.0.invoice.id', $first->id)->where('documents.1.invoice.id', $second->id),
+        );
+
+        $this->actingAs($this->admin())->get('/invoices/print')->assertSessionHasErrors('ids');
     }
 
     public function test_print_page_parses_bank_accounts_setting(): void

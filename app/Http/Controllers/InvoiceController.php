@@ -11,6 +11,7 @@ use App\Models\Customer;
 use App\Models\Invoice;
 use App\Services\Settings\SettingService;
 use App\Support\Toast;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,11 +50,33 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Halaman cetak invoice mandiri (tanpa sidebar), siap print A4 atau simpan sebagai PDF lewat dialog cetak browser.
+     * Halaman cetak satu invoice (tanpa sidebar), siap print A4 atau simpan PDF lewat dialog cetak browser.
      */
     public function print(Invoice $invoice, SettingService $settings): Response
     {
-        $invoice->load([
+        return $this->renderPrint($invoice->newCollection([$invoice]), $settings);
+    }
+
+    /**
+     * Cetak banyak invoice sekaligus (`?ids[]=1&ids[]=2`), dua invoice per lembar A4 pada layout setengah halaman.
+     */
+    public function printMany(Request $request, SettingService $settings): Response
+    {
+        $ids = collect($request->validate(['ids' => ['required', 'array', 'min:1', 'max:60'], 'ids.*' => ['integer']])['ids']);
+
+        $invoices = Invoice::query()->whereIn('id', $ids)->orderBy('id')->get();
+
+        abort_if($invoices->isEmpty(), 404);
+
+        return $this->renderPrint($invoices, $settings);
+    }
+
+    /**
+     * @param  Collection<int, Invoice>  $invoices
+     */
+    private function renderPrint(Collection $invoices, SettingService $settings): Response
+    {
+        $invoices->load([
             'items',
             'customer:id,customer_code,name,whatsapp,address,village,package_id',
             'customer.package:id,name',
@@ -62,6 +85,24 @@ class InvoiceController extends Controller
             'payments' => fn ($query) => $query->where('status', PaymentStatus::Paid)->orderBy('paid_at'),
         ]);
 
+        return Inertia::render('Print/Invoice', [
+            'documents' => $invoices->map(fn (Invoice $invoice): array => $this->printDocument($invoice))->values(),
+            'company' => [
+                'name' => $settings->get('company', 'name', config('app.name')),
+                'tagline' => $settings->get('company', 'tagline'),
+                'address' => $settings->get('company', 'address'),
+                'whatsapp' => $settings->get('company', 'cs_whatsapp'),
+                'email' => $settings->get('company', 'email'),
+                'bank_accounts' => $this->bankAccounts((string) $settings->get('company', 'bank_accounts')),
+            ],
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function printDocument(Invoice $invoice): array
+    {
         $billTo = match (true) {
             $invoice->customer !== null => [
                 'name' => $invoice->customer->name,
@@ -74,7 +115,7 @@ class InvoiceController extends Controller
             default => ['name' => $invoice->mitra?->name ?? '-', 'code' => null, 'phone' => $invoice->mitra?->phone, 'address' => null, 'package' => 'Akses Mitra'],
         };
 
-        return Inertia::render('Print/Invoice', [
+        return [
             'invoice' => $invoice->only(['id', 'invoice_number', 'period_start', 'period_end', 'issue_date', 'due_date', 'is_prorated', 'prorata_days', 'period_days', 'subtotal', 'discount', 'tax', 'total', 'amount_paid', 'status', 'paid_at', 'notes'])
                 + [
                     'items' => $invoice->items->map->only(['description', 'quantity', 'unit_price', 'amount'])->values(),
@@ -86,16 +127,8 @@ class InvoiceController extends Controller
                     ])->values(),
                 ],
             'billTo' => $billTo,
-            'company' => [
-                'name' => $settings->get('company', 'name', config('app.name')),
-                'tagline' => $settings->get('company', 'tagline'),
-                'address' => $settings->get('company', 'address'),
-                'whatsapp' => $settings->get('company', 'cs_whatsapp'),
-                'email' => $settings->get('company', 'email'),
-                'bank_accounts' => $this->bankAccounts((string) $settings->get('company', 'bank_accounts')),
-            ],
             'payUrl' => $invoice->customer !== null ? url("/isolir/{$invoice->customer->customer_code}") : null,
-        ]);
+        ];
     }
 
     /**

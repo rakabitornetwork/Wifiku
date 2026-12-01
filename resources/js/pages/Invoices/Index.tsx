@@ -90,20 +90,33 @@ export default function InvoicesIndex({
                 title="Tagihan & Invoice"
                 description="Invoice terbit otomatis setiap hari pukul 00:10 sesuai tanggal tagihan pelanggan, termasuk prorata bulan pertama."
                 actions={
-                    canCollect && (
-                        <Button
-                            variant="add"
-                            onClick={() =>
-                                router.post(
-                                    "/invoices/generate",
-                                    {},
-                                    { preserveScroll: true },
-                                )
-                            }
-                        >
-                            <RefreshCw className="size-4" /> Generate sekarang
-                        </Button>
-                    )
+                    <div className="flex flex-wrap gap-2">
+                        {invoices.data.length > 0 && (
+                            <a
+                                href={`/invoices/print?layout=half&${invoices.data.map((invoice) => `ids[]=${invoice.id}`).join("&")}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className={buttonClass("info", "md")}
+                                title="Cetak semua invoice di halaman ini, dua per lembar A4"
+                            >
+                                <Printer className="size-4" /> Cetak halaman ini (2 per A4)
+                            </a>
+                        )}
+                        {canCollect && (
+                            <Button
+                                variant="add"
+                                onClick={() =>
+                                    router.post(
+                                        "/invoices/generate",
+                                        {},
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                <RefreshCw className="size-4" /> Generate sekarang
+                            </Button>
+                        )}
+                    </div>
                 }
             />
 
