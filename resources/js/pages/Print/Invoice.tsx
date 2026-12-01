@@ -321,8 +321,8 @@ function FullInvoice({ doc, company }: { doc: Doc; company: Company }) {
     );
 }
 
-/** Desain ringkas setengah A4 (210 x 148,5 mm): dua invoice per lembar. `copyLabel` menandai salinan bila invoice yang sama dicetak dua kali. */
-function HalfInvoice({ doc, company, copyLabel }: { doc: Doc; company: Company; copyLabel?: string }) {
+/** Desain ringkas setengah A4 (210 x 148,5 mm): dua invoice per lembar. */
+function HalfInvoice({ doc, company }: { doc: Doc; company: Company }) {
     const brand = useBrand();
     const { invoice, billTo, payUrl } = doc;
     const stamp = statusStamp[invoice.status];
@@ -362,11 +362,6 @@ function HalfInvoice({ doc, company, copyLabel }: { doc: Doc; company: Company; 
                     </div>
                     <div className="shrink-0 text-right">
                         <div className="flex items-center justify-end gap-2">
-                            {copyLabel && (
-                                <span className="rounded border px-1.5 py-0.5 text-[6.5pt] font-bold tracking-wider uppercase" style={{ color: MUTED, borderColor: '#cbd5e1' }}>
-                                    {copyLabel}
-                                </span>
-                            )}
                             <span className="text-[17pt] leading-none font-extrabold tracking-[0.14em]" style={{ color: ACCENT }}>
                                 INVOICE
                             </span>
@@ -542,13 +537,22 @@ export default function PrintInvoice({ documents, company }: Props) {
     const half = layout === 'half';
     const single = documents.length === 1;
 
-    /** Satu invoice pada layout setengah halaman dicetak dobel (salinan pelanggan + arsip); beberapa invoice dipasangkan dua-dua. */
-    const halves: { doc: Doc; copyLabel?: string }[] = single
-        ? [
-              { doc: documents[0], copyLabel: 'Salinan Pelanggan' },
-              { doc: documents[0], copyLabel: 'Arsip' },
-          ]
-        : documents.map((doc) => ({ doc }));
+    /** Pada layout setengah halaman, invoice dengan nama pelanggan yang sama hanya dicetak sekali (yang pertama); sisanya diberi tahu di toolbar. */
+    const seen = new Set<string>();
+    const halves: Doc[] = [];
+    const skipped: Doc[] = [];
+
+    for (const doc of documents) {
+        const key = doc.billTo.name.trim().toLowerCase();
+
+        if (seen.has(key)) {
+            skipped.push(doc);
+        } else {
+            seen.add(key);
+            halves.push(doc);
+        }
+    }
+
     const sheets = Array.from({ length: Math.ceil(halves.length / 2) }, (_, index) => halves.slice(index * 2, index * 2 + 2));
 
     const changeLayout = (value: Layout) =>
@@ -569,6 +573,11 @@ export default function PrintInvoice({ documents, company }: Props) {
                         <span className="num font-semibold text-neutral-900">{documents.length} invoice</span>
                     )}
                     {half && <span className="num"> · {sheets.length} lembar A4</span>}
+                    {half && skipped.length > 0 && (
+                        <div className="mt-0.5 text-xs text-amber-700">
+                            Nama pelanggan sama, tidak dicetak: <span className="num">{skipped.map((doc) => doc.invoice.invoice_number).join(', ')}</span>
+                        </div>
+                    )}
                 </div>
                 <div className="flex items-center gap-2">
                     <div className="flex gap-1 rounded-lg bg-neutral-300/60 p-1 text-sm">
@@ -598,11 +607,11 @@ export default function PrintInvoice({ documents, company }: Props) {
                 <div className="space-y-6 print:space-y-0">
                     {sheets.map((sheet, index) => (
                         <div key={index} className="a4-half mx-auto flex h-[297mm] w-[210mm] max-w-full flex-col bg-white shadow-xl">
-                            <HalfInvoice doc={sheet[0].doc} copyLabel={sheet[0].copyLabel} company={company} />
+                            <HalfInvoice doc={sheet[0]} company={company} />
                             <div className="relative h-0 border-t border-dashed border-slate-400">
                                 <span className="absolute -top-[1.6mm] left-1/2 -translate-x-1/2 bg-white px-2 text-[6pt] tracking-widest text-slate-400">✂ POTONG DI SINI</span>
                             </div>
-                            {sheet[1] ? <HalfInvoice doc={sheet[1].doc} copyLabel={sheet[1].copyLabel} company={company} /> : <div className="h-[148.5mm]" />}
+                            {sheet[1] ? <HalfInvoice doc={sheet[1]} company={company} /> : <div className="h-[148.5mm]" />}
                         </div>
                     ))}
                 </div>
