@@ -282,7 +282,7 @@ class CustomerController extends Controller
                 ->when($status, fn ($query) => $query->where('status', $status))
                 ->orderBy('name')
                 ->limit(20)
-                ->get(['id', 'customer_code', 'name'])
+                ->get(['id', 'customer_code', 'name', 'router_id', 'odp_id'])
         );
     }
 

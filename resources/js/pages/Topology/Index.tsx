@@ -1,6 +1,7 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { Megaphone, MapPin, Pencil, Plus, RotateCcw, Route } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import L from 'leaflet';
+import { type FormEvent, useMemo, useState } from 'react';
 
 import { ConfirmDelete } from '@/Components/ConfirmDelete';
 import { CustomerPicker, type CustomerOption } from '@/Components/CustomerPicker';
@@ -47,9 +48,32 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
     const [placedCustomer, setPlacedCustomer] = useState<CustomerOption | null>(null);
     const [placeProcessing, setPlaceProcessing] = useState(false);
 
+    const [placedOdpId, setPlacedOdpId] = useState<number | null>(null);
+
     const closePlacing = () => {
         setPlacing(null);
         setPlacedCustomer(null);
+        setPlacedOdpId(null);
+    };
+
+    /** ODP satu router dengan pelanggan yang dipilih, diurutkan dari yang terdekat ke titik yang diklik. */
+    const nearbyOdps = useMemo(() => {
+        if (!placing || !placedCustomer) {
+            return [];
+        }
+
+        const origin = L.latLng(placing.latitude, placing.longitude);
+
+        return odps
+            .filter((odp) => odp.router_id === placedCustomer.router_id && odp.latitude !== null && odp.longitude !== null)
+            .map((odp) => ({ odp, distance: origin.distanceTo(L.latLng(Number(odp.latitude), Number(odp.longitude))) }))
+            .sort((a, b) => a.distance - b.distance)
+            .slice(0, 5);
+    }, [placing, placedCustomer, odps]);
+
+    const pickPlacedCustomer = (customer: CustomerOption | null) => {
+        setPlacedCustomer(customer);
+        setPlacedOdpId(customer?.odp_id ?? null);
     };
 
     const placeCustomer = () => {
@@ -59,7 +83,7 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
 
         router.put(
             `/topology/customers/${placedCustomer.id}/location`,
-            { latitude: placing.latitude, longitude: placing.longitude },
+            { latitude: placing.latitude, longitude: placing.longitude, odp_id: placedOdpId },
             { preserveScroll: true, preserveState: true, only: ['customers'], onStart: () => setPlaceProcessing(true), onFinish: () => setPlaceProcessing(false), onSuccess: closePlacing },
         );
     };
@@ -278,8 +302,38 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
             >
                 <div className="flex flex-col gap-1.5">
                     <span className="text-xs font-semibold text-foreground/85">Pelanggan aktif</span>
-                    <CustomerPicker value={placedCustomer} onChange={setPlacedCustomer} status="active" />
+                    <CustomerPicker value={placedCustomer} onChange={pickPlacedCustomer} status="active" />
                 </div>
+                {placedCustomer && (
+                    <div className="mt-4 flex flex-col gap-1.5">
+                        <span className="text-xs font-semibold text-foreground/85">ODP terdekat dari titik ini</span>
+                        {nearbyOdps.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">Tidak ada ODP berkoordinat pada router pelanggan ini.</p>
+                        ) : (
+                            <ul className="flex flex-col gap-1">
+                                {nearbyOdps.map(({ odp, distance }) => {
+                                    const full = odp.customers_count >= odp.total_ports && odp.id !== placedCustomer.odp_id;
+
+                                    return (
+                                        <li key={odp.id}>
+                                            <label className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${placedOdpId === odp.id ? 'border-primary bg-accent' : ''}`}>
+                                                <input type="radio" name="placed-odp" checked={placedOdpId === odp.id} onChange={() => setPlacedOdpId(odp.id)} />
+                                                <span className="flex-1">
+                                                    <span className="num text-xs text-muted-foreground">{odp.code}</span> · {odp.name}
+                                                    {odp.id === placedCustomer.odp_id && <span className="ml-2 text-xs text-muted-foreground">(ODP saat ini)</span>}
+                                                </span>
+                                                <span className="num text-xs text-muted-foreground">
+                                                    {full ? 'Penuh · ' : ''}
+                                                    {odp.customers_count}/{odp.total_ports} · {distance < 1000 ? `${Math.round(distance)} m` : `${(distance / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} km`}
+                                                </span>
+                                            </label>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </div>
+                )}
             </Modal>
 
             <Modal

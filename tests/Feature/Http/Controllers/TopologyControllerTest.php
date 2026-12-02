@@ -66,4 +66,35 @@ class TopologyControllerTest extends TestCase
 
         $this->actingAs($this->userWithRole('Teknisi'))->put("/topology/customers/{$customer->id}/location", ['latitude' => -7.3, 'longitude' => 112.8])->assertForbidden();
     }
+
+    public function test_placing_customer_can_also_assign_odp_and_clears_old_port(): void
+    {
+        $oldOdp = Odp::factory()->create();
+        $newOdp = Odp::factory()->create(['router_id' => $oldOdp->router_id]);
+        $customer = Customer::factory()->create(['router_id' => $oldOdp->router_id, 'odp_id' => $oldOdp->id, 'odp_port' => 3]);
+
+        $this->actingAs($this->admin())->put("/topology/customers/{$customer->id}/location", ['latitude' => -7.3, 'longitude' => 112.8, 'odp_id' => $newOdp->id])->assertRedirect();
+
+        $customer->refresh();
+        $this->assertSame($newOdp->id, $customer->odp_id);
+        $this->assertNull($customer->odp_port);
+    }
+
+    public function test_keeps_port_when_odp_is_unchanged(): void
+    {
+        $odp = Odp::factory()->create();
+        $customer = Customer::factory()->create(['router_id' => $odp->router_id, 'odp_id' => $odp->id, 'odp_port' => 3]);
+
+        $this->actingAs($this->admin())->put("/topology/customers/{$customer->id}/location", ['latitude' => -7.3, 'longitude' => 112.8, 'odp_id' => $odp->id])->assertRedirect();
+
+        $this->assertSame(3, $customer->fresh()->odp_port);
+    }
+
+    public function test_rejects_odp_from_another_router(): void
+    {
+        $customer = Customer::factory()->create();
+        $foreignOdp = Odp::factory()->create();
+
+        $this->actingAs($this->admin())->put("/topology/customers/{$customer->id}/location", ['latitude' => -7.3, 'longitude' => 112.8, 'odp_id' => $foreignOdp->id])->assertSessionHasErrors('odp_id');
+    }
 }

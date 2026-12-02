@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { Input } from '@/Components/ui/Field';
 
-export type CustomerOption = { id: number; customer_code: string; name: string };
+export type CustomerOption = { id: number; customer_code: string; name: string; router_id?: number; odp_id?: number | null };
 
 type Props = {
     value: CustomerOption | null;
