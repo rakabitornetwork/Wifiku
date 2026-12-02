@@ -19,7 +19,6 @@ import {
     TrendingUp,
     UserCog,
     Users,
-    UsersRound,
     Wallet,
     Wifi,
     WifiOff,
@@ -59,14 +58,13 @@ export const navigation: NavGroup[] = [
             { label: 'Pelanggan Terputus', href: '/customers/offline', icon: WifiOff, match: '/customers/offline', permission: 'customers.view' },
             { label: 'Paket Bandwidth', href: '/packages', icon: Package, match: '/packages', permission: 'packages.manage' },
             { label: 'Voucher Hotspot', href: '/hotspot/batches', icon: Wifi, match: '/hotspot', permission: 'vouchers.manage' },
-            { label: 'Member VPN', href: '/vpn/members', icon: UsersRound, match: '/vpn/members', permission: 'vpn.manage' },
         ],
     },
     {
         title: 'Network',
         items: [
             { label: 'Manajemen Router', href: '/routers', icon: Router, match: '/routers', permission: 'routers.manage' },
-            { label: 'VPN Tunnel', href: '/vpn', icon: ShieldCheck, match: '/vpn', exclude: ['/vpn/members'], permission: 'vpn.manage' },
+            { label: 'VPN Tunnel', href: '/vpn', icon: ShieldCheck, match: '/vpn', permission: 'vpn.manage' },
             { label: 'Monitoring OLT & TR-069', href: '/monitoring', icon: Activity, match: '/monitoring', permission: 'assets.manage' },
             { label: 'Inventaris ONT & Aset', href: '/assets', icon: Boxes, match: '/assets', permission: 'assets.manage' },
         ],
