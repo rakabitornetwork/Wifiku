@@ -15,10 +15,12 @@ type Props = {
 export function CustomerPicker({ value, onChange, status }: Props) {
     const [term, setTerm] = useState('');
     const [results, setResults] = useState<CustomerOption[]>([]);
+    const [notice, setNotice] = useState<string | null>(null);
 
     useEffect(() => {
         if (term.trim().length < 2) {
             setResults([]);
+            setNotice(null);
 
             return;
         }
@@ -30,9 +32,14 @@ export function CustomerPicker({ value, onChange, status }: Props) {
                     headers: { Accept: 'application/json' },
                     signal: controller.signal,
                 });
-                setResults(response.ok ? await response.json() : []);
-            } catch {
-                setResults([]);
+                const found: CustomerOption[] = response.ok ? await response.json() : [];
+                setResults(found);
+                setNotice(!response.ok ? 'Pencarian gagal dimuat. Muat ulang halaman lalu coba lagi.' : found.length === 0 ? 'Tidak ada pelanggan yang cocok.' : null);
+            } catch (error) {
+                if ((error as Error).name !== 'AbortError') {
+                    setResults([]);
+                    setNotice('Pencarian gagal dimuat. Muat ulang halaman lalu coba lagi.');
+                }
             }
         }, 250);
 
@@ -56,10 +63,10 @@ export function CustomerPicker({ value, onChange, status }: Props) {
     }
 
     return (
-        <div className="relative">
+        <div>
             <Input value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Ketik kode atau nama pelanggan..." />
             {results.length > 0 && (
-                <ul className="absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border bg-card p-1 shadow-lg">
+                <ul className="mt-1 max-h-56 w-full overflow-y-auto rounded-lg border bg-card p-1 shadow-lg">
                     {results.map((customer) => (
                         <li key={customer.id}>
                             <button
@@ -78,6 +85,7 @@ export function CustomerPicker({ value, onChange, status }: Props) {
                     ))}
                 </ul>
             )}
+            {notice && <p className="mt-1 text-xs text-muted-foreground">{notice}</p>}
         </div>
     );
 }
