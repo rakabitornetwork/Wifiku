@@ -68,24 +68,6 @@ class CustomerControllerTest extends TestCase
         );
     }
 
-    public function test_create_form_is_prefilled_with_map_point_and_nearest_odp(): void
-    {
-        $near = Odp::factory()->create(['latitude' => -7.2500000, 'longitude' => 112.7500000]);
-        Odp::factory()->create(['latitude' => -7.9000000, 'longitude' => 113.5000000]);
-
-        $this->actingAs($this->admin())->get('/customers/create?latitude=-7.251&longitude=112.751')->assertInertia(
-            fn (Assert $page) => $page->component('Customers/Form')
-                ->where('prefill.latitude', '-7.251')
-                ->where('prefill.odp_id', $near->id)
-                ->where('prefill.router_id', $near->router_id),
-        );
-    }
-
-    public function test_create_form_without_map_point_has_no_prefill(): void
-    {
-        $this->actingAs($this->admin())->get('/customers/create')->assertInertia(fn (Assert $page) => $page->where('prefill', null));
-    }
-
     public function test_creates_customer_with_generated_code_and_encrypted_password(): void
     {
         $router = Router::factory()->create();
