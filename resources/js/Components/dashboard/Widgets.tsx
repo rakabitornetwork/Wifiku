@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, CheckCircle2, ChevronRight, Megaphone, MessageSquareWarning, PhoneOff, Radio, Ticket, UserPlus, WifiOff, type LucideIcon } from 'lucide-react';
 
 import { Card, CardHeader } from '@/Components/ui/Card';
@@ -81,6 +81,35 @@ function ViewAll({ href, children }: { href: string; children: React.ReactNode }
 
 const monthLabel = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('id-ID', { month: 'short' });
 
+/** Nilai 0 → target dengan easing (untuk angka yang menyertai animasi lingkaran); langsung final bila reduced motion. */
+function useCountUp(target: number, duration = 900): number {
+    const [value, setValue] = useState(0);
+
+    useEffect(() => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            setValue(target);
+
+            return;
+        }
+
+        let frame = 0;
+        const start = performance.now();
+        const tick = (now: number) => {
+            const progress = Math.min(1, (now - start) / duration);
+            setValue(Math.round(target * (1 - Math.pow(1 - progress, 3))));
+
+            if (progress < 1) {
+                frame = requestAnimationFrame(tick);
+            }
+        };
+        frame = requestAnimationFrame(tick);
+
+        return () => cancelAnimationFrame(frame);
+    }, [target, duration]);
+
+    return value;
+}
+
 export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> }) {
     const max = Math.max(1, ...data.trend.flatMap((row) => [row.revenue, row.expenses]));
     const empty = data.trend.every((row) => row.revenue === 0 && row.expenses === 0);
@@ -146,10 +175,10 @@ export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> 
 
                         return (
                             <g key={row.month}>
-                                <rect x={x - barWidth - 2} y={y(row.revenue)} width={barWidth} height={Math.max(0, top + plot - y(row.revenue))} rx={5} className="fill-indigo-500">
+                                <rect x={x - barWidth - 2} y={y(row.revenue)} width={barWidth} height={Math.max(0, top + plot - y(row.revenue))} rx={5} className="animate-bar-grow fill-indigo-500" style={{ animationDelay: `${index * 90}ms` }}>
                                     <title>{`${monthLabel(row.month)}: pendapatan ${formatRupiah(row.revenue)}`}</title>
                                 </rect>
-                                <rect x={x + 2} y={y(row.expenses)} width={barWidth} height={Math.max(0, top + plot - y(row.expenses))} rx={5} className="fill-rose-400">
+                                <rect x={x + 2} y={y(row.expenses)} width={barWidth} height={Math.max(0, top + plot - y(row.expenses))} rx={5} className="animate-bar-grow fill-rose-400" style={{ animationDelay: `${index * 90 + 60}ms` }}>
                                     <title>{`${monthLabel(row.month)}: pengeluaran ${formatRupiah(row.expenses)}`}</title>
                                 </rect>
                                 <text x={x} y={H - 8} textAnchor="middle" className={cn('text-[12px]', index === data.trend.length - 1 ? 'fill-foreground font-semibold' : 'fill-muted-foreground')}>
@@ -180,6 +209,15 @@ export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> 
 export function CollectionWidget({ data }: { data: NonNullable<Widgets['collection']> }) {
     const radius = 54;
     const circumference = 2 * Math.PI * radius;
+    const [drawn, setDrawn] = useState(false);
+    const shownPercent = useCountUp(data.percent);
+
+    // Lingkaran mulai kosong lalu terisi setelah tampil, agar transisi stroke-dashoffset berjalan.
+    useEffect(() => {
+        const frame = requestAnimationFrame(() => setDrawn(true));
+
+        return () => cancelAnimationFrame(frame);
+    }, []);
     const tone = data.invoices === 0 ? 'stroke-muted-foreground/40' : data.percent >= 80 ? 'stroke-emerald-500' : data.percent >= 50 ? 'stroke-amber-500' : 'stroke-rose-500';
     const text = data.invoices === 0 ? 'text-muted-foreground' : data.percent >= 80 ? 'text-emerald-600 dark:text-emerald-400' : data.percent >= 50 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400';
 
@@ -190,10 +228,10 @@ export function CollectionWidget({ data }: { data: NonNullable<Widgets['collecti
                 <div className="relative size-40">
                     <svg viewBox="0 0 140 140" className="size-full -rotate-90" aria-hidden="true">
                         <circle cx="70" cy="70" r={radius} fill="none" strokeWidth="13" className="stroke-muted" />
-                        <circle cx="70" cy="70" r={radius} fill="none" strokeWidth="13" strokeLinecap="round" className={cn('transition-[stroke-dashoffset] duration-700', tone)} strokeDasharray={circumference} strokeDashoffset={circumference * (1 - Math.min(100, data.percent) / 100)} />
+                        <circle cx="70" cy="70" r={radius} fill="none" strokeWidth="13" strokeLinecap="round" className={cn('transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none', tone)} strokeDasharray={circumference} strokeDashoffset={circumference * (1 - (drawn ? Math.min(100, data.percent) : 0) / 100)} />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className={cn('num text-4xl font-semibold tracking-tight', text)}>{data.invoices === 0 ? '–' : `${data.percent}%`}</span>
+                        <span className={cn('num text-4xl font-semibold tracking-tight', text)}>{data.invoices === 0 ? '–' : `${shownPercent}%`}</span>
                         <span className="text-xs text-muted-foreground">tertagih</span>
                     </div>
                 </div>

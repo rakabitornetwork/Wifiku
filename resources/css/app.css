@@ -191,6 +191,28 @@
     }
 }
 
+/* Batang grafik tumbuh dari dasar; dipakai dengan animation-delay bergilir per batang. */
+@keyframes bar-grow {
+    from {
+        transform: scaleY(0);
+    }
+    to {
+        transform: scaleY(1);
+    }
+}
+
+@utility animate-bar-grow {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: bar-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-bar-grow {
+        animation: none;
+    }
+}
+
 @keyframes fade-in {
     from {
         opacity: 0;
