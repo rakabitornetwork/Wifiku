@@ -31,6 +31,9 @@ type Props = {
     onCustomerMove?: (customerId: number, latitude: number, longitude: number) => void;
 };
 
+/** Kunci localStorage untuk mengingat pilihan lapisan peta (Peta/Satelit). */
+const MAP_LAYER_KEY = 'topology.map-layer';
+
 type CableLine = { odpId: number; line: L.Polyline; hit: L.Polyline; odp: L.LatLngTuple; end: L.LatLngTuple; waypoints: L.LatLngTuple[] };
 
 /** Panjang jalur kabel (ODP, titik belok, pelanggan) dalam meter, dijumlah per ruas. */
@@ -175,10 +178,17 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
         }
 
         const instance = L.map(container.current, { center: [-2.5, 118], zoom: 5 });
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' });
+        // Citra satelit Esri: zoom asli sampai 18, di atasnya ubin diperbesar agar daerah tanpa citra detail tetap tampil.
+        const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
             maxZoom: 19,
-            attribution: '&copy; OpenStreetMap',
-        }).addTo(instance);
+            maxNativeZoom: 18,
+            attribution: 'Tiles &copy; Esri',
+        });
+        const savedLayer = window.localStorage.getItem(MAP_LAYER_KEY);
+        (savedLayer === 'satellite' ? satellite : street).addTo(instance);
+        L.control.layers({ Peta: street, Satelit: satellite }, undefined, { position: 'topright', collapsed: true }).addTo(instance);
+        instance.on('baselayerchange', (event: L.LayersControlEvent) => window.localStorage.setItem(MAP_LAYER_KEY, event.layer === satellite ? 'satellite' : 'street'));
         instance.on('click', (event: L.LeafletMouseEvent) => {
             if (pickRef.current.pickMode) {
                 pickRef.current.onPick(Number(event.latlng.lat.toFixed(7)), Number(event.latlng.lng.toFixed(7)));
