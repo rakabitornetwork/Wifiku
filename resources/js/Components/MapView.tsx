@@ -30,6 +30,19 @@ type Props = {
 
 type CableLine = { line: L.Polyline; odp: L.LatLngTuple; end: L.LatLngTuple; waypoints: L.LatLngTuple[] };
 
+/** Panjang jalur kabel (ODP, titik belok, pelanggan) dalam meter, dijumlah per ruas. */
+function pathLength(points: L.LatLngExpression[]): number {
+    return points.slice(1).reduce((total, point, index) => total + L.latLng(points[index]).distanceTo(L.latLng(point)), 0);
+}
+
+function formatDistance(meters: number): string {
+    return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} km`;
+}
+
+function refreshDistanceLabel(line: L.Polyline): void {
+    line.setTooltipContent(formatDistance(pathLength(line.getLatLngs() as L.LatLng[])));
+}
+
 function handleIcon(kind: 'vertex' | 'mid'): L.DivIcon {
     const size = kind === 'vertex' ? 14 : 10;
     const style = kind === 'vertex' ? 'background:#f59e0b;border:2px solid #fff' : 'background:#fff;border:2px solid #f59e0b;opacity:.85';
@@ -108,6 +121,7 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
         const fullPath = (): L.LatLngTuple[] => [entry.odp, ...entry.waypoints, entry.end];
         const commit = () => {
             entry.line.setLatLngs(fullPath());
+            refreshDistanceLabel(entry.line);
             save?.(id, entry.waypoints.length > 0 ? entry.waypoints.map(([lat, lng]) => [Number(lat.toFixed(7)), Number(lng.toFixed(7))]) : null);
             renderHandles();
         };
@@ -118,6 +132,7 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
             marker.on('drag', () => {
                 entry.waypoints[index] = tuple(marker.getLatLng());
                 entry.line.setLatLngs(fullPath());
+            refreshDistanceLabel(entry.line);
             });
             marker.on('dragend', commit);
             const remove = () => {
@@ -140,6 +155,7 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
                 const preview = [...entry.waypoints];
                 preview.splice(index, 0, tuple(marker.getLatLng()));
                 entry.line.setLatLngs([entry.odp, ...preview, entry.end]);
+                refreshDistanceLabel(entry.line);
             });
             marker.on('dragend', () => {
                 entry.waypoints.splice(index, 0, tuple(marker.getLatLng()));
@@ -230,6 +246,7 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
                     const waypoints: L.LatLngTuple[] = (customer.cable_path ?? []).map(([lat, lng]) => [Number(lat), Number(lng)]);
                     const line = L.polyline([odpPoint, ...waypoints, position], { color, weight: 1.5, opacity: 0.55, dashArray: '6 6', className: 'odp-link-line' }).addTo(group);
                     lines.current.set(customer.id, { line, odp: odpPoint, end: position, waypoints });
+                    line.bindTooltip(formatDistance(pathLength(line.getLatLngs() as L.LatLng[])), { permanent: true, direction: 'center', className: 'odp-link-label' });
 
                     // Garis tebal transparan sebagai area klik agar mudah dipilih di layar sentuh.
                     L.polyline([odpPoint, ...waypoints, position], { color, weight: 16, opacity: 0, className: 'odp-link-hit' })
