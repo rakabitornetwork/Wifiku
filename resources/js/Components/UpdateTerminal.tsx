@@ -66,6 +66,22 @@ function Prompt({ user, host }: { user: string; host: string }) {
     );
 }
 
+/** Keluaran tampil baris demi baris dengan jeda kecil (total dibatasi agar keluaran panjang tidak lambat). */
+function Output({ text, color, delay = 0 }: { text: string; color: string; delay?: number }) {
+    const lines = text.split('\n');
+    const step = Math.min(70, 1200 / lines.length);
+
+    return (
+        <>
+            {lines.map((line, index) => (
+                <p key={index} className="animate-terminal-line break-all whitespace-pre-wrap" style={{ color, animationDelay: `${delay + index * step}ms` }}>
+                    {line || ' '}
+                </p>
+            ))}
+        </>
+    );
+}
+
 type BlockProps = { step: TerminalStep; canStart: boolean; user: string; host: string; tick: number; onEntered: (key: string) => void };
 
 /**
@@ -109,6 +125,10 @@ function CommandBlock({ step, canStart, user, host, tick, onEntered }: BlockProp
         return null;
     }
 
+    // Baris status menunggu keluarannya selesai ditampilkan.
+    const outputLines = step.output ? step.output.split('\n').length : 0;
+    const doneDelay = outputLines ? Math.min(70, 1200 / outputLines) * outputLines + 80 : 0;
+
     return (
         <div>
             <p className="break-all">
@@ -123,10 +143,10 @@ function CommandBlock({ step, canStart, user, host, tick, onEntered }: BlockProp
                             {SPINNER[tick % SPINNER.length]} {step.label}
                         </p>
                     )}
-                    {step.output && <pre className="break-all whitespace-pre-wrap" style={{ color: palette.gray }}>{step.output}</pre>}
-                    {step.status === 'done' && <p style={{ color: palette.green }}>✓ {step.label}</p>}
-                    {step.status === 'skipped' && <p style={{ color: palette.gray }}>– {step.label} (dilewati)</p>}
-                    {step.status === 'failed' && <p style={{ color: palette.red }}>✗ {step.label} gagal</p>}
+                    {step.output && <Output text={step.output} color={palette.gray} />}
+                    {step.status === 'done' && <p className="animate-terminal-line" style={{ color: palette.green, animationDelay: `${doneDelay}ms` }}>✓ {step.label}</p>}
+                    {step.status === 'skipped' && <p className="animate-terminal-line" style={{ color: palette.gray }}>– {step.label} (dilewati)</p>}
+                    {step.status === 'failed' && <p className="animate-terminal-line" style={{ color: palette.red, animationDelay: `${doneDelay}ms` }}>✗ {step.label} gagal</p>}
                 </>
             )}
         </div>
@@ -191,7 +211,7 @@ export function UpdateTerminal({ open, status, steps, error, user, host, onClose
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Terminal pembaruan aplikasi" onClick={onClose}>
-            <div className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-xl rounded-b-md shadow-2xl ring-1 shadow-black/70 ring-black/50" onClick={(event) => event.stopPropagation()}>
+            <div className="animate-terminal-window flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-xl rounded-b-md shadow-2xl ring-1 shadow-black/70 ring-black/50" onClick={(event) => event.stopPropagation()}>
                 <div className="relative flex h-11 shrink-0 items-center bg-[#303030] px-2 text-white select-none">
                     <span className="flex size-8 items-center justify-center rounded-md text-white/80" aria-hidden>
                         <Plus className="size-4" />
@@ -219,8 +239,8 @@ export function UpdateTerminal({ open, status, steps, error, user, host, onClose
                         <CommandBlock key={step.key} step={step} canStart={index === 0 || Boolean(entered[visible[index - 1].key])} user={user} host={host} tick={tick} onEntered={onEntered} />
                     ))}
 
-                    {allEntered && error && <p className="break-words" style={{ color: palette.red }}>error: {error}</p>}
-                    {allEntered && status === 'succeeded' && <p style={{ color: palette.green }}>Pembaruan selesai. Halaman dimuat ulang otomatis…</p>}
+                    {allEntered && error && <p className="animate-terminal-line break-words" style={{ color: palette.red }}>error: {error}</p>}
+                    {allEntered && status === 'succeeded' && <p className="animate-terminal-line" style={{ color: palette.green }}>Pembaruan selesai. Halaman dimuat ulang otomatis…</p>}
 
                     {/* Selama perintah berjalan kursor menunggu di baris kosong; setelah selesai prompt baru muncul. */}
                     {allEntered && (
