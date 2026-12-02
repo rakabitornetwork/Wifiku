@@ -52,6 +52,10 @@ type BillingPreview = {
     due_date: string;
     prorated: boolean;
     suggested_installed_at: string | null;
+    monthly_price: number | null;
+    amount: number | null;
+    prorata_days: number | null;
+    period_days: number | null;
 };
 
 const str = (value: string | number | null | undefined): string => (value === null || value === undefined ? '' : String(value));
@@ -85,7 +89,7 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
     const availableOdps = useMemo(() => odps.filter((item) => item.router_id === routerId), [odps, routerId]);
 
     const [preview, setPreview] = useState<BillingPreview | null>(null);
-    const { installed_at: installedAt, billing_cycle: billingCycle, billing_day: billingDay, due_days: dueDays } = form.data;
+    const { installed_at: installedAt, billing_cycle: billingCycle, billing_day: billingDay, due_days: dueDays, package_id: packageId } = form.data;
 
     useEffect(() => {
         if (!installedAt || (billingCycle === 'fixed' && !billingDay)) {
@@ -96,6 +100,10 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
 
         const controller = new AbortController();
         const params = new URLSearchParams({ installed_at: installedAt, billing_cycle: billingCycle, billing_day: billingDay, due_days: dueDays || '0' });
+
+        if (packageId) {
+            params.set('package_id', packageId);
+        }
 
         if (customer) {
             params.set('customer_id', String(customer.id));
@@ -112,7 +120,7 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
             clearTimeout(timer);
             controller.abort();
         };
-    }, [installedAt, billingCycle, billingDay, dueDays, customer?.id]);
+    }, [installedAt, billingCycle, billingDay, dueDays, packageId, customer?.id]);
 
     const [picking, setPicking] = useState(false);
     const [addressFailed, setAddressFailed] = useState(false);
@@ -280,6 +288,24 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
                                     <p>
                                         Invoice berikutnya terbit <span className="num">{formatDate(preview.issue_date)}</span> untuk periode{' '}
                                         <span className="num">{formatDate(preview.period_start)} – {formatDate(preview.period_end)}</span>, jatuh tempo <span className="num">{formatDate(preview.due_date)}</span>.
+                                    </p>
+                                )}
+                                {preview.amount !== null && preview.monthly_price !== null && (
+                                    <p className="mt-2 border-t border-current/15 pt-2">
+                                        {preview.monthly_price <= 0 ? (
+                                            <>Paket ini Rp 0 sehingga tidak ditagih.</>
+                                        ) : (
+                                            <>
+                                                Perkiraan tagihan: <span className="num font-semibold text-foreground">{formatRupiah(preview.amount)}</span>
+                                                {preview.prorata_days !== null && preview.period_days !== null && (
+                                                    <>
+                                                        {' '}
+                                                        (prorata <span className="num">{preview.prorata_days}/{preview.period_days}</span> hari dari <span className="num">{formatRupiah(preview.monthly_price)}</span>)
+                                                    </>
+                                                )}
+                                                .
+                                            </>
+                                        )}
                                     </p>
                                 )}
                             </div>

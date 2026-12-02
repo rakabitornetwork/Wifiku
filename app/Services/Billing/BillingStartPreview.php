@@ -11,12 +11,18 @@ use Carbon\CarbonImmutable;
  */
 class BillingStartPreview
 {
-    public function __construct(private readonly InvoiceGeneratorService $generator) {}
+    public function __construct(
+        private readonly InvoiceGeneratorService $generator,
+        private readonly ProrataCalculator $prorata,
+    ) {}
 
     /**
-     * @return array{immediate: bool, postpaid: bool, issue_date: string, period_start: string, period_end: string, due_date: string, prorated: bool, suggested_installed_at: string|null}
+     * Bila $monthlyPrice diberikan, hasilnya memuat perkiraan nominal invoice (prorata bila layanan mulai di tengah siklus),
+     * dihitung dengan ProrataCalculator yang sama dengan penerbit invoice.
+     *
+     * @return array{immediate: bool, postpaid: bool, issue_date: string, period_start: string, period_end: string, due_date: string, prorated: bool, suggested_installed_at: string|null, monthly_price: int|null, amount: int|null, prorata_days: int|null, period_days: int|null}
      */
-    public function handle(CarbonImmutable $installedAt, int $billingDay, int $dueDays, ?Customer $customer, ?CarbonImmutable $today = null): array
+    public function handle(CarbonImmutable $installedAt, int $billingDay, int $dueDays, ?Customer $customer, ?CarbonImmutable $today = null, ?int $monthlyPrice = null): array
     {
         $today = ($today ?? CarbonImmutable::today())->startOfDay();
         $installedAt = $installedAt->startOfDay();
@@ -51,6 +57,9 @@ class BillingStartPreview
 
         $dueDate = $postpaid ? $issue->max($periodEnd->addDay())->addDays($dueDays) : $issue->addDays($dueDays);
 
+        $prorated = $serviceStart->greaterThan($cycleStart);
+        $estimate = $monthlyPrice === null ? null : $this->prorata->calculate($monthlyPrice, $serviceStart, $cycleStart, $periodEnd);
+
         return [
             'immediate' => $due,
             'postpaid' => $postpaid,
@@ -58,9 +67,13 @@ class BillingStartPreview
             'period_start' => $serviceStart->toDateString(),
             'period_end' => $periodEnd->toDateString(),
             'due_date' => $dueDate->toDateString(),
-            'prorated' => $serviceStart->greaterThan($cycleStart),
+            'prorated' => $prorated,
             // Awal penagihan terdekat yang membuat invoice pertama menunggu siklus berikutnya (hanya saat terbit seketika).
             'suggested_installed_at' => $due && $postpaid && $lastBilled === null ? $cycleEnd->addDay()->toDateString() : null,
+            'monthly_price' => $monthlyPrice,
+            'amount' => $monthlyPrice === null ? null : ($prorated ? $estimate['amount'] : $monthlyPrice),
+            'prorata_days' => $prorated ? $estimate['days'] : null,
+            'period_days' => $prorated ? $estimate['period_days'] : null,
         ];
     }
 }
