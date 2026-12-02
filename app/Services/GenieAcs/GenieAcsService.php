@@ -2,6 +2,7 @@
 
 namespace App\Services\GenieAcs;
 
+use App\Enums\WifiUpdateResult;
 use App\Models\Asset;
 use App\Services\Settings\SettingService;
 use Carbon\CarbonImmutable;
@@ -233,22 +234,27 @@ class GenieAcsService
     }
 
     /**
-     * Ubah SSID dan password Wi-Fi. Mengembalikan true bila langsung diterapkan,
-     * false bila perangkat sedang offline dan tugas diantrekan GenieACS sampai ONT inform berikutnya.
+     * Ubah SSID dan password Wi-Fi. Applied bila langsung diterapkan; Queued bila ONT tidak terjangkau
+     * dan tugas diantrekan GenieACS sampai ONT inform berikutnya; Unconfirmed bila GenieACS sudah menerima
+     * tugas tetapi tidak membalas sebelum batas waktu (sesi TR-069 ONT sibuk).
      */
-    public function updateWifi(Asset $asset, string $ssid, string $password): bool
+    public function updateWifi(Asset $asset, string $ssid, string $password): WifiUpdateResult
     {
-        $response = $this->send(fn (PendingRequest $http) => $http
-            ->withQueryParameters(['connection_request' => '', 'timeout' => 3000])
-            ->post('/devices/'.rawurlencode($this->deviceId($asset)).'/tasks', [
-                'name' => 'setParameterValues',
-                'parameterValues' => [
-                    [$this->settings->get('genieacs', 'ssid_path'), $ssid, 'xsd:string'],
-                    [$this->settings->get('genieacs', 'wifi_password_path'), $password, 'xsd:string'],
-                ],
-            ]));
+        try {
+            $response = $this->send(fn (PendingRequest $http) => $http
+                ->withQueryParameters(['connection_request' => '', 'timeout' => 3000])
+                ->post('/devices/'.rawurlencode($this->deviceId($asset)).'/tasks', [
+                    'name' => 'setParameterValues',
+                    'parameterValues' => [
+                        [$this->settings->get('genieacs', 'ssid_path'), $ssid, 'xsd:string'],
+                        [$this->settings->get('genieacs', 'wifi_password_path'), $password, 'xsd:string'],
+                    ],
+                ]));
+        } catch (GenieAcsTimeoutException) {
+            return WifiUpdateResult::Unconfirmed;
+        }
 
-        return $response->status() === 200;
+        return $response->status() === 200 ? WifiUpdateResult::Applied : WifiUpdateResult::Queued;
     }
 
     /**
@@ -275,6 +281,10 @@ class GenieAcsService
         try {
             $response = $request($http);
         } catch (ConnectionException $exception) {
+            if (str_contains($exception->getMessage(), 'Operation timed out')) {
+                throw new GenieAcsTimeoutException("GenieACS tidak membalas dalam batas waktu: {$exception->getMessage()}", previous: $exception);
+            }
+
             throw new GenieAcsException("Tidak dapat menghubungi GenieACS: {$exception->getMessage()}", previous: $exception);
         }
 

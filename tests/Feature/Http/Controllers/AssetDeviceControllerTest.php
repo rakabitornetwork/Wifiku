@@ -8,6 +8,7 @@ use App\Models\Asset;
 use App\Models\Customer;
 use App\Services\Settings\SettingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\CreatesUsers;
 use Tests\TestCase;
@@ -62,6 +63,19 @@ class AssetDeviceControllerTest extends TestCase
         $this->actingAs($this->admin())->post("/assets/{$asset->id}/wifi", ['ssid' => 'Rumah', 'password' => 'password123'])->assertSessionDoesntHaveErrors();
 
         Http::assertSentCount(1);
+    }
+
+    public function test_change_wifi_timeout_is_reported_as_sent_not_as_a_failure(): void
+    {
+        $asset = $this->installedOnt();
+        Http::fake(fn () => throw new ConnectionException('cURL error 28: Operation timed out after 10001 milliseconds with 0 bytes received'));
+
+        $this->actingAs($this->admin())->post("/assets/{$asset->id}/wifi", ['ssid' => 'Rumah', 'password' => 'password123'])
+            ->assertRedirect();
+
+        $toast = session('inertia.flash_data')['toast'] ?? null;
+        $this->assertSame('success', $toast['type'] ?? null);
+        $this->assertStringContainsString('belum mengonfirmasi', $toast['message']);
     }
 
     public function test_only_installed_onts_can_be_managed(): void

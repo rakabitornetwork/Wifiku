@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Asset\ImportGenieAcsDevices;
 use App\Enums\AssetStatus;
 use App\Enums\AssetType;
+use App\Enums\WifiUpdateResult;
 use App\Models\Asset;
 use App\Services\GenieAcs\GenieAcsException;
 use App\Services\GenieAcs\GenieAcsService;
@@ -89,16 +90,18 @@ class AssetDeviceController extends Controller
         ]);
 
         try {
-            $applied = $genieAcs->updateWifi($asset, $validated['ssid'], $validated['password']);
+            $result = $genieAcs->updateWifi($asset, $validated['ssid'], $validated['password']);
         } catch (GenieAcsException $exception) {
             Toast::error($exception->getMessage());
 
             return back();
         }
 
-        Toast::success($applied
-            ? 'SSID dan password Wi-Fi berhasil diubah.'
-            : 'ONT sedang offline; perubahan Wi-Fi akan diterapkan saat ONT terhubung kembali.');
+        Toast::success(match ($result) {
+            WifiUpdateResult::Applied => 'SSID dan password Wi-Fi berhasil diubah.',
+            WifiUpdateResult::Queued => 'ONT sedang offline; perubahan Wi-Fi akan diterapkan saat ONT terhubung kembali.',
+            WifiUpdateResult::Unconfirmed => 'Perintah sudah dikirim ke GenieACS, tetapi ONT belum mengonfirmasi karena sesi TR-069 sedang sibuk. Perubahan biasanya terterapkan dalam 1-2 menit; cek lagi lewat detail Wi-Fi.',
+        });
 
         return back();
     }

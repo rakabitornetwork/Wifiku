@@ -4,6 +4,7 @@ namespace App\Services\Chat;
 
 use App\Enums\CustomerStatus;
 use App\Enums\InvoiceStatus;
+use App\Enums\WifiUpdateResult;
 use App\Models\ChatSession;
 use App\Models\Customer;
 use App\Models\Invoice;
@@ -565,7 +566,7 @@ class ChatBot
         }
 
         try {
-            $applied = $this->genieAcs->updateWifi($asset, $payload['ssid'], $payload['password']);
+            $result = $this->genieAcs->updateWifi($asset, $payload['ssid'], $payload['password']);
         } catch (GenieAcsException $exception) {
             Log::warning('Pelanggan gagal mengganti WiFi lewat chat.', ['customer_id' => $customer->id, 'error' => $exception->getMessage()]);
 
@@ -574,9 +575,11 @@ class ChatBot
 
         activity('Portal Pelanggan')->performedOn($customer)->withProperties(['ssid' => $payload['ssid'], 'channel' => $channel])->log("Pelanggan mengganti SSID dan password WiFi lewat {$channel}");
 
-        return [new ChatReply($applied
-            ? "✅ WiFi diperbarui!\nSambungkan lagi perangkat Anda ke \"{$payload['ssid']}\" dengan password baru."
-            : '⏳ ONU sedang tidak terhubung. Pengaturan baru diterapkan otomatis saat ONU online kembali.', [[['label' => '📋 Menu', 'data' => 'menu']]])];
+        return [new ChatReply(match ($result) {
+            WifiUpdateResult::Applied => "✅ WiFi diperbarui!\nSambungkan lagi perangkat Anda ke \"{$payload['ssid']}\" dengan password baru.",
+            WifiUpdateResult::Queued => '⏳ ONU sedang tidak terhubung. Pengaturan baru diterapkan otomatis saat ONU online kembali.',
+            WifiUpdateResult::Unconfirmed => "⏳ Pengaturan WiFi sudah dikirim ke ONU yang sedang sibuk. Biasanya terterapkan dalam 1-2 menit; sambungkan ke \"{$payload['ssid']}\" dengan password baru bila WiFi sempat terputus.",
+        }, [[['label' => '📋 Menu', 'data' => 'menu']]])];
     }
 
     // ───────────────────────────── Pratinjau untuk admin ─────────────────────────────

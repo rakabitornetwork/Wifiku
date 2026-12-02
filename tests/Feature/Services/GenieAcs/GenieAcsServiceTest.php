@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Services\GenieAcs;
 
+use App\Enums\WifiUpdateResult;
 use App\Models\Asset;
 use App\Services\GenieAcs\GenieAcsException;
 use App\Services\GenieAcs\GenieAcsService;
 use App\Services\Settings\SettingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -80,7 +82,7 @@ class GenieAcsServiceTest extends TestCase
         Http::fake(['*' => Http::response([], 200)]);
         $asset = Asset::factory()->create(['genieacs_device_id' => 'ZTE-F609/ZTEG123']);
 
-        $this->assertTrue($this->service()->updateWifi($asset, 'Rumah Budi', 'password123'));
+        $this->assertSame(WifiUpdateResult::Applied, $this->service()->updateWifi($asset, 'Rumah Budi', 'password123'));
 
         Http::assertSent(fn (Request $request) => str_starts_with($request->url(), 'http://acs.local:7557/devices/ZTE-F609%2FZTEG123/tasks?connection_request')
             && $request['name'] === 'setParameterValues'
@@ -95,7 +97,25 @@ class GenieAcsServiceTest extends TestCase
         $this->configure();
         Http::fake(['*' => Http::response([], 202)]);
 
-        $this->assertFalse($this->service()->updateWifi(Asset::factory()->create(['genieacs_device_id' => 'dev-1']), 'X', 'password123'));
+        $this->assertSame(WifiUpdateResult::Queued, $this->service()->updateWifi(Asset::factory()->create(['genieacs_device_id' => 'dev-1']), 'X', 'password123'));
+    }
+
+    public function test_update_wifi_is_unconfirmed_when_acs_accepts_but_does_not_reply_in_time(): void
+    {
+        $this->configure();
+        Http::fake(fn () => throw new ConnectionException('cURL error 28: Operation timed out after 10001 milliseconds with 0 bytes received'));
+
+        $this->assertSame(WifiUpdateResult::Unconfirmed, $this->service()->updateWifi(Asset::factory()->create(['genieacs_device_id' => 'dev-1']), 'X', 'password123'));
+    }
+
+    public function test_update_wifi_still_fails_when_acs_cannot_be_connected_to(): void
+    {
+        $this->configure();
+        Http::fake(fn () => throw new ConnectionException('cURL error 7: Failed to connect to 127.0.0.1 port 7557'));
+
+        $this->expectException(GenieAcsException::class);
+
+        $this->service()->updateWifi(Asset::factory()->create(['genieacs_device_id' => 'dev-1']), 'X', 'password123');
     }
 
     public function test_unconfigured_or_unreachable_acs_raises_exception(): void

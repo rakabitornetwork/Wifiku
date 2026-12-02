@@ -6,6 +6,7 @@ use App\Actions\Payment\CreateOnlinePayment;
 use App\Drivers\Payment\Exceptions\PaymentGatewayException;
 use App\Enums\CustomerStatus;
 use App\Enums\InvoiceStatus;
+use App\Enums\WifiUpdateResult;
 use App\Http\Middleware\EnsureCustomerPortalSession;
 use App\Models\Customer;
 use App\Models\CustomerUsage;
@@ -150,7 +151,7 @@ class CustomerPortalController extends Controller
         }
 
         try {
-            $applied = $genieAcs->updateWifi($asset, $data['ssid'], $data['password']);
+            $result = $genieAcs->updateWifi($asset, $data['ssid'], $data['password']);
         } catch (GenieAcsException $exception) {
             Log::warning('Pelanggan gagal mengganti WiFi lewat portal.', ['customer_id' => $customer->id, 'error' => $exception->getMessage()]);
             Toast::error('Pengaturan WiFi belum bisa dikirim ke ONU. Coba lagi beberapa saat lagi atau hubungi CS.');
@@ -160,9 +161,11 @@ class CustomerPortalController extends Controller
 
         activity('Portal Pelanggan')->performedOn($customer)->withProperties(['ssid' => $data['ssid']])->log('Pelanggan mengganti SSID dan password WiFi');
 
-        Toast::success($applied
-            ? 'WiFi diperbarui. Perangkat Anda akan terputus sebentar; sambungkan lagi dengan nama dan password baru.'
-            : 'ONU sedang tidak terhubung. Pengaturan baru diterapkan otomatis saat ONU online kembali.');
+        Toast::success(match ($result) {
+            WifiUpdateResult::Applied => 'WiFi diperbarui. Perangkat Anda akan terputus sebentar; sambungkan lagi dengan nama dan password baru.',
+            WifiUpdateResult::Queued => 'ONU sedang tidak terhubung. Pengaturan baru diterapkan otomatis saat ONU online kembali.',
+            WifiUpdateResult::Unconfirmed => 'Pengaturan WiFi sudah dikirim ke ONU yang sedang sibuk. Perubahan biasanya terterapkan dalam 1-2 menit; sambungkan ulang dengan nama dan password baru bila WiFi sempat terputus.',
+        });
 
         return back();
     }

@@ -18,10 +18,12 @@ use App\Services\Chat\ChatMessage;
 use App\Services\Chat\ChatReply;
 use App\Services\Settings\SettingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\CreatesUsers;
@@ -146,6 +148,28 @@ class ChatBotTest extends TestCase
         $this->assertStringContainsString('WifiRumah', $status);
         $this->assertStringNotContainsString('sandi-lama-123', $status);
         $this->assertStringContainsString('iPhone-Budi · 192.168.1.5', $devices);
+    }
+
+    public function test_wifi_flow_does_not_claim_success_when_the_onu_is_offline_or_busy(): void
+    {
+        $customer = $this->customer();
+        $this->ont($customer);
+
+        foreach ([
+            'offline' => [fn () => Http::response([], 202), 'ONU sedang tidak terhubung'],
+            'busy' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out after 10001 milliseconds with 0 bytes received'), 'sedang sibuk'],
+        ] as [$respond, $expected]) {
+            Http::fake(['acs.local:7557/*' => $respond]);
+            $this->say('wifi');
+            $this->say('1');
+            $this->say('Rumah Baru');
+            $this->say('rahasia-baru-99');
+            $reply = $this->say('ya');
+
+            $this->assertStringContainsString($expected, $reply);
+            $this->assertStringNotContainsString('✅ WiFi diperbarui', $reply);
+            RateLimiter::clear("chat-wifi:{$customer->id}");
+        }
     }
 
     public function test_wifi_flow_asks_for_confirmation_and_only_then_changes_the_onu(): void
