@@ -6,6 +6,7 @@ use App\Enums\CustomerStatus;
 use App\Enums\OutageStatus;
 use App\Http\Requests\UpdateCableRouteRequest;
 use App\Http\Requests\UpdateCustomerLocationRequest;
+use App\Http\Requests\UpdateOdpLocationRequest;
 use App\Models\Customer;
 use App\Models\Odp;
 use App\Models\Router;
@@ -44,6 +45,19 @@ class TopologyController extends Controller
             ->all();
 
         $customer->update(['cable_path' => $path === [] ? null : $path]);
+
+        return back();
+    }
+
+    /**
+     * Simpan titik ODP yang digeser pada peta.
+     */
+    public function updateOdpLocation(UpdateOdpLocationRequest $request, Odp $odp): RedirectResponse
+    {
+        $odp->update([
+            'latitude' => round((float) $request->validated('latitude'), 7),
+            'longitude' => round((float) $request->validated('longitude'), 7),
+        ]);
 
         return back();
     }

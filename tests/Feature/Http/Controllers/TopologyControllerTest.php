@@ -97,4 +97,22 @@ class TopologyControllerTest extends TestCase
 
         $this->actingAs($this->admin())->put("/topology/customers/{$customer->id}/location", ['latitude' => -7.3, 'longitude' => 112.8, 'odp_id' => $foreignOdp->id])->assertSessionHasErrors('odp_id');
     }
+
+    public function test_moves_odp_location_from_the_map(): void
+    {
+        $odp = Odp::factory()->create(['latitude' => -7.25, 'longitude' => 112.75]);
+
+        $this->actingAs($this->admin())->put("/topology/odps/{$odp->id}/location", ['latitude' => -7.2612345, 'longitude' => 112.7712345])->assertRedirect();
+
+        $odp->refresh();
+        $this->assertEquals(-7.2612345, (float) $odp->latitude);
+        $this->assertEquals(112.7712345, (float) $odp->longitude);
+    }
+
+    public function test_technician_cannot_move_odp_location(): void
+    {
+        $odp = Odp::factory()->create(['latitude' => -7.25, 'longitude' => 112.75]);
+
+        $this->actingAs($this->userWithRole('Teknisi'))->put("/topology/odps/{$odp->id}/location", ['latitude' => -7.3, 'longitude' => 112.8])->assertForbidden();
+    }
 }

@@ -40,6 +40,10 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
         router.put(`/topology/customers/${customerId}/cable-route`, { path }, { preserveScroll: true, preserveState: true, only: ['customers'] });
     };
 
+    const saveOdpLocation = (odpId: number, latitude: number, longitude: number) => {
+        router.put(`/topology/odps/${odpId}/location`, { latitude, longitude }, { preserveScroll: true, preserveState: true, only: ['odps'] });
+    };
+
     const saveCustomerLocation = (customerId: number, latitude: number, longitude: number) => {
         router.put(`/topology/customers/${customerId}/location`, { latitude, longitude }, { preserveScroll: true, preserveState: true, only: ['customers'] });
     };
@@ -189,7 +193,7 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
                             <Route className="size-4 shrink-0" />
                             {selectedCustomer
                                 ? `${selectedCustomer.name}: seret titik tengah (putih) untuk membelokkan kabel, seret titik oranye untuk menggeser, klik dua kali untuk menghapus.`
-                                : 'Klik sebuah garis kabel untuk mengatur jalurnya, atau seret titik pelanggan untuk memindahkan lokasinya.'}
+                                : 'Klik sebuah garis kabel untuk mengatur jalurnya, atau seret titik pelanggan atau ODP untuk memindahkan lokasinya.'}
                         </span>
                         {selectedCustomer && (
                             <span className="flex gap-2">
@@ -217,6 +221,7 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
                     onSelectCustomer={setSelectedId}
                     onCableChange={saveCable}
                     onCustomerMove={saveCustomerLocation}
+                    onOdpMove={saveOdpLocation}
                     onPlaceCustomer={canManage ? (latitude, longitude) => setPlacing({ latitude, longitude }) : undefined}
                 />
             </Card>

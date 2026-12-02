@@ -27,10 +27,11 @@ type Props = {
     onSelectCustomer?: (id: number | null) => void;
     onCableChange?: (customerId: number, path: [number, number][] | null) => void;
     onPlaceCustomer?: (latitude: number, longitude: number) => void;
+    onOdpMove?: (odpId: number, latitude: number, longitude: number) => void;
     onCustomerMove?: (customerId: number, latitude: number, longitude: number) => void;
 };
 
-type CableLine = { line: L.Polyline; hit: L.Polyline; odp: L.LatLngTuple; end: L.LatLngTuple; waypoints: L.LatLngTuple[] };
+type CableLine = { odpId: number; line: L.Polyline; hit: L.Polyline; odp: L.LatLngTuple; end: L.LatLngTuple; waypoints: L.LatLngTuple[] };
 
 /** Panjang jalur kabel (ODP, titik belok, pelanggan) dalam meter, dijumlah per ruas. */
 function pathLength(points: L.LatLngExpression[]): number {
@@ -97,7 +98,7 @@ function odpColor(odp: MapOdp): string {
 
 const statusColor: Record<string, string> = { active: '#6366f1', isolated: '#ef4444', inactive: '#94a3b8' };
 
-export function MapView({ odps, customers, showCustomers, showLines, pickMode, onPick, editLines = false, selectedCustomerId = null, onSelectCustomer, onCableChange, onCustomerMove, onPlaceCustomer }: Props) {
+export function MapView({ odps, customers, showCustomers, showLines, pickMode, onPick, editLines = false, selectedCustomerId = null, onSelectCustomer, onCableChange, onCustomerMove, onOdpMove, onPlaceCustomer }: Props) {
     const container = useRef<HTMLDivElement>(null);
     const map = useRef<L.Map | null>(null);
     const layer = useRef<L.LayerGroup | null>(null);
@@ -107,8 +108,9 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
     const handles = useRef<L.LayerGroup | null>(null);
     const lines = useRef(new Map<number, CableLine>());
     const customerMarkers = useRef(new Map<number, L.Marker>());
-    const editRef = useRef({ editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove, onPlaceCustomer });
-    editRef.current = { editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove, onPlaceCustomer };
+    const odpMarkers = useRef(new Map<number, L.Marker>());
+    const editRef = useRef({ editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove, onOdpMove, onPlaceCustomer });
+    editRef.current = { editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove, onOdpMove, onPlaceCustomer };
 
     /** Gambar ulang pegangan titik belok untuk garis yang sedang dipilih. */
     const renderHandles = () => {
@@ -231,6 +233,7 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
         group.clearLayers();
         lines.current.clear();
         customerMarkers.current.clear();
+        odpMarkers.current.clear();
         const points: L.LatLngExpression[] = [];
         const odpPosition = new Map<number, L.LatLngTuple>();
 
@@ -243,7 +246,9 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
             odpPosition.set(odp.id, position);
             points.push(position);
 
-            L.marker(position, {
+            const odpMarker = L.marker(position, {
+                draggable: editRef.current.editLines,
+                zIndexOffset: 600,
                 icon: L.divIcon({
                     className: '',
                     iconSize: [22, 22],
@@ -253,6 +258,27 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
             })
                 .bindPopup(popup(`${odp.code} · ${odp.name}`, [`Port terpakai: ${odp.customers_count}/${odp.total_ports}`, odp.open_outages_count > 0 ? 'Sedang ada gangguan' : 'Normal']))
                 .addTo(group);
+            odpMarkers.current.set(odp.id, odpMarker);
+
+            odpMarker.on('drag', () => {
+                const moved = odpMarker.getLatLng();
+
+                // Semua garis kabel yang berpangkal di ODP ini ikut bergerak.
+                for (const entry of lines.current.values()) {
+                    if (entry.odpId === odp.id) {
+                        entry.odp = [moved.lat, moved.lng];
+                        const path: L.LatLngTuple[] = [entry.odp, ...entry.waypoints, entry.end];
+                        entry.line.setLatLngs(path);
+                        entry.hit.setLatLngs(path);
+                        refreshDistanceLabel(entry.line);
+                    }
+                }
+            });
+            odpMarker.on('dragend', () => {
+                const moved = odpMarker.getLatLng();
+                editRef.current.onOdpMove?.(odp.id, Number(moved.lat.toFixed(7)), Number(moved.lng.toFixed(7)));
+                renderHandles();
+            });
         }
 
         if (showCustomers) {
@@ -289,7 +315,7 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
                     const waypoints: L.LatLngTuple[] = (customer.cable_path ?? []).map(([lat, lng]) => [Number(lat), Number(lng)]);
                     const line = L.polyline([odpPoint, ...waypoints, position], { color, weight: 1.5, opacity: 0.55, dashArray: '6 6', className: 'odp-link-line' }).addTo(group);
                     // `hit` diisi setelah garis area klik dibuat di bawah.
-                    const entry: CableLine = { line, hit: line, odp: odpPoint, end: position, waypoints };
+                    const entry: CableLine = { odpId: customer.odp_id as number, line, hit: line, odp: odpPoint, end: position, waypoints };
                     lines.current.set(customer.id, entry);
                     line.bindTooltip(formatDistance(pathLength(line.getLatLngs() as L.LatLng[])), { permanent: true, direction: 'center', className: 'odp-link-label' });
 
@@ -317,7 +343,7 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
     useEffect(() => {
         renderHandles();
 
-        for (const marker of customerMarkers.current.values()) {
+        for (const marker of [...customerMarkers.current.values(), ...odpMarkers.current.values()]) {
             if (editLines) {
                 marker.dragging?.enable();
             } else {
