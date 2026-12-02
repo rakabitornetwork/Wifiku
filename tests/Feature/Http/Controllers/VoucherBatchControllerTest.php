@@ -119,6 +119,18 @@ class VoucherBatchControllerTest extends TestCase
         );
     }
 
+    public function test_print_page_only_includes_unused_vouchers(): void
+    {
+        $batch = VoucherBatch::factory()->create();
+        Voucher::factory()->count(2)->for($batch)->create(['status' => VoucherStatus::Unused]);
+        Voucher::factory()->for($batch)->create(['status' => VoucherStatus::Active]);
+        Voucher::factory()->for($batch)->create(['status' => VoucherStatus::Expired]);
+
+        $this->actingAs($this->admin())->get("/hotspot/batches/{$batch->id}/print")->assertInertia(
+            fn (Assert $page) => $page->has('vouchers', 2),
+        );
+    }
+
     public function test_print_page_prefers_router_login_url_over_global_setting(): void
     {
         $batch = VoucherBatch::factory()->create();

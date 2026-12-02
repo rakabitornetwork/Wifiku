@@ -164,7 +164,7 @@ class VoucherBatchController extends Controller
     }
 
     /**
-     * Halaman cetak mandiri (tanpa sidebar): A4 grid atau thermal 58/80 mm dengan QR auto-login.
+     * Halaman cetak mandiri (tanpa sidebar), hanya voucher berstatus Belum dipakai: A4 grid atau thermal 58/80 mm dengan QR auto-login.
      */
     public function print(VoucherBatch $batch, SettingService $settings): Response
     {
@@ -179,7 +179,7 @@ class VoucherBatchController extends Controller
                 ? ['label' => 'Agen', 'name' => $batch->reseller->name, 'phone' => $batch->reseller->phone]
                 : ['label' => 'CS', 'name' => null, 'phone' => $settings->get('company', 'cs_whatsapp')],
             'loginUrl' => $this->loginUrlFor($batch) ?? $batch->router->hotspot_login_url ?: ($settings->get('hotspot', 'login_url') ?: null),
-            'vouchers' => $batch->vouchers()->orderBy('id')->get(['id', 'code', 'password']),
+            'vouchers' => $batch->vouchers()->where('status', VoucherStatus::Unused)->orderBy('id')->get(['id', 'code', 'password']),
         ]);
     }
 

@@ -145,6 +145,7 @@ export default function BatchShow({ batch, stats, vouchers, status }: Props) {
                 </Card>
                 <Card className="p-5">
                     <div className="mb-3 text-sm font-medium">Cetak voucher</div>
+                    <p className="mb-3 text-xs text-muted-foreground">Hanya voucher berstatus Belum dipakai ({stats.unused ?? 0}) yang dicetak.</p>
                     <div className="flex flex-col gap-2">
                         {printLayouts.map((item) => (
                             <a
