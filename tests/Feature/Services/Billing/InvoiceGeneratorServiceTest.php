@@ -3,6 +3,7 @@
 namespace Tests\Feature\Services\Billing;
 
 use App\Enums\BillingCycle;
+use App\Enums\BillingMode;
 use App\Enums\CustomerStatus;
 use App\Enums\InvoiceItemType;
 use App\Enums\WhatsappMessageType;
@@ -348,5 +349,30 @@ class InvoiceGeneratorServiceTest extends TestCase
         $this->assertStringContainsString('Tunggakan sebelumnya: Rp 200.000 (1 tagihan)', $next);
         $this->assertStringContainsString('Tagihan berikutnya terbit 01/01/2027', $next);
         $this->assertStringNotContainsString('prorata', $next);
+    }
+
+    public function test_customer_billing_mode_overrides_the_system_mode(): void
+    {
+        // Sistem bayar di muka, tetapi pelanggan ini bayar di akhir: pada 2 Des yang ditagih adalah siklus yang baru selesai.
+        $this->setBillingMode('prepaid');
+        $postpaid = $this->customer(['billing_mode' => BillingMode::Postpaid, 'billing_day' => 1, 'installed_at' => '2026-01-10']);
+        $follower = $this->customer(['billing_mode' => null, 'billing_day' => 1, 'installed_at' => '2026-01-10']);
+
+        $today = CarbonImmutable::parse('2026-12-02');
+        $this->assertSame('2026-11-30', $this->generator()->billableCycle(1, $today, $postpaid->billing_mode)[1]->toDateString());
+        $this->assertSame('2026-12-31', $this->generator()->billableCycle(1, $today, $follower->billing_mode)[1]->toDateString());
+
+        $this->assertSame('2026-11-30', $this->generator()->generateFor($postpaid, $today)->period_end->toDateString());
+        $this->assertSame('2026-12-31', $this->generator()->generateFor($follower, $today)->period_end->toDateString());
+    }
+
+    public function test_prepaid_customer_follows_a_postpaid_system(): void
+    {
+        $this->setBillingMode('postpaid');
+        $customer = $this->customer(['billing_mode' => BillingMode::Prepaid, 'billing_day' => 1, 'installed_at' => '2026-01-10']);
+
+        $invoice = $this->generator()->generateFor($customer, CarbonImmutable::parse('2026-12-02'));
+
+        $this->assertSame('2026-12-31', $invoice->period_end->toDateString());
     }
 }

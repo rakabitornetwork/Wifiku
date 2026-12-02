@@ -30,24 +30,29 @@ class GenerateMonthlyInvoicesJob implements ShouldQueue
     /**
      * Execute the job.
      *
-     * Bayar di muka: pelanggan tanpa invoice yang berakhir pada/setelah hari ini. Bayar di akhir: pelanggan yang
-     * periode sebelumnya (yang baru selesai) belum ditagih dan layanannya sudah berjalan selama periode itu.
+     * Mode mengikuti pelanggan (atau pengaturan sistem bila kosong). Bayar di muka: pelanggan tanpa invoice yang berakhir
+     * pada/setelah hari ini. Bayar di akhir: pelanggan yang periode sebelumnya (yang baru selesai) belum ditagih dan layanannya sudah berjalan selama periode itu.
      */
     public function handle(): void
     {
         $today = CarbonImmutable::today();
         $generator = app(InvoiceGeneratorService::class);
-        $postpaid = $generator->isPostpaid();
 
         Customer::query()
             ->whereIn('status', [CustomerStatus::Active, CustomerStatus::Isolated])
             ->where('installed_at', '<=', $today)
             ->whereHas('package', fn ($query) => $query->withTrashed()->where('price', '>', 0))
-            ->when(! $postpaid, fn ($query) => $query->whereDoesntHave('invoices', fn ($invoices) => $invoices->where('period_end', '>=', $today)))
-            ->when($postpaid, fn ($query) => $query->withMax('invoices', 'period_end'))
-            ->chunkById(200, function (Collection $customers) use ($today, $generator, $postpaid): void {
+            ->withMax('invoices', 'period_end')
+            ->chunkById(200, function (Collection $customers) use ($today, $generator): void {
                 foreach ($customers as $customer) {
-                    if ($postpaid && ! $this->isDue($generator, $customer, $today)) {
+                    $lastBilled = $customer->invoices_max_period_end;
+
+                    if ($generator->isPostpaid($customer->billing_mode)) {
+                        if (! $this->isDue($generator, $customer, $today)) {
+                            continue;
+                        }
+                    } elseif ($lastBilled !== null && CarbonImmutable::parse($lastBilled)->startOfDay()->greaterThanOrEqualTo($today)) {
+                        // Bayar di muka: siklus berjalan sudah punya invoice.
                         continue;
                     }
 
@@ -61,7 +66,7 @@ class GenerateMonthlyInvoicesJob implements ShouldQueue
      */
     private function isDue(InvoiceGeneratorService $generator, Customer $customer, CarbonImmutable $today): bool
     {
-        [, $cycleEnd] = $generator->billableCycle($customer->billing_day, $today);
+        [, $cycleEnd] = $generator->billableCycle($customer->billing_day, $today, $customer->billing_mode);
 
         if (CarbonImmutable::parse($customer->installed_at)->startOfDay()->greaterThan($cycleEnd)) {
             return false;

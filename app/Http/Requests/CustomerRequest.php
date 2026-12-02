@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Actions\Customer\AssignCustomerMitra;
 use App\Enums\BillingCycle;
+use App\Enums\BillingMode;
 use App\Enums\CustomerStatus;
 use App\Models\Customer;
 use App\Models\Odp;
@@ -68,6 +69,7 @@ class CustomerRequest extends FormRequest
             ],
             'pppoe_password' => [$customer ? 'nullable' : 'required', 'string', 'max:64'],
             'billing_cycle' => ['required', Rule::enum(BillingCycle::class)],
+            'billing_mode' => ['nullable', Rule::enum(BillingMode::class)],
             'billing_day' => ['nullable', 'required_if:billing_cycle,fixed', 'integer', 'between:1,31'],
             'due_days' => ['required', 'integer', 'between:0,60'],
             'installed_at' => ['required', 'date'],

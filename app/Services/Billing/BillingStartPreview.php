@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Enums\BillingMode;
 use App\Models\Customer;
 use Carbon\CarbonImmutable;
 
@@ -17,20 +18,20 @@ class BillingStartPreview
     ) {}
 
     /**
-     * Bila $monthlyPrice diberikan, hasilnya memuat perkiraan nominal invoice (prorata bila layanan mulai di tengah siklus),
+     * $mode adalah mode penagihan pelanggan; null mengikuti pengaturan sistem. Bila $monthlyPrice diberikan, hasilnya memuat perkiraan nominal invoice (prorata bila layanan mulai di tengah siklus),
      * dihitung dengan ProrataCalculator yang sama dengan penerbit invoice.
      *
      * @return array{immediate: bool, postpaid: bool, issue_date: string, period_start: string, period_end: string, due_date: string, prorated: bool, suggested_installed_at: string|null, monthly_price: int|null, amount: int|null, prorata_days: int|null, period_days: int|null}
      */
-    public function handle(CarbonImmutable $installedAt, int $billingDay, int $dueDays, ?Customer $customer, ?CarbonImmutable $today = null, ?int $monthlyPrice = null): array
+    public function handle(CarbonImmutable $installedAt, int $billingDay, int $dueDays, ?Customer $customer, ?CarbonImmutable $today = null, ?int $monthlyPrice = null, ?BillingMode $mode = null): array
     {
         $today = ($today ?? CarbonImmutable::today())->startOfDay();
         $installedAt = $installedAt->startOfDay();
-        $postpaid = $this->generator->isPostpaid();
+        $postpaid = $this->generator->isPostpaid($mode);
         $lastBilled = $customer?->invoices()->withTrashed()->max('period_end');
         $lastBilled = $lastBilled === null ? null : CarbonImmutable::parse($lastBilled)->startOfDay();
 
-        [$cycleStart, $cycleEnd] = $this->generator->billableCycle($billingDay, $today);
+        [$cycleStart, $cycleEnd] = $this->generator->billableCycle($billingDay, $today, $mode);
 
         $alreadyBilled = $lastBilled !== null && $lastBilled->greaterThanOrEqualTo($cycleEnd);
 
@@ -51,7 +52,7 @@ class BillingStartPreview
             $anchor = $postpaid ? $anchor : $anchor->max($today);
             [$next, $periodEnd] = $this->generator->cycleContaining($billingDay, $anchor);
             $serviceStart = $installedAt->max($next);
-            $issue = $postpaid ? $periodEnd->addDay()->subDays($this->generator->issueLeadDays()) : $serviceStart->max($today);
+            $issue = $postpaid ? $periodEnd->addDay()->subDays($this->generator->issueLeadDays($mode)) : $serviceStart->max($today);
             $cycleStart = $next;
         }
 
@@ -72,8 +73,8 @@ class BillingStartPreview
             'suggested_installed_at' => $due && $postpaid && $lastBilled === null ? $cycleEnd->addDay()->toDateString() : null,
             'monthly_price' => $monthlyPrice,
             'amount' => $monthlyPrice === null ? null : ($prorated ? $estimate['amount'] : $monthlyPrice),
-            'prorata_days' => $prorated ? $estimate['days'] : null,
-            'period_days' => $prorated ? $estimate['period_days'] : null,
+            'prorata_days' => $prorated ? ($estimate['days'] ?? null) : null,
+            'period_days' => $prorated ? ($estimate['period_days'] ?? null) : null,
         ];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Enums\BillingMode;
 use App\Enums\CustomerStatus;
 use App\Enums\InvoiceItemType;
 use App\Enums\InvoiceStatus;
@@ -44,17 +45,25 @@ class InvoiceGeneratorService
      * Bayar di akhir (bawaan): pelanggan memakai layanan dulu, invoice periode yang baru selesai terbit pada tanggal tagihan.
      * Bayar di muka: invoice periode yang baru dimulai terbit pada tanggal tagihan.
      */
-    public function isPostpaid(): bool
+    public function isPostpaid(?BillingMode $mode = null): bool
     {
-        return $this->settings->get('billing', 'mode') !== 'prepaid';
+        return ($mode ?? $this->globalMode()) === BillingMode::Postpaid;
+    }
+
+    /**
+     * Mode dari pengaturan sistem, dipakai pelanggan yang tidak punya mode sendiri.
+     */
+    public function globalMode(): BillingMode
+    {
+        return $this->settings->get('billing', 'mode') === 'prepaid' ? BillingMode::Prepaid : BillingMode::Postpaid;
     }
 
     /**
      * Berapa hari sebelum tanggal tagihan invoice (bayar di akhir) diterbitkan; selalu 0 pada mode bayar di muka.
      */
-    public function issueLeadDays(): int
+    public function issueLeadDays(?BillingMode $mode = null): int
     {
-        return $this->isPostpaid() ? max(0, (int) $this->settings->get('billing', 'issue_days_before')) : 0;
+        return $this->isPostpaid($mode) ? max(0, (int) $this->settings->get('billing', 'issue_days_before')) : 0;
     }
 
     /**
@@ -63,15 +72,15 @@ class InvoiceGeneratorService
      *
      * @return array{0: CarbonImmutable, 1: CarbonImmutable}
      */
-    public function billableCycle(int $billingDay, CarbonImmutable $today): array
+    public function billableCycle(int $billingDay, CarbonImmutable $today, ?BillingMode $mode = null): array
     {
         $today = $today->startOfDay();
 
-        if (! $this->isPostpaid()) {
+        if (! $this->isPostpaid($mode)) {
             return $this->cycleContaining($billingDay, $today);
         }
 
-        [$start] = $this->cycleContaining($billingDay, $today->addDays($this->issueLeadDays()));
+        [$start] = $this->cycleContaining($billingDay, $today->addDays($this->issueLeadDays($mode)));
 
         return $this->cycleContaining($billingDay, $start->subDay());
     }
@@ -90,10 +99,10 @@ class InvoiceGeneratorService
 
         $installedAt = CarbonImmutable::parse($customer->installed_at)->startOfDay();
 
-        [$cycleStart, $cycleEnd] = $this->billableCycle($customer->billing_day, $today);
+        [$cycleStart, $cycleEnd] = $this->billableCycle($customer->billing_day, $today, $customer->billing_mode);
 
         // Bayar di muka: belum terpasang hari ini. Bayar di akhir: layanan baru mulai setelah periode yang ditagih berakhir.
-        if ($installedAt->greaterThan($this->isPostpaid() ? $cycleEnd : $today)) {
+        if ($installedAt->greaterThan($this->isPostpaid($customer->billing_mode) ? $cycleEnd : $today)) {
             return null;
         }
 
@@ -174,7 +183,7 @@ class InvoiceGeneratorService
      */
     private function dueDateFor(Customer $customer, CarbonImmutable $today, CarbonImmutable $cycleEnd): ?CarbonImmutable
     {
-        return $this->isPostpaid() ? $today->max($cycleEnd->addDay())->addDays($customer->due_days) : null;
+        return $this->isPostpaid($customer->billing_mode) ? $today->max($cycleEnd->addDay())->addDays($customer->due_days) : null;
     }
 
     public function existingFor(Customer $customer, CarbonImmutable $cycleEnd): ?Invoice
@@ -204,7 +213,7 @@ class InvoiceGeneratorService
     {
         $customer->loadMissing('package');
         $installedAt = CarbonImmutable::parse($customer->installed_at)->startOfDay();
-        [$cycleStart, $cycleEnd] = $this->billableCycle($customer->billing_day, $today);
+        [$cycleStart, $cycleEnd] = $this->billableCycle($customer->billing_day, $today, $customer->billing_mode);
 
         if ($installedAt->greaterThan($cycleEnd)) {
             [$cycleStart, $cycleEnd] = $this->cycleContaining($customer->billing_day, $installedAt);
