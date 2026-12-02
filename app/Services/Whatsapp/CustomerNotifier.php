@@ -2,7 +2,6 @@
 
 namespace App\Services\Whatsapp;
 
-use App\Enums\BillingMode;
 use App\Enums\InvoiceStatus;
 use App\Enums\WhatsappMessageType;
 use App\Models\Customer;
@@ -56,9 +55,9 @@ class CustomerNotifier
         $day = CarbonImmutable::parse($customer->installed_at)->startOfDay()->max($today);
         [$cycleStart, $cycleEnd] = $this->prorata->cycleContaining($customer->billing_day, $day);
         $installed = CarbonImmutable::parse($customer->installed_at)->startOfDay();
-        $postpaid = $this->isPostpaid($customer->billing_mode);
+        $postpaid = $this->isPostpaid();
         $billingDate = $cycleEnd->addDay();
-        $issue = $postpaid ? $billingDate->subDays($this->issueLeadDays($customer->billing_mode))->max($today) : ($day->equalTo($today) && now()->hour >= 8 ? $day->addDay() : $day);
+        $issue = $postpaid ? $billingDate->subDays($this->issueLeadDays())->max($today) : ($day->equalTo($today) && now()->hour >= 8 ? $day->addDay() : $day);
         $due = ($postpaid ? $billingDate : $issue)->addDays($customer->due_days);
 
         $first = $installed->greaterThan($cycleStart)
@@ -320,8 +319,8 @@ class CustomerNotifier
         }
 
         $afterPeriod = CarbonImmutable::parse($invoice->period_end)->addDay();
-        $next = $this->isPostpaid($customer->billing_mode)
-            ? $this->prorata->cycleContaining($customer->billing_day, $afterPeriod)[1]->addDay()->subDays($this->issueLeadDays($customer->billing_mode))
+        $next = $this->isPostpaid()
+            ? $this->prorata->cycleContaining($customer->billing_day, $afterPeriod)[1]->addDay()->subDays($this->issueLeadDays())
             : $afterPeriod;
         $nextAmount = $invoice->is_prorated ? ' Mulai tagihan berikutnya, biaya penuh '.$this->rupiah($monthly).' per bulan.' : '';
         $lines[] = "• Tagihan berikutnya terbit {$this->date($next)}.{$nextAmount}";
@@ -329,17 +328,17 @@ class CustomerNotifier
         return implode("\n", $lines);
     }
 
-    private function isPostpaid(?BillingMode $mode = null): bool
+    private function isPostpaid(): bool
     {
-        return ($mode ?? ($this->settings->get('billing', 'mode') === 'prepaid' ? BillingMode::Prepaid : BillingMode::Postpaid)) === BillingMode::Postpaid;
+        return $this->settings->get('billing', 'mode') !== 'prepaid';
     }
 
     /**
      * Berapa hari sebelum tanggal tagihan invoice diterbitkan (hanya mode bayar di akhir).
      */
-    private function issueLeadDays(?BillingMode $mode = null): int
+    private function issueLeadDays(): int
     {
-        return $this->isPostpaid($mode) ? max(0, (int) $this->settings->get('billing', 'issue_days_before')) : 0;
+        return $this->isPostpaid() ? max(0, (int) $this->settings->get('billing', 'issue_days_before')) : 0;
     }
 
     private function portalUrl(Customer $customer): string

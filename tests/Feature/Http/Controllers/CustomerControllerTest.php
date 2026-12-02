@@ -81,40 +81,6 @@ class CustomerControllerTest extends TestCase
         $this->assertNotSame('rahasia-pppoe', DB::table('customers')->value('pppoe_password'));
     }
 
-    public function test_prepaid_customer_is_always_billed_on_the_installation_day(): void
-    {
-        $router = Router::factory()->create();
-        $package = Package::factory()->for($router)->create();
-
-        $this->actingAs($this->admin())->post('/customers', $this->validPayload($router, $package, [
-            'billing_mode' => 'prepaid',
-            'billing_cycle' => 'fixed',
-            'billing_day' => 20,
-            'installed_at' => '2026-12-02',
-        ]))->assertSessionHasNoErrors();
-
-        $customer = Customer::sole();
-        $this->assertSame('anniversary', $customer->billing_cycle->value);
-        $this->assertSame(2, $customer->billing_day);
-    }
-
-    public function test_postpaid_customer_keeps_the_fixed_billing_date(): void
-    {
-        $router = Router::factory()->create();
-        $package = Package::factory()->for($router)->create();
-
-        $this->actingAs($this->admin())->post('/customers', $this->validPayload($router, $package, [
-            'billing_mode' => 'postpaid',
-            'billing_cycle' => 'fixed',
-            'billing_day' => 20,
-            'installed_at' => '2026-12-02',
-        ]))->assertSessionHasNoErrors();
-
-        $customer = Customer::sole();
-        $this->assertSame('fixed', $customer->billing_cycle->value);
-        $this->assertSame(20, $customer->billing_day);
-    }
-
     public function test_due_days_accepts_zero_but_not_negative_or_above_sixty(): void
     {
         $router = Router::factory()->create();

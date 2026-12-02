@@ -26,7 +26,6 @@ type Customer = {
     longitude: string | null;
     pppoe_username: string;
     billing_cycle: string;
-    billing_mode: string | null;
     billing_day: number;
     due_days: number;
     installed_at: string;
@@ -78,7 +77,6 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
         pppoe_username: str(customer?.pppoe_username),
         pppoe_password: '',
         billing_cycle: customer?.billing_cycle ?? 'fixed',
-        billing_mode: customer?.billing_mode ?? '',
         billing_day: str(customer?.billing_day ?? 1),
         due_days: str(customer?.due_days ?? 7),
         installed_at: customer?.installed_at ?? new Date().toISOString().slice(0, 10),
@@ -90,16 +88,8 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
     const availablePackages = useMemo(() => packages.filter((item) => item.router_id === null || item.router_id === routerId), [packages, routerId]);
     const availableOdps = useMemo(() => odps.filter((item) => item.router_id === routerId), [odps, routerId]);
 
-    const prepaid = form.data.billing_mode === 'prepaid';
-
-    useEffect(() => {
-        if (prepaid && form.data.billing_cycle !== 'anniversary') {
-            form.setData('billing_cycle', 'anniversary');
-        }
-    }, [prepaid, form.data.billing_cycle]);
-
     const [preview, setPreview] = useState<BillingPreview | null>(null);
-    const { installed_at: installedAt, billing_cycle: billingCycle, billing_day: billingDay, due_days: dueDays, package_id: packageId, billing_mode: billingMode } = form.data;
+    const { installed_at: installedAt, billing_cycle: billingCycle, billing_day: billingDay, due_days: dueDays, package_id: packageId } = form.data;
 
     useEffect(() => {
         if (!installedAt || (billingCycle === 'fixed' && !billingDay)) {
@@ -113,10 +103,6 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
 
         if (packageId) {
             params.set('package_id', packageId);
-        }
-
-        if (billingMode) {
-            params.set('billing_mode', billingMode);
         }
 
         if (customer) {
@@ -134,7 +120,7 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
             clearTimeout(timer);
             controller.abort();
         };
-    }, [installedAt, billingCycle, billingDay, dueDays, packageId, billingMode, customer?.id]);
+    }, [installedAt, billingCycle, billingDay, dueDays, packageId, customer?.id]);
 
     const [picking, setPicking] = useState(false);
     const [addressFailed, setAddressFailed] = useState(false);
@@ -324,17 +310,10 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
                                 )}
                             </div>
                         )}
-                        <Field label="Siklus tagihan" error={form.errors.billing_cycle} hint={prepaid ? 'Bayar di muka: ditagih penuh saat pasang, lalu di tanggal yang sama tiap bulan.' : form.data.billing_mode === 'postpaid' ? 'Bayar di akhir: pilih Fixed Date; tagihan pertama prorata sampai tanggal tagihan.' : undefined}>
-                            <Select value={form.data.billing_cycle} onChange={set('billing_cycle')} disabled={prepaid}>
+                        <Field label="Siklus tagihan" error={form.errors.billing_cycle}>
+                            <Select value={form.data.billing_cycle} onChange={set('billing_cycle')}>
                                 <option value="fixed">Fixed Date (tanggal tetap)</option>
                                 <option value="anniversary">Anniversary (mengikuti awal penagihan)</option>
-                            </Select>
-                        </Field>
-                        <Field label="Mode penagihan" error={form.errors.billing_mode} hint="Bayar di muka: invoice terbit di awal periode. Bayar di akhir: pakai dulu, invoice terbit setelah periode berakhir. Ubah di tengah siklus dengan hati-hati.">
-                            <Select value={form.data.billing_mode} onChange={set('billing_mode')}>
-                                <option value="">Ikuti pengaturan sistem</option>
-                                <option value="prepaid">Bayar di muka (prabayar)</option>
-                                <option value="postpaid">Bayar di akhir (pascabayar)</option>
                             </Select>
                         </Field>
                         {form.data.billing_cycle === 'fixed' ? (

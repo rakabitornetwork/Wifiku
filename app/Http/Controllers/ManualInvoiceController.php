@@ -29,7 +29,7 @@ class ManualInvoiceController extends Controller
             'package' => $customer->package?->name,
             'period_start' => $start->toDateString(),
             'period_end' => $end->toDateString(),
-            'due_date' => ($generator->isPostpaid($customer->billing_mode) ? $today->max($end->addDay()) : $today)->addDays($customer->due_days)->toDateString(),
+            'due_date' => ($generator->isPostpaid() ? $today->max($end->addDay()) : $today)->addDays($customer->due_days)->toDateString(),
             'amount' => $proposal['amount'],
             'monthly_price' => $proposal['monthly_price'],
             'prorata_days' => $proposal['prorata']['days'] ?? null,

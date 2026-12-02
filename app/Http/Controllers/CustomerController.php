@@ -87,7 +87,7 @@ class CustomerController extends Controller
         return Inertia::render('Customers/Form', [
             'customer' => $customer->only([
                 'id', 'customer_code', 'router_id', 'mitra_id', 'package_id', 'odp_id', 'odp_port', 'nik', 'name', 'whatsapp', 'address', 'village',
-                'latitude', 'longitude', 'pppoe_username', 'billing_cycle', 'billing_mode', 'billing_day', 'due_days', 'status',
+                'latitude', 'longitude', 'pppoe_username', 'billing_cycle', 'billing_day', 'due_days', 'status',
             ]) + [
                 'installed_at' => $customer->installed_at->toDateString(),
                 'installed_on' => $customer->installed_on?->toDateString() ?? '',

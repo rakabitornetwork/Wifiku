@@ -74,17 +74,14 @@ class CustomerBillingPreviewTest extends TestCase
             ->assertJson(['amount' => null, 'monthly_price' => null]);
     }
 
-    public function test_preview_follows_the_billing_mode_given(): void
+    public function test_prorated_start_without_package_does_not_fail(): void
     {
         CarbonImmutable::setTestNow('2026-12-02 09:00:00');
-        $owner = $this->owner();
-        $query = ['installed_at' => '2026-12-02', 'billing_cycle' => 'fixed', 'billing_day' => 25, 'due_days' => 0];
 
-        // Bayar di muka: invoice 25 Nov – 24 Des terbit hari ini; bayar di akhir: terbit di akhir periode itu.
-        $this->actingAs($owner)->getJson('/customers/billing-preview?'.http_build_query([...$query, 'billing_mode' => 'prepaid']))
-            ->assertOk()->assertJson(['postpaid' => false, 'immediate' => true]);
-        $this->actingAs($owner)->getJson('/customers/billing-preview?'.http_build_query([...$query, 'billing_mode' => 'postpaid']))
-            ->assertOk()->assertJson(['postpaid' => true]);
-        $this->actingAs($owner)->getJson('/customers/billing-preview?'.http_build_query([...$query, 'billing_mode' => 'salah']))->assertUnprocessable();
+        // Form pelanggan baru sebelum paket dipilih: layanan mulai di tengah siklus, harga belum diketahui.
+        $this->actingAs($this->owner())
+            ->getJson('/customers/billing-preview?'.http_build_query(['installed_at' => '2026-12-02', 'billing_cycle' => 'fixed', 'billing_day' => 25, 'due_days' => 0]))
+            ->assertOk()
+            ->assertJson(['prorated' => true, 'amount' => null, 'prorata_days' => null]);
     }
 }

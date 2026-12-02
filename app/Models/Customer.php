@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\BillingCycle;
-use App\Enums\BillingMode;
 use App\Enums\CustomerStatus;
 use App\Models\Concerns\Audited;
 use Database\Factories\CustomerFactory;
@@ -16,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['customer_code', 'router_id', 'mitra_id', 'package_id', 'odp_id', 'odp_port', 'name', 'whatsapp', 'address', 'village', 'latitude', 'longitude', 'cable_path', 'pppoe_username', 'pppoe_password', 'billing_cycle', 'billing_mode', 'billing_day', 'due_days', 'installed_at', 'installed_on', 'status', 'promise_to_pay_until', 'isolated_at', 'router_synced_at'])]
+#[Fillable(['customer_code', 'router_id', 'mitra_id', 'package_id', 'odp_id', 'odp_port', 'name', 'whatsapp', 'address', 'village', 'latitude', 'longitude', 'cable_path', 'pppoe_username', 'pppoe_password', 'billing_cycle', 'billing_day', 'due_days', 'installed_at', 'installed_on', 'status', 'promise_to_pay_until', 'isolated_at', 'router_synced_at'])]
 #[Hidden(['pppoe_password'])]
 class Customer extends Model
 {
@@ -28,7 +27,7 @@ class Customer extends Model
      *
      * @var list<string>
      */
-    protected array $audited = ['customer_code', 'router_id', 'mitra_id', 'package_id', 'odp_id', 'odp_port', 'name', 'whatsapp', 'address', 'village', 'latitude', 'longitude', 'pppoe_username', 'billing_cycle', 'billing_mode', 'billing_day', 'due_days', 'installed_at', 'installed_on', 'status', 'promise_to_pay_until'];
+    protected array $audited = ['customer_code', 'router_id', 'mitra_id', 'package_id', 'odp_id', 'odp_port', 'name', 'whatsapp', 'address', 'village', 'latitude', 'longitude', 'pppoe_username', 'billing_cycle', 'billing_day', 'due_days', 'installed_at', 'installed_on', 'status', 'promise_to_pay_until'];
 
     public static function auditName(): string
     {
@@ -50,7 +49,6 @@ class Customer extends Model
             'cable_path' => 'array',
             'pppoe_password' => 'encrypted',
             'billing_cycle' => BillingCycle::class,
-            'billing_mode' => BillingMode::class,
             'billing_day' => 'integer',
             'due_days' => 'integer',
             'installed_at' => 'date',
