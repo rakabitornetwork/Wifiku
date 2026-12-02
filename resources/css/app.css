@@ -157,11 +157,9 @@
 @keyframes terminal-line {
     from {
         opacity: 0;
-        transform: translateY(2px);
     }
     to {
         opacity: 1;
-        transform: none;
     }
 }
 
@@ -177,7 +175,7 @@
 }
 
 @utility animate-terminal-line {
-    animation: terminal-line 0.22s ease-out both;
+    animation: terminal-line 0s steps(1, end) both;
 }
 
 @utility animate-terminal-window {

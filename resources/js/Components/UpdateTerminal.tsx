@@ -66,6 +66,19 @@ function Prompt({ user, host }: { user: string; host: string }) {
     );
 }
 
+/** Detik sejak perintah mulai berjalan, seperti penghitung waktu pada progres di terminal sungguhan. */
+function Elapsed() {
+    const [seconds, setSeconds] = useState(0);
+
+    useEffect(() => {
+        const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000);
+
+        return () => window.clearInterval(timer);
+    }, []);
+
+    return <span style={{ color: palette.gray }}> ({seconds}s)</span>;
+}
+
 /** Keluaran tampil baris demi baris dengan jeda kecil (total dibatasi agar keluaran panjang tidak lambat). */
 function Output({ text, color, delay = 0 }: { text: string; color: string; delay?: number }) {
     const lines = text.split('\n');
@@ -141,6 +154,7 @@ function CommandBlock({ step, canStart, user, host, tick, onEntered }: BlockProp
                     {step.status === 'running' && (
                         <p style={{ color: palette.yellow }}>
                             {SPINNER[tick % SPINNER.length]} {step.label}
+                            <Elapsed />
                         </p>
                     )}
                     {step.output && <Output text={step.output} color={palette.gray} />}
