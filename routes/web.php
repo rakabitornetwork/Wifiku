@@ -10,6 +10,7 @@ use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\BotReplyController;
 use App\Http\Controllers\ChatWebhookSettingController;
 use App\Http\Controllers\CompanyLogoController;
+use App\Http\Controllers\CustomerBillingPreviewController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerOfflineController;
 use App\Http\Controllers\CustomerPortalAuthController;
@@ -243,6 +244,7 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
         Route::get('/customers/{customer}/traffic/stream', [CustomerTrafficController::class, 'customerStream'])->middleware('throttle:20,1')->name('customers.traffic.stream');
         Route::get('/customers/search', [CustomerController::class, 'search'])->name('customers.search');
     });
+    Route::get('/customers/billing-preview', CustomerBillingPreviewController::class)->middleware('can:customers.manage')->name('customers.billing-preview');
     Route::delete('/customers', [CustomerController::class, 'destroyMany'])->middleware('can:customers.manage')->name('customers.destroy-many');
     Route::post('/customers/move-owner', [CustomerController::class, 'moveOwner'])->middleware('can:customers.manage')->name('customers.move-owner');
     Route::resource('customers', CustomerController::class)->except(['index', 'show'])->middleware('can:customers.manage');

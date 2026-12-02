@@ -1,13 +1,13 @@
 import { Link, useForm } from '@inertiajs/react';
-import { MapPin } from 'lucide-react';
-import { type FormEvent, useMemo, useState } from 'react';
+import { AlertTriangle, MapPin } from 'lucide-react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 
 import { LocationPickerModal, type PickedLocation } from '@/Components/LocationPickerModal';
 import { PageHeader } from '@/Components/PageHeader';
 import { Button, buttonClass } from '@/Components/ui/Button';
 import { Card, CardHeader } from '@/Components/ui/Card';
 import { Field, Input, Select, Textarea } from '@/Components/ui/Field';
-import { formatRupiah } from '@/lib/utils';
+import { formatDate, formatRupiah } from '@/lib/utils';
 
 type Customer = {
     id: number;
@@ -43,6 +43,17 @@ type Props = {
     can_assign_mitra: boolean;
 };
 
+type BillingPreview = {
+    immediate: boolean;
+    postpaid: boolean;
+    issue_date: string;
+    period_start: string;
+    period_end: string;
+    due_date: string;
+    prorated: boolean;
+    suggested_installed_at: string | null;
+};
+
 const str = (value: string | number | null | undefined): string => (value === null || value === undefined ? '' : String(value));
 
 export default function CustomerForm({ customer, routers, packages, odps, mitras, can_assign_mitra }: Props) {
@@ -72,6 +83,36 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
     const routerId = Number(form.data.router_id);
     const availablePackages = useMemo(() => packages.filter((item) => item.router_id === null || item.router_id === routerId), [packages, routerId]);
     const availableOdps = useMemo(() => odps.filter((item) => item.router_id === routerId), [odps, routerId]);
+
+    const [preview, setPreview] = useState<BillingPreview | null>(null);
+    const { installed_at: installedAt, billing_cycle: billingCycle, billing_day: billingDay, due_days: dueDays } = form.data;
+
+    useEffect(() => {
+        if (!installedAt || (billingCycle === 'fixed' && !billingDay)) {
+            setPreview(null);
+
+            return;
+        }
+
+        const controller = new AbortController();
+        const params = new URLSearchParams({ installed_at: installedAt, billing_cycle: billingCycle, billing_day: billingDay, due_days: dueDays || '0' });
+
+        if (customer) {
+            params.set('customer_id', String(customer.id));
+        }
+
+        const timer = setTimeout(() => {
+            fetch(`/customers/billing-preview?${params}`, { headers: { Accept: 'application/json' }, signal: controller.signal })
+                .then((response) => (response.ok ? response.json() : null))
+                .then((data: BillingPreview | null) => setPreview(data))
+                .catch(() => undefined);
+        }, 400);
+
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [installedAt, billingCycle, billingDay, dueDays, customer?.id]);
 
     const [picking, setPicking] = useState(false);
     const [addressFailed, setAddressFailed] = useState(false);
@@ -214,6 +255,35 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
                         <Field label="Awal penagihan" error={form.errors.installed_at} hint="Penagihan dihitung mulai tanggal ini; prorata bila jatuh di tengah siklus.">
                             <Input type="date" value={form.data.installed_at} onChange={set('installed_at')} required />
                         </Field>
+                        {preview && (
+                            <div
+                                className={`text-sm sm:col-span-2 lg:col-span-3 rounded-lg border p-3 ${preview.immediate ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200' : 'bg-muted/40 text-muted-foreground'}`}
+                            >
+                                {preview.immediate ? (
+                                    <div className="flex gap-2">
+                                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                                        <div className="space-y-1">
+                                            <p className="font-medium">Invoice akan langsung terbit pada penagihan otomatis berikutnya.</p>
+                                            <p>
+                                                Periode <span className="num">{formatDate(preview.period_start)} – {formatDate(preview.period_end)}</span>, jatuh tempo{' '}
+                                                <span className="num">{formatDate(preview.due_date)}</span>
+                                                {preview.prorated ? ' (prorata)' : ''}. Pastikan Awal penagihan sudah benar.
+                                            </p>
+                                            {preview.suggested_installed_at && (
+                                                <button type="button" className="font-medium underline" onClick={() => form.setData('installed_at', preview.suggested_installed_at as string)}>
+                                                    Mulai tagih dari {formatDate(preview.suggested_installed_at)} agar invoice pertama menunggu siklus berikutnya
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <p>
+                                        Invoice berikutnya terbit <span className="num">{formatDate(preview.issue_date)}</span> untuk periode{' '}
+                                        <span className="num">{formatDate(preview.period_start)} – {formatDate(preview.period_end)}</span>, jatuh tempo <span className="num">{formatDate(preview.due_date)}</span>.
+                                    </p>
+                                )}
+                            </div>
+                        )}
                         <Field label="Siklus tagihan" error={form.errors.billing_cycle}>
                             <Select value={form.data.billing_cycle} onChange={set('billing_cycle')}>
                                 <option value="fixed">Fixed Date (tanggal tetap)</option>
