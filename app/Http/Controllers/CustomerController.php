@@ -66,7 +66,7 @@ class CustomerController extends Controller
 
     public function create(Request $request): Response
     {
-        return Inertia::render('Customers/Form', ['customer' => null, ...$this->formOptions($request)]);
+        return Inertia::render('Customers/Form', ['customer' => null, 'prefill' => $this->prefillFromMap($request), ...$this->formOptions($request)]);
     }
 
     public function store(CustomerRequest $request, CreateCustomer $createCustomer, AssignCustomerMitra $assignMitra): RedirectResponse
@@ -286,6 +286,40 @@ class CustomerController extends Controller
     /**
      * @return array<string, mixed>
      */
+    /**
+     * Isian awal dari klik kanan di peta: koordinat titik tersebut dan ODP terdekat (beserta router-nya).
+     *
+     * @return array{latitude: string, longitude: string, odp_id: int|null, router_id: int|null}|null
+     */
+    private function prefillFromMap(Request $request): ?array
+    {
+        $coordinates = $request->validate([
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+        ]);
+
+        if (! isset($coordinates['latitude'], $coordinates['longitude'])) {
+            return null;
+        }
+
+        $latitude = (float) $coordinates['latitude'];
+        $longitude = (float) $coordinates['longitude'];
+
+        $nearest = Odp::query()
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->get(['id', 'router_id', 'latitude', 'longitude'])
+            ->sortBy(fn (Odp $odp): float => (((float) $odp->latitude - $latitude) ** 2) + (((float) $odp->longitude - $longitude) ** 2))
+            ->first();
+
+        return [
+            'latitude' => (string) $latitude,
+            'longitude' => (string) $longitude,
+            'odp_id' => $nearest?->id,
+            'router_id' => $nearest?->router_id,
+        ];
+    }
+
     private function formOptions(Request $request, ?int $currentPackageId = null): array
     {
         return [

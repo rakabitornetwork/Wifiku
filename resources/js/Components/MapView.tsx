@@ -26,6 +26,7 @@ type Props = {
     selectedCustomerId?: number | null;
     onSelectCustomer?: (id: number | null) => void;
     onCableChange?: (customerId: number, path: [number, number][] | null) => void;
+    onAddCustomer?: (latitude: number, longitude: number) => void;
     onCustomerMove?: (customerId: number, latitude: number, longitude: number) => void;
 };
 
@@ -96,7 +97,7 @@ function odpColor(odp: MapOdp): string {
 
 const statusColor: Record<string, string> = { active: '#6366f1', isolated: '#ef4444', inactive: '#94a3b8' };
 
-export function MapView({ odps, customers, showCustomers, showLines, pickMode, onPick, editLines = false, selectedCustomerId = null, onSelectCustomer, onCableChange, onCustomerMove }: Props) {
+export function MapView({ odps, customers, showCustomers, showLines, pickMode, onPick, editLines = false, selectedCustomerId = null, onSelectCustomer, onCableChange, onCustomerMove, onAddCustomer }: Props) {
     const container = useRef<HTMLDivElement>(null);
     const map = useRef<L.Map | null>(null);
     const layer = useRef<L.LayerGroup | null>(null);
@@ -106,8 +107,8 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
     const handles = useRef<L.LayerGroup | null>(null);
     const lines = useRef(new Map<number, CableLine>());
     const customerMarkers = useRef(new Map<number, L.Marker>());
-    const editRef = useRef({ editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove });
-    editRef.current = { editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove };
+    const editRef = useRef({ editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove, onAddCustomer });
+    editRef.current = { editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove, onAddCustomer };
 
     /** Gambar ulang pegangan titik belok untuk garis yang sedang dipilih. */
     const renderHandles = () => {
@@ -183,6 +184,27 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
         });
 
         instance.doubleClickZoom.disable();
+
+        // Klik kanan di area peta: tawarkan menambah pelanggan di titik itu (hanya bila pemanggil menyediakan aksinya).
+        instance.on('contextmenu', (event: L.LeafletMouseEvent) => {
+            const add = editRef.current.onAddCustomer;
+
+            if (!add || pickRef.current.pickMode) {
+                return;
+            }
+
+            const latitude = Number(event.latlng.lat.toFixed(7));
+            const longitude = Number(event.latlng.lng.toFixed(7));
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = 'Tambah pelanggan di sini';
+            button.style.cssText = 'font-weight:600;cursor:pointer;background:none;border:0;padding:2px 0;color:inherit';
+            button.addEventListener('click', () => {
+                instance.closePopup();
+                add(latitude, longitude);
+            });
+            L.popup({ closeButton: false }).setLatLng(event.latlng).setContent(button).openOn(instance);
+        });
 
         // Ukuran wadah berubah tanpa peristiwa jendela (sidebar diciutkan, transisi halaman): tanpa ini penanda dan ubin bergeser.
         const resize = new ResizeObserver(() => instance.invalidateSize({ animate: false }));

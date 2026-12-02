@@ -42,6 +42,10 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
         router.put(`/topology/customers/${customerId}/location`, { latitude, longitude }, { preserveScroll: true, preserveState: true, only: ['customers'] });
     };
 
+    const addCustomerAt = (latitude: number, longitude: number) => {
+        router.get('/customers/create', { latitude, longitude });
+    };
+
     const openCreate = () => {
         setEditing(null);
         form.setData(emptyForm);
@@ -171,6 +175,7 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
                     onSelectCustomer={setSelectedId}
                     onCableChange={saveCable}
                     onCustomerMove={saveCustomerLocation}
+                    onAddCustomer={can('customers.manage') ? addCustomerAt : undefined}
                 />
             </Card>
 

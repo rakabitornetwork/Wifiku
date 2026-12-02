@@ -36,6 +36,7 @@ type Customer = {
 
 type Props = {
     customer: Customer | null;
+    prefill?: { latitude: string; longitude: string; odp_id: number | null; router_id: number | null } | null;
     routers: { id: number; name: string }[];
     packages: { id: number; router_id: number | null; name: string; price: number }[];
     odps: { id: number; router_id: number; name: string; code: string; total_ports: number }[];
@@ -56,20 +57,20 @@ type BillingPreview = {
 
 const str = (value: string | number | null | undefined): string => (value === null || value === undefined ? '' : String(value));
 
-export default function CustomerForm({ customer, routers, packages, odps, mitras, can_assign_mitra }: Props) {
+export default function CustomerForm({ customer, prefill = null, routers, packages, odps, mitras, can_assign_mitra }: Props) {
     const form = useForm({
-        router_id: str(customer?.router_id),
+        router_id: str(customer?.router_id ?? prefill?.router_id),
         mitra_id: str(customer?.mitra_id),
         package_id: str(customer?.package_id),
-        odp_id: str(customer?.odp_id),
+        odp_id: str(customer?.odp_id ?? prefill?.odp_id),
         odp_port: str(customer?.odp_port),
         nik: str(customer?.nik),
         name: str(customer?.name),
         whatsapp: str(customer?.whatsapp),
         address: str(customer?.address),
         village: str(customer?.village),
-        latitude: str(customer?.latitude),
-        longitude: str(customer?.longitude),
+        latitude: str(customer?.latitude ?? prefill?.latitude),
+        longitude: str(customer?.longitude ?? prefill?.longitude),
         pppoe_username: str(customer?.pppoe_username),
         pppoe_password: '',
         billing_cycle: customer?.billing_cycle ?? 'fixed',
