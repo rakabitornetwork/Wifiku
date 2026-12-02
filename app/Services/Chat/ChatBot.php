@@ -458,7 +458,10 @@ class ChatBot
 
         if ($canChange) {
             $lines[] = '1️⃣ ✏️ Ganti nama dan password WiFi';
-            $buttons[] = [['label' => '✏️ Ganti nama & password', 'data' => '1']];
+            $lines[] = '3️⃣ 📛 Ganti nama WiFi saja';
+            $lines[] = '4️⃣ 🔑 Ganti password saja';
+            $buttons[] = [['label' => '✏️ Nama & password', 'data' => '1']];
+            $buttons[] = [['label' => '📛 Nama saja', 'data' => '3'], ['label' => '🔑 Password saja', 'data' => '4']];
         } else {
             $lines[] = '⚠️ Ganti WiFi hanya tersedia saat layanan aktif.';
         }
@@ -476,9 +479,23 @@ class ChatBot
      */
     private function wifiMenu(ChatSession $session, Customer $customer, string $text): array
     {
-        if ($text === '1' && $customer->status === CustomerStatus::Active) {
-            $session->state = 'wifi_ssid';
+        if (in_array($text, ['1', '3', '4'], true) && $customer->status === CustomerStatus::Active) {
+            $mode = match ($text) {
+                '3' => 'ssid',
+                '4' => 'password',
+                default => 'both',
+            };
+
+            $session->payload = ['mode' => $mode];
             $session->expires_at = now()->addMinutes(self::FLOW_MINUTES);
+
+            if ($mode === 'password') {
+                $session->state = 'wifi_password';
+
+                return [new ChatReply("🔐 Ketik password WiFi baru (8–63 karakter). Nama WiFi tidak diubah.\n\nDi Telegram, pesan password otomatis dihapus dari chat. Ketik batal untuk membatalkan.", [[['label' => '❌ Batal', 'data' => 'batal']]])];
+            }
+
+            $session->state = 'wifi_ssid';
 
             return [new ChatReply("✏️ Ketik nama WiFi baru (maksimal 32 karakter).\n\nKetik batal untuk membatalkan.", [[['label' => '❌ Batal', 'data' => 'batal']]])];
         }
@@ -492,7 +509,7 @@ class ChatBot
                 : '🔐 Password WiFi belum bisa dibaca saat ini. Coba lagi sebentar lagi atau hubungi CS.', [[['label' => '📋 Menu', 'data' => 'menu']]], sensitive: true)];
         }
 
-        return [new ChatReply('Balas 1 (ganti) atau 2 (lihat password). Ketik batal untuk kembali.', [[['label' => '❌ Batal', 'data' => 'batal']]])];
+        return [new ChatReply('Balas 1 (nama & password), 2 (lihat password), 3 (nama saja), atau 4 (password saja). Ketik batal untuk kembali.', [[['label' => '❌ Batal', 'data' => 'batal']]])];
     }
 
     /**
@@ -504,7 +521,20 @@ class ChatBot
             return [new ChatReply('⚠️ Nama WiFi harus 1–32 karakter (huruf, angka, spasi, dan simbol biasa). Coba lagi atau ketik batal.')];
         }
 
-        $session->payload = ['ssid' => $raw];
+        $mode = (string) ($session->payload['mode'] ?? 'both');
+
+        if ($mode === 'ssid') {
+            $session->payload = ['mode' => 'ssid', 'ssid' => $raw];
+            $session->state = 'wifi_confirm';
+            $session->expires_at = now()->addMinutes(self::CONFIRM_MINUTES);
+
+            return [new ChatReply(
+                "📝 Konfirmasi perubahan WiFi\n\nNama WiFi baru: {$raw}\nPassword: tidak diubah\n\n⚠️ Semua perangkat akan terputus sebentar dan harus menyambung ulang ke nama WiFi baru.\n\nBalas YA untuk menerapkan, atau BATAL.",
+                [[['label' => '✅ Terapkan', 'data' => 'ya'], ['label' => '❌ Batal', 'data' => 'batal']]],
+            )];
+        }
+
+        $session->payload = ['mode' => 'both', 'ssid' => $raw];
         $session->state = 'wifi_password';
         $session->expires_at = now()->addMinutes(self::FLOW_MINUTES);
 
@@ -520,7 +550,8 @@ class ChatBot
             return [new ChatReply('⚠️ Password harus 8–63 karakter (huruf, angka, dan simbol biasa). Coba lagi atau ketik batal.', deleteIncoming: true)];
         }
 
-        $ssid = (string) ($session->payload['ssid'] ?? '');
+        $mode = (string) ($session->payload['mode'] ?? 'both');
+        $ssid = $mode === 'password' ? null : (string) ($session->payload['ssid'] ?? '');
 
         if ($ssid === '') {
             $session->resetFlow();
@@ -528,12 +559,14 @@ class ChatBot
             return [new ChatReply('⚠️ Sesi habis. Ketik wifi untuk mengulang.', deleteIncoming: true)];
         }
 
-        $session->payload = ['ssid' => $ssid, 'password' => $raw];
+        $session->payload = ['mode' => $mode, 'ssid' => $ssid, 'password' => $raw];
         $session->state = 'wifi_confirm';
         $session->expires_at = now()->addMinutes(self::CONFIRM_MINUTES);
 
+        $ssidLine = $ssid === null ? 'Nama WiFi: tidak diubah' : "Nama WiFi baru: {$ssid}";
+
         return [new ChatReply(
-            "📝 Konfirmasi perubahan WiFi\n\nNama WiFi: {$ssid}\nPassword: ".str_repeat('•', min(12, strlen($raw))).' ('.strlen($raw)." karakter)\n\n⚠️ Semua perangkat akan terputus sebentar dan harus menyambung ulang dengan data baru.\n\nBalas YA untuk menerapkan, atau BATAL.",
+            "📝 Konfirmasi perubahan WiFi\n\n{$ssidLine}\nPassword baru: ".str_repeat('•', min(12, strlen($raw))).' ('.strlen($raw)." karakter)\n\n⚠️ Semua perangkat akan terputus sebentar dan harus menyambung ulang dengan data baru.\n\nBalas YA untuk menerapkan, atau BATAL.",
             [[['label' => '✅ Terapkan', 'data' => 'ya'], ['label' => '❌ Batal', 'data' => 'batal']]],
             deleteIncoming: true,
         )];
@@ -551,7 +584,10 @@ class ChatBot
         $payload = (array) $session->payload;
         $session->resetFlow();
 
-        if (! isset($payload['ssid'], $payload['password'])) {
+        $ssid = $payload['ssid'] ?? null;
+        $password = $payload['password'] ?? null;
+
+        if ($ssid === null && $password === null) {
             return [new ChatReply('⚠️ Sesi habis. Ketik wifi untuk mengulang.')];
         }
 
@@ -566,19 +602,26 @@ class ChatBot
         }
 
         try {
-            $result = $this->genieAcs->updateWifi($asset, $payload['ssid'], $payload['password']);
+            $result = $this->genieAcs->updateWifi($asset, $ssid, $password);
         } catch (GenieAcsException $exception) {
             Log::warning('Pelanggan gagal mengganti WiFi lewat chat.', ['customer_id' => $customer->id, 'error' => $exception->getMessage()]);
 
             return [new ChatReply('⚠️ Pengaturan WiFi belum bisa dikirim ke ONU. Coba lagi beberapa saat lagi atau hubungi CS.', $this->supportButtons())];
         }
 
-        activity('Portal Pelanggan')->performedOn($customer)->withProperties(['ssid' => $payload['ssid'], 'channel' => $channel])->log("Pelanggan mengganti SSID dan password WiFi lewat {$channel}");
+        $changed = match (true) {
+            $ssid !== null && $password !== null => 'SSID dan password WiFi',
+            $ssid !== null => 'SSID WiFi',
+            default => 'password WiFi',
+        };
+        $target = $ssid !== null ? "ke \"{$ssid}\"" : 'ke WiFi Anda';
+
+        activity('Portal Pelanggan')->performedOn($customer)->withProperties(['ssid' => $ssid, 'channel' => $channel])->log("Pelanggan mengganti {$changed} lewat {$channel}");
 
         return [new ChatReply(match ($result) {
-            WifiUpdateResult::Applied => "✅ WiFi diperbarui!\nSambungkan lagi perangkat Anda ke \"{$payload['ssid']}\" dengan password baru.",
+            WifiUpdateResult::Applied => "✅ WiFi diperbarui!\nSambungkan lagi perangkat Anda {$target} dengan data WiFi yang baru.",
             WifiUpdateResult::Queued => '⏳ ONU sedang tidak terhubung. Pengaturan baru diterapkan otomatis saat ONU online kembali.',
-            WifiUpdateResult::Unconfirmed => "⏳ Pengaturan WiFi sudah dikirim ke ONU yang sedang sibuk. Biasanya terterapkan dalam 1-2 menit; sambungkan ke \"{$payload['ssid']}\" dengan password baru bila WiFi sempat terputus.",
+            WifiUpdateResult::Unconfirmed => "⏳ Pengaturan WiFi sudah dikirim ke ONU yang sedang sibuk. Biasanya terterapkan dalam 1-2 menit; sambungkan lagi {$target} bila WiFi sempat terputus.",
         }, [[['label' => '📋 Menu', 'data' => 'menu']]])];
     }
 
@@ -613,7 +656,9 @@ class ChatBot
             ['trigger' => '2', 'title' => 'Status ONU lemah atau offline', 'replies' => [$this->onuReply($customer, [...$live, 'online' => false, 'rx_power' => -29.8, 'rx_quality' => 'bad'])]],
             ['trigger' => '3', 'title' => 'Perangkat terhubung', 'replies' => [$this->devicesReply($live)]],
             ['trigger' => '4', 'title' => 'Menu WiFi', 'replies' => [$this->wifiMenuReply($customer, $live)]],
-            ['trigger' => '4 lalu 1', 'title' => 'Ganti nama WiFi', 'replies' => $this->wifiMenu(new ChatSession, $customer, '1')],
+            ['trigger' => '4 lalu 1', 'title' => 'Ganti nama dan password WiFi', 'replies' => $this->wifiMenu(new ChatSession, $customer, '1')],
+            ['trigger' => '4 lalu 3', 'title' => 'Ganti nama WiFi saja', 'replies' => $this->wifiMenu(new ChatSession, $customer, '3')],
+            ['trigger' => '4 lalu 4', 'title' => 'Ganti password saja', 'replies' => $this->wifiMenu(new ChatSession, $customer, '4')],
             ['trigger' => '5', 'title' => 'Hubungi CS', 'replies' => [$this->support()]],
             ['trigger' => 'pesan tidak dikenal', 'title' => 'Bot belum paham', 'replies' => [new ChatReply('🤔 Maaf, saya belum paham pesan itu.'), $this->menu($customer, 1)]],
         ];

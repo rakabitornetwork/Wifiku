@@ -127,9 +127,11 @@ class CustomerPortalController extends Controller
         $customer = $this->customer($request);
 
         $data = $request->validate([
-            'ssid' => ['required', 'string', 'min:1', 'max:32', 'regex:/^[\x20-\x7E]+$/'],
-            'password' => ['required', 'string', 'min:8', 'max:63', 'regex:/^[\x20-\x7E]+$/', 'confirmed'],
+            'ssid' => ['nullable', 'required_without:password', 'string', 'min:1', 'max:32', 'regex:/^[\x20-\x7E]+$/'],
+            'password' => ['nullable', 'required_without:ssid', 'string', 'min:8', 'max:63', 'regex:/^[\x20-\x7E]+$/', 'confirmed'],
         ], [
+            'ssid.required_without' => 'Isi nama WiFi, password, atau keduanya.',
+            'password.required_without' => 'Isi nama WiFi, password, atau keduanya.',
             'ssid.regex' => 'Nama WiFi hanya boleh berisi huruf, angka, spasi, dan simbol biasa.',
             'password.regex' => 'Password hanya boleh berisi huruf, angka, dan simbol biasa.',
             'password.min' => 'Password WiFi minimal 8 karakter.',
@@ -151,7 +153,7 @@ class CustomerPortalController extends Controller
         }
 
         try {
-            $result = $genieAcs->updateWifi($asset, $data['ssid'], $data['password']);
+            $result = $genieAcs->updateWifi($asset, $data['ssid'] ?? null, $data['password'] ?? null);
         } catch (GenieAcsException $exception) {
             Log::warning('Pelanggan gagal mengganti WiFi lewat portal.', ['customer_id' => $customer->id, 'error' => $exception->getMessage()]);
             Toast::error('Pengaturan WiFi belum bisa dikirim ke ONU. Coba lagi beberapa saat lagi atau hubungi CS.');
@@ -159,10 +161,16 @@ class CustomerPortalController extends Controller
             return back();
         }
 
-        activity('Portal Pelanggan')->performedOn($customer)->withProperties(['ssid' => $data['ssid']])->log('Pelanggan mengganti SSID dan password WiFi');
+        $changed = match (true) {
+            filled($data['ssid'] ?? null) && filled($data['password'] ?? null) => 'SSID dan password WiFi',
+            filled($data['ssid'] ?? null) => 'SSID WiFi',
+            default => 'password WiFi',
+        };
+
+        activity('Portal Pelanggan')->performedOn($customer)->withProperties(['ssid' => $data['ssid'] ?? null])->log("Pelanggan mengganti {$changed}");
 
         Toast::success(match ($result) {
-            WifiUpdateResult::Applied => 'WiFi diperbarui. Perangkat Anda akan terputus sebentar; sambungkan lagi dengan nama dan password baru.',
+            WifiUpdateResult::Applied => 'WiFi diperbarui. Perangkat Anda akan terputus sebentar; sambungkan lagi dengan data WiFi yang baru.',
             WifiUpdateResult::Queued => 'ONU sedang tidak terhubung. Pengaturan baru diterapkan otomatis saat ONU online kembali.',
             WifiUpdateResult::Unconfirmed => 'Pengaturan WiFi sudah dikirim ke ONU yang sedang sibuk. Perubahan biasanya terterapkan dalam 1-2 menit; sambungkan ulang dengan nama dan password baru bila WiFi sempat terputus.',
         });

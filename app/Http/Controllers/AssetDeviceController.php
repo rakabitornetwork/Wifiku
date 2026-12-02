@@ -85,12 +85,21 @@ class AssetDeviceController extends Controller
         $this->ensureOnt($asset);
 
         $validated = $request->validate([
-            'ssid' => ['required', 'string', 'max:32'],
-            'password' => ['required', 'string', 'min:8', 'max:63'],
+            'ssid' => ['nullable', 'required_without:password', 'string', 'max:32'],
+            'password' => ['nullable', 'required_without:ssid', 'string', 'min:8', 'max:63'],
+        ], [
+            'ssid.required_without' => 'Isi SSID, password, atau keduanya.',
+            'password.required_without' => 'Isi SSID, password, atau keduanya.',
         ]);
 
+        $changed = match (true) {
+            filled($validated['ssid'] ?? null) && filled($validated['password'] ?? null) => 'SSID dan password Wi-Fi',
+            filled($validated['ssid'] ?? null) => 'SSID Wi-Fi',
+            default => 'Password Wi-Fi',
+        };
+
         try {
-            $result = $genieAcs->updateWifi($asset, $validated['ssid'], $validated['password']);
+            $result = $genieAcs->updateWifi($asset, $validated['ssid'] ?? null, $validated['password'] ?? null);
         } catch (GenieAcsException $exception) {
             Toast::error($exception->getMessage());
 
@@ -98,7 +107,7 @@ class AssetDeviceController extends Controller
         }
 
         Toast::success(match ($result) {
-            WifiUpdateResult::Applied => 'SSID dan password Wi-Fi berhasil diubah.',
+            WifiUpdateResult::Applied => "{$changed} berhasil diubah.",
             WifiUpdateResult::Queued => 'ONT sedang offline; perubahan Wi-Fi akan diterapkan saat ONT terhubung kembali.',
             WifiUpdateResult::Unconfirmed => 'Perintah sudah dikirim ke GenieACS, tetapi ONT belum mengonfirmasi karena sesi TR-069 sedang sibuk. Perubahan biasanya terterapkan dalam 1-2 menit; cek lagi lewat detail Wi-Fi.',
         });

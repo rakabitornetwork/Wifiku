@@ -309,18 +309,18 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                         <Button variant="close" onClick={() => setWifiAsset(null)}>
                             Batal
                         </Button>
-                        <Button type="submit" form="wifi-form" disabled={wifiForm.processing}>
+                        <Button type="submit" form="wifi-form" disabled={wifiForm.processing || (wifiForm.data.ssid === '' && wifiForm.data.password === '')}>
                             {wifiForm.processing ? 'Mengirim...' : 'Terapkan'}
                         </Button>
                     </>
                 }
             >
                 <form id="wifi-form" onSubmit={submitWifi} className="grid gap-4">
-                    <Field label="SSID baru" error={wifiForm.errors.ssid}>
-                        <Input maxLength={32} value={wifiForm.data.ssid} onChange={(event) => wifiForm.setData('ssid', event.target.value)} required />
+                    <Field label="SSID baru" error={wifiForm.errors.ssid} hint="Kosongkan bila SSID tidak ingin diubah.">
+                        <Input maxLength={32} value={wifiForm.data.ssid} onChange={(event) => wifiForm.setData('ssid', event.target.value)} />
                     </Field>
-                    <Field label="Password Wi-Fi baru" error={wifiForm.errors.password} hint="8–63 karakter (WPA2).">
-                        <Input type="text" minLength={8} maxLength={63} value={wifiForm.data.password} onChange={(event) => wifiForm.setData('password', event.target.value)} required />
+                    <Field label="Password Wi-Fi baru" error={wifiForm.errors.password} hint="8–63 karakter (WPA2). Kosongkan bila password tidak ingin diubah.">
+                        <Input type="text" minLength={8} maxLength={63} value={wifiForm.data.password} onChange={(event) => wifiForm.setData('password', event.target.value)} />
                     </Field>
                 </form>
             </Modal>

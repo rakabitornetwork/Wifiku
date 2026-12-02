@@ -322,6 +322,25 @@ class CustomerPortalTest extends TestCase
         $this->assertStringNotContainsString('password-baru-1', (string) json_encode(Activity::all()->toArray()));
     }
 
+    public function test_customer_can_change_only_the_ssid_or_only_the_password(): void
+    {
+        $this->configureGenieAcs();
+        $customer = $this->customer();
+        $this->ont($customer);
+        Http::fake(['*' => Http::response([], 200)]);
+        $this->login($customer);
+
+        $this->post('/pelanggan/wifi', ['ssid' => 'Hanya Nama', 'password' => '', 'password_confirmation' => ''])->assertSessionHasNoErrors();
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+            && count($request['parameterValues']) === 1
+            && $request['parameterValues'][0][1] === 'Hanya Nama');
+
+        $this->post('/pelanggan/wifi', ['ssid' => '', 'password' => 'password-baru-1', 'password_confirmation' => 'password-baru-1'])->assertSessionHasNoErrors();
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+            && count($request['parameterValues']) === 1
+            && $request['parameterValues'][0][1] === 'password-baru-1');
+    }
+
     public function test_wifi_form_is_validated_and_blocked_for_isolated_customers(): void
     {
         $this->configureGenieAcs();
@@ -330,7 +349,8 @@ class CustomerPortalTest extends TestCase
         Http::fake(['*' => Http::response([], 200)]);
         $this->login($customer);
 
-        $this->post('/pelanggan/wifi', ['ssid' => '', 'password' => 'pendek', 'password_confirmation' => 'beda'])->assertSessionHasErrors(['ssid', 'password']);
+        $this->post('/pelanggan/wifi', ['ssid' => '', 'password' => 'pendek', 'password_confirmation' => 'beda'])->assertSessionHasErrors('password');
+        $this->post('/pelanggan/wifi', ['ssid' => '', 'password' => '', 'password_confirmation' => ''])->assertSessionHasErrors(['ssid', 'password']);
         $this->post('/pelanggan/wifi', ['ssid' => "Bad\nName", 'password' => 'password-baru-1', 'password_confirmation' => 'password-baru-1'])->assertSessionHasErrors('ssid');
         $this->post('/pelanggan/wifi', ['ssid' => str_repeat('a', 33), 'password' => 'password-baru-1', 'password_confirmation' => 'password-baru-1'])->assertSessionHasErrors('ssid');
         Http::assertNothingSent();

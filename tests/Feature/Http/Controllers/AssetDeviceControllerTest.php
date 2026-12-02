@@ -65,6 +65,21 @@ class AssetDeviceControllerTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_change_wifi_accepts_only_ssid_or_only_password_but_not_neither(): void
+    {
+        $asset = $this->installedOnt();
+        Http::fake(['*' => Http::response([], 200)]);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post("/assets/{$asset->id}/wifi", ['ssid' => 'Hanya Nama'])->assertSessionDoesntHaveErrors();
+        $this->actingAs($admin)->post("/assets/{$asset->id}/wifi", ['password' => 'password123'])->assertSessionDoesntHaveErrors();
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => count($request['parameterValues']) === 1);
+
+        $this->actingAs($admin)->post("/assets/{$asset->id}/wifi", ['ssid' => '', 'password' => ''])->assertSessionHasErrors(['ssid', 'password']);
+        Http::assertSentCount(2);
+    }
+
     public function test_change_wifi_timeout_is_reported_as_sent_not_as_a_failure(): void
     {
         $asset = $this->installedOnt();

@@ -234,21 +234,27 @@ class GenieAcsService
     }
 
     /**
-     * Ubah SSID dan password Wi-Fi. Applied bila langsung diterapkan; Queued bila ONT tidak terjangkau
+     * Ubah SSID dan/atau password Wi-Fi; parameter yang null tidak disentuh (minimal salah satu harus diisi). Applied bila langsung diterapkan; Queued bila ONT tidak terjangkau
      * dan tugas diantrekan GenieACS sampai ONT inform berikutnya; Unconfirmed bila GenieACS sudah menerima
      * tugas tetapi tidak membalas sebelum batas waktu (sesi TR-069 ONT sibuk).
      */
-    public function updateWifi(Asset $asset, string $ssid, string $password): WifiUpdateResult
+    public function updateWifi(Asset $asset, ?string $ssid, ?string $password): WifiUpdateResult
     {
+        $parameterValues = array_values(array_filter([
+            $ssid === null ? null : [$this->settings->get('genieacs', 'ssid_path'), $ssid, 'xsd:string'],
+            $password === null ? null : [$this->settings->get('genieacs', 'wifi_password_path'), $password, 'xsd:string'],
+        ]));
+
+        if ($parameterValues === []) {
+            throw new \InvalidArgumentException('Isi SSID, password, atau keduanya.');
+        }
+
         try {
             $response = $this->send(fn (PendingRequest $http) => $http
                 ->withQueryParameters(['connection_request' => '', 'timeout' => 3000])
                 ->post('/devices/'.rawurlencode($this->deviceId($asset)).'/tasks', [
                     'name' => 'setParameterValues',
-                    'parameterValues' => [
-                        [$this->settings->get('genieacs', 'ssid_path'), $ssid, 'xsd:string'],
-                        [$this->settings->get('genieacs', 'wifi_password_path'), $password, 'xsd:string'],
-                    ],
+                    'parameterValues' => $parameterValues,
                 ]));
         } catch (GenieAcsTimeoutException) {
             return WifiUpdateResult::Unconfirmed;

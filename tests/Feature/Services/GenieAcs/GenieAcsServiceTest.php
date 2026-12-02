@@ -92,6 +92,22 @@ class GenieAcsServiceTest extends TestCase
             ]);
     }
 
+    public function test_update_wifi_sends_only_the_parameter_that_is_given(): void
+    {
+        $this->configure();
+        Http::fake(['*' => Http::response([], 200)]);
+        $asset = Asset::factory()->create(['genieacs_device_id' => 'dev-1']);
+
+        $this->service()->updateWifi($asset, null, 'password123');
+
+        Http::assertSent(fn (Request $request) => $request['parameterValues'] === [
+            ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.KeyPassphrase', 'password123', 'xsd:string'],
+        ]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->service()->updateWifi($asset, null, null);
+    }
+
     public function test_update_wifi_reports_task_queued_for_offline_device(): void
     {
         $this->configure();

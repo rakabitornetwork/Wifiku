@@ -200,6 +200,29 @@ class ChatBotTest extends TestCase
         $this->assertTrue(Activity::where('log_name', 'Portal Pelanggan')->exists());
     }
 
+    public function test_wifi_flow_can_change_only_the_name_or_only_the_password(): void
+    {
+        $customer = $this->customer();
+        $this->ont($customer);
+        $this->fakeAcs();
+
+        $this->say('wifi');
+        $this->assertStringContainsString('Ketik nama WiFi baru', $this->say('3'));
+        $confirm = $this->say('Nama Saja');
+        $this->assertStringContainsString('Password: tidak diubah', $confirm);
+        $this->assertStringContainsString('✅ WiFi diperbarui', $this->say('ya'));
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+            && count($request['parameterValues']) === 1 && $request['parameterValues'][0][1] === 'Nama Saja');
+
+        $this->say('wifi');
+        $this->assertStringContainsString('Ketik password WiFi baru', $this->say('4'));
+        $confirm = $this->say('rahasia-baru-99');
+        $this->assertStringContainsString('Nama WiFi: tidak diubah', $confirm);
+        $this->assertStringContainsString('✅ WiFi diperbarui', $this->say('ya'));
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+            && count($request['parameterValues']) === 1 && $request['parameterValues'][0][1] === 'rahasia-baru-99');
+    }
+
     public function test_wifi_flow_validates_input_and_can_be_cancelled(): void
     {
         $customer = $this->customer();

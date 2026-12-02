@@ -327,13 +327,6 @@ function UsageCard({ usage }: { usage: Usage }) {
 function WifiCard({ currentSsid }: { currentSsid: string | null }) {
     const form = useForm({ ssid: '', password: '', password_confirmation: '' });
 
-    useEffect(() => {
-        if (currentSsid && form.data.ssid === '') {
-            form.setData('ssid', currentSsid);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentSsid]);
-
     const submit = (event: FormEvent) => {
         event.preventDefault();
         form.post('/pelanggan/wifi', { preserveScroll: true, onSuccess: () => form.reset('password', 'password_confirmation') });
@@ -341,22 +334,22 @@ function WifiCard({ currentSsid }: { currentSsid: string | null }) {
 
     return (
         <Card className={cn('p-6', panel)}>
-            <h2 className="text-base font-semibold">Ganti nama dan password WiFi</h2>
+            <h2 className="text-base font-semibold">Ganti nama dan/atau password WiFi</h2>
             <p className="mt-3 flex items-start gap-2.5 rounded-lg border border-amber-300/70 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-300" />
-                <span>Setelah disimpan, semua perangkat yang tersambung akan terputus dan harus menyambung lagi dengan nama dan password baru. Catat password baru Anda; password yang sedang aktif bisa dilihat di kartu Status ONU.</span>
+                <span>Isi salah satu atau keduanya; kolom yang dikosongkan tidak diubah. Setelah disimpan, semua perangkat yang tersambung akan terputus dan harus menyambung lagi dengan data WiFi yang baru. Catat password baru Anda; password yang sedang aktif bisa dilihat di kartu Status ONU.</span>
             </p>
             <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-                <Field label="Nama WiFi (SSID)" error={form.errors.ssid} hint="Maksimal 32 karakter." className="sm:col-span-2 lg:col-span-1">
-                    <Input value={form.data.ssid} onChange={(event) => form.setData('ssid', event.target.value)} maxLength={32} required />
+                <Field label="Nama WiFi (SSID)" error={form.errors.ssid} hint="Maksimal 32 karakter. Kosongkan bila tidak diubah." className="sm:col-span-2 lg:col-span-1">
+                    <Input value={form.data.ssid} onChange={(event) => form.setData('ssid', event.target.value)} maxLength={32} placeholder={currentSsid ?? undefined} />
                 </Field>
-                <Field label="Password baru" error={form.errors.password} hint="8–63 karakter.">
-                    <Input type="password" value={form.data.password} onChange={(event) => form.setData('password', event.target.value)} minLength={8} maxLength={63} autoComplete="new-password" required />
+                <Field label="Password baru" error={form.errors.password} hint="8–63 karakter. Kosongkan bila tidak diubah.">
+                    <Input type="password" value={form.data.password} onChange={(event) => form.setData('password', event.target.value)} minLength={8} maxLength={63} autoComplete="new-password" />
                 </Field>
                 <Field label="Ulangi password baru" error={form.errors.password_confirmation}>
-                    <Input type="password" value={form.data.password_confirmation} onChange={(event) => form.setData('password_confirmation', event.target.value)} minLength={8} maxLength={63} autoComplete="new-password" required />
+                    <Input type="password" value={form.data.password_confirmation} onChange={(event) => form.setData('password_confirmation', event.target.value)} minLength={form.data.password === '' ? undefined : 8} maxLength={63} autoComplete="new-password" required={form.data.password !== ''} />
                 </Field>
-                <Button variant="save" type="submit" className="h-11 sm:col-span-2 lg:col-span-1" disabled={form.processing}>
+                <Button variant="save" type="submit" className="h-11 sm:col-span-2 lg:col-span-1" disabled={form.processing || (form.data.ssid === '' && form.data.password === '')}>
                     {form.processing ? 'Mengirim ke ONU...' : 'Simpan pengaturan WiFi'}
                 </Button>
             </form>
