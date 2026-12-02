@@ -15,8 +15,10 @@ use App\Jobs\Network\ProcessOverdueCustomersJob;
 use App\Jobs\Network\SyncIsolationStatusJob;
 use App\Jobs\Network\SyncPppoeSessionsJob;
 use App\Jobs\Voucher\ExpireVouchersJob;
+use App\Jobs\Vpn\DeleteLapsedVpnAccountsJob;
 use App\Jobs\Vpn\ExpirePendingVpnAccountsJob;
 use App\Jobs\Vpn\ExpireVpnAccountsJob;
+use App\Jobs\Vpn\SendVpnWeeklyReminderJob;
 use App\Models\Asset;
 use App\Models\CustomerDailyUsage;
 use App\Models\CustomerUsage;
@@ -77,3 +79,9 @@ Schedule::job(new ExpirePendingVpnAccountsJob)->dailyAt('00:25')->name('expire-p
 
 // VPN Tunnel: akun yang lewat masa aktif dinonaktifkan dan diputus dari router server.
 Schedule::job(new ExpireVpnAccountsJob)->dailyAt('00:20')->name('expire-vpn-accounts')->onOneServer()->withoutOverlapping(60);
+
+// VPN Tunnel: akun yang tidak diperpanjang satu bulan sejak masa berlakunya habis dihapus (sesudah pemutusan harian).
+Schedule::job(new DeleteLapsedVpnAccountsJob)->dailyAt('00:30')->name('delete-lapsed-vpn-accounts')->onOneServer()->withoutOverlapping(60);
+
+// VPN Tunnel: pengingat mingguan ke Telegram admin (tagihan belum lunas dan akun yang akan dihapus).
+Schedule::job(new SendVpnWeeklyReminderJob)->weeklyOn(1, '08:30')->name('vpn-weekly-reminder')->onOneServer()->withoutOverlapping(60);

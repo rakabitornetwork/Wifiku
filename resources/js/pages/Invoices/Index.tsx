@@ -51,7 +51,7 @@ export default function InvoicesIndex({
     const isOwner = props.auth?.user.roles.includes("Owner") ?? false;
     const [messaging, setMessaging] = useState<InvoiceRow | null>(null);
     const [voiding, setVoiding] = useState<InvoiceRow | null>(null);
-    const form = useForm({ amount: "" });
+    const form = useForm({ amount: "", method: "cash", channel: "" });
 
     const applyFilter = (status: string) =>
         router.get(
@@ -65,7 +65,11 @@ export default function InvoicesIndex({
 
     const openPayment = (invoice: InvoiceRow) => {
         setPaying(invoice);
-        form.setData("amount", String(invoice.total - invoice.amount_paid));
+        form.setData({
+            amount: String(invoice.total - invoice.amount_paid),
+            method: invoice.vpn_account ? "transfer" : "cash",
+            channel: "",
+        });
         form.clearErrors();
     };
 
@@ -251,8 +255,8 @@ export default function InvoicesIndex({
                                                                     invoice,
                                                                 )
                                                             }
-                                                            aria-label="Bayar tunai"
-                                                            title="Bayar tunai"
+                                                            aria-label="Catat pembayaran"
+                                                            title="Catat pembayaran tunai atau transfer"
                                                         >
                                                             <Banknote className="size-4" />
                                                         </Button>
@@ -315,7 +319,7 @@ export default function InvoicesIndex({
             <Modal
                 open={paying !== null}
                 onClose={() => setPaying(null)}
-                title="Pembayaran Tunai"
+                title="Catat Pembayaran"
                 description={
                     paying
                         ? `${paying.invoice_number} · ${paying.customer?.name ?? paying.vpn_account?.name ?? paying.mitra?.name}`
@@ -365,6 +369,40 @@ export default function InvoicesIndex({
                                 </span>
                             </div>
                         </div>
+                        <Field
+                            label="Metode"
+                            error={form.errors.method}
+                            hint={
+                                form.data.method === "transfer"
+                                    ? "Pemilik sudah mentransfer ke rekening Anda. Pastikan dana sudah masuk sebelum mencatat."
+                                    : "Uang diterima langsung di kasir."
+                            }
+                        >
+                            <Select
+                                value={form.data.method}
+                                onChange={(event) =>
+                                    form.setData("method", event.target.value)
+                                }
+                            >
+                                <option value="cash">Tunai (kasir)</option>
+                                <option value="transfer">Transfer bank</option>
+                            </Select>
+                        </Field>
+                        {form.data.method === "transfer" && (
+                            <Field
+                                label="Bank / catatan transfer"
+                                error={form.errors.channel}
+                                hint="Opsional, mis. BCA a.n. Budi, atau nomor referensi."
+                            >
+                                <Input
+                                    value={form.data.channel}
+                                    maxLength={50}
+                                    onChange={(event) =>
+                                        form.setData("channel", event.target.value)
+                                    }
+                                />
+                            </Field>
+                        )}
                         <Field
                             label="Nominal diterima (Rp)"
                             error={form.errors.amount}

@@ -35,7 +35,7 @@ class VpnBillingPresenter
             // Transaksi QRIS/VA yang masih berlaku, agar pelanggan bisa melanjutkan tanpa membuat yang baru.
             'checkout_url' => $pending?->checkout_url,
             'paid_at' => $invoice->paid_at?->toDateString(),
-            'paid_via' => $paid === null ? null : ($paid->method === PaymentMethod::Cash ? 'Tunai' : ($paid->channel ? PaymentChannelCatalog::label($paid->channel) : 'Online')),
+            'paid_via' => $paid === null ? null : ($paid->method === PaymentMethod::Cash ? 'Tunai' : ($paid->method === PaymentMethod::Transfer ? 'Transfer' : ($paid->channel ? PaymentChannelCatalog::label($paid->channel) : 'Online'))),
         ];
     }
 

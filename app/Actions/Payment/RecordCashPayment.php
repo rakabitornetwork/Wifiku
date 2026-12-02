@@ -16,7 +16,8 @@ class RecordCashPayment
     public function __construct(private readonly ApplyPayment $applyPayment) {}
 
     /**
-     * Catat pembayaran tunai di kasir; nominal tidak boleh melebihi sisa tagihan.
+     * Catat pembayaran manual di panel admin: tunai di kasir, atau transfer bank yang sudah dikonfirmasi pemiliknya
+     * (`$channel` menyimpan nama bank atau catatan transfer). Nominal tidak boleh melebihi sisa tagihan.
      *
      * Pemeriksaan sisa tagihan, pembuatan Payment, dan pembukuannya berjalan dalam satu transaksi dengan invoice dikunci
      * lebih dulu, sehingga dua ketukan bersamaan tidak bisa sama-sama lolos pemeriksaan dan melunasi invoice dua kali.
@@ -29,9 +30,15 @@ class RecordCashPayment
      *
      * @throws ValidationException bila invoice sudah lunas/dibatalkan atau nominal melebihi sisa tagihan (kunci `amount`).
      */
-    public function handle(Invoice $invoice, int $amount, User $cashier): Payment
+    public function handle(Invoice $invoice, int $amount, User $cashier, PaymentMethod $method = PaymentMethod::Cash, ?string $channel = null): Payment
     {
-        $payment = DB::transaction(function () use ($invoice, $amount, $cashier): Payment {
+        if (! in_array($method, [PaymentMethod::Cash, PaymentMethod::Transfer], true)) {
+            throw ValidationException::withMessages(['method' => 'Metode pembayaran manual hanya tunai atau transfer.']);
+        }
+
+        $label = $method === PaymentMethod::Transfer ? 'transfer' : 'tunai';
+
+        $payment = DB::transaction(function () use ($invoice, $amount, $cashier, $method, $channel, $label): Payment {
             $locked = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
             $outstanding = $locked->total - $locked->amount_paid;
 
@@ -46,8 +53,9 @@ class RecordCashPayment
             $payment = Payment::create([
                 'invoice_id' => $locked->id,
                 'customer_id' => $locked->customer_id,
-                'method' => PaymentMethod::Cash,
-                'merchant_ref' => Payment::newReference('CASH'),
+                'method' => $method,
+                'channel' => filled($channel) ? mb_substr(trim($channel), 0, 50) : null,
+                'merchant_ref' => Payment::newReference($method === PaymentMethod::Transfer ? 'TRF' : 'CASH'),
                 'amount' => $amount,
                 'status' => PaymentStatus::Pending,
                 'received_by' => $cashier->id,
@@ -59,8 +67,8 @@ class RecordCashPayment
             activity('Pembayaran')
                 ->performedOn($locked)
                 ->causedBy($cashier)
-                ->withProperties(['invoice' => $locked->invoice_number, 'amount' => $amount, 'merchant_ref' => $payment->merchant_ref])
-                ->log('Pembayaran tunai Rp '.number_format($amount, 0, ',', '.').' dicatat untuk '.$locked->invoice_number);
+                ->withProperties(['invoice' => $locked->invoice_number, 'amount' => $amount, 'merchant_ref' => $payment->merchant_ref, 'method' => $method->value, 'channel' => $payment->channel])
+                ->log("Pembayaran {$label} Rp ".number_format($amount, 0, ',', '.').' dicatat untuk '.$locked->invoice_number);
 
             return $payment;
         });

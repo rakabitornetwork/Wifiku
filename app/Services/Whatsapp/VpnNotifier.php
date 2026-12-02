@@ -52,6 +52,23 @@ class VpnNotifier
         ]));
     }
 
+    /**
+     * Pengingat pada hari jatuh tempo: tunnel diputus otomatis lewat tengah malam bila belum dibayar.
+     */
+    public function invoiceDueToday(Invoice $invoice): void
+    {
+        $account = $invoice->vpnAccount;
+
+        $this->send($account, WhatsappMessageType::Reminder, implode("\n", [
+            "Halo {$account->name},",
+            '',
+            "Hari ini jatuh tempo tagihan {$invoice->invoice_number} sebesar {$this->rupiah(max(0, $invoice->total - $invoice->amount_paid))} untuk VPN Tunnel akun {$account->username}.",
+            'Bila belum dibayar, tunnel VPN akan terputus otomatis lewat tengah malam nanti.',
+            '',
+            "Bayar online (QRIS/VA): {$this->portalUrl($account)}",
+        ]));
+    }
+
     public function paymentReceived(Payment $payment): void
     {
         $invoice = $payment->invoice;
@@ -89,6 +106,19 @@ class VpnNotifier
             '',
             "Masa berlaku VPN Tunnel akun {$account->username} telah habis sehingga tunnel diputus.",
             "Perpanjang dan aktifkan kembali otomatis lewat: {$this->portalUrl($account)}",
+        ]));
+    }
+
+    /**
+     * Pemberitahuan akun dihapus otomatis karena tidak diperpanjang selama satu bulan sejak masa berlakunya habis.
+     */
+    public function deletedForNonPayment(VpnAccount $account): void
+    {
+        $this->send($account, WhatsappMessageType::Isolir, implode("\n", [
+            "Halo {$account->name},",
+            '',
+            "Akun VPN Tunnel {$account->username} kami hapus karena tidak diperpanjang selama satu bulan sejak masa berlakunya habis.",
+            "Untuk berlangganan lagi, buat akun baru lewat: {$this->memberUrl()}",
         ]));
     }
 

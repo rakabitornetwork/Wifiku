@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 class VoidCashPayment
 {
     /**
-     * Batalkan pembayaran tunai yang salah catat dan buka kembali invoice-nya.
+     * Batalkan pembayaran manual (tunai atau transfer) yang salah catat dan buka kembali invoice-nya.
      * Tidak mengisolir ulang pelanggan dan tidak memundurkan masa akses mitra.
      */
     public function handle(Payment $payment, User $owner, string $reason): void
@@ -22,8 +22,8 @@ class VoidCashPayment
         $invoice = DB::transaction(function () use ($payment): Invoice {
             $locked = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
-            if ($locked->method !== PaymentMethod::Cash || $locked->status !== PaymentStatus::Paid) {
-                throw ValidationException::withMessages(['payment' => 'Hanya pembayaran tunai yang sudah lunas yang bisa dibatalkan.']);
+            if (! in_array($locked->method, [PaymentMethod::Cash, PaymentMethod::Transfer], true) || $locked->status !== PaymentStatus::Paid) {
+                throw ValidationException::withMessages(['payment' => 'Hanya pembayaran manual (tunai atau transfer) yang sudah lunas yang bisa dibatalkan.']);
             }
 
             $invoice = Invoice::whereKey($locked->invoice_id)->lockForUpdate()->firstOrFail();
@@ -45,6 +45,6 @@ class VoidCashPayment
             ->performedOn($invoice)
             ->causedBy($owner)
             ->withProperties(['invoice' => $invoice->invoice_number, 'amount' => $payment->amount, 'merchant_ref' => $payment->merchant_ref, 'reason' => $reason])
-            ->log('Pembayaran tunai Rp '.number_format($payment->amount, 0, ',', '.').' dibatalkan untuk '.$invoice->invoice_number);
+            ->log('Pembayaran '.($payment->method === PaymentMethod::Transfer ? 'transfer' : 'tunai').' Rp '.number_format($payment->amount, 0, ',', '.').' dibatalkan untuk '.$invoice->invoice_number);
     }
 }

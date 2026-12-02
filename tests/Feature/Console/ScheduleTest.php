@@ -28,6 +28,8 @@ class ScheduleTest extends TestCase
             'generate-vpn-invoices' => '5 8 * * *',
             'expire-pending-vpn-accounts' => '25 0 * * *',
             'expire-vpn-accounts' => '20 0 * * *',
+            'delete-lapsed-vpn-accounts' => '30 0 * * *',
+            'vpn-weekly-reminder' => '30 8 * * 1',
         ], $events->all());
     }
 }

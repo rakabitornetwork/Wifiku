@@ -420,6 +420,11 @@ export default function Notifications({
                             />
                             <Toggle label="Gangguan ODP baru" checked={value('telegram.alert_outage') !== '0'} onChange={(on) => setField('telegram.alert_outage', on ? '1' : '0')} />
                             <Toggle
+                                label="Ringkasan mingguan VPN (tagihan belum lunas, akun yang akan dihapus) dan akun VPN dihapus otomatis"
+                                checked={value('telegram.alert_vpn') !== '0'}
+                                onChange={(on) => setField('telegram.alert_vpn', on ? '1' : '0')}
+                            />
+                            <Toggle
                                 label="Pesan WhatsApp gagal"
                                 checked={value('telegram.alert_whatsapp') !== '0'}
                                 onChange={(on) => setField('telegram.alert_whatsapp', on ? '1' : '0')}

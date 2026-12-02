@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 class PaymentVoidController extends Controller
 {
     /**
-     * Daftar pembayaran tunai lunas pada sebuah invoice (hanya Owner).
+     * Daftar pembayaran manual (tunai atau transfer) yang lunas pada sebuah invoice (hanya Owner).
      */
     public function index(Request $request, Invoice $invoice): JsonResponse
     {
@@ -24,7 +24,7 @@ class PaymentVoidController extends Controller
 
         return response()->json(
             $invoice->payments()
-                ->where('method', PaymentMethod::Cash)
+                ->whereIn('method', [PaymentMethod::Cash, PaymentMethod::Transfer])
                 ->where('status', PaymentStatus::Paid)
                 ->with('receiver:id,name')
                 ->orderBy('id')
@@ -32,6 +32,8 @@ class PaymentVoidController extends Controller
                 ->map(fn (Payment $payment): array => [
                     'id' => $payment->id,
                     'merchant_ref' => $payment->merchant_ref,
+                    'method' => $payment->method->value,
+                    'channel' => $payment->channel,
                     'amount' => $payment->amount,
                     'paid_at' => $payment->paid_at?->toIso8601String(),
                     'received_by' => $payment->receiver?->name,
@@ -57,7 +59,7 @@ class PaymentVoidController extends Controller
             throw $exception;
         }
 
-        Toast::success("Pembayaran tunai {$payment->merchant_ref} dibatalkan; invoice dibuka kembali.");
+        Toast::success("Pembayaran {$payment->merchant_ref} dibatalkan; invoice dibuka kembali.");
 
         return back();
     }

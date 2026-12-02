@@ -55,6 +55,7 @@ class SettingDefinitions
         'telegram.alert_pppoe' => ['label' => 'Pelanggan terputus dan tersambung kembali', 'default' => '1', 'rules' => ['nullable', 'in:0,1']],
         'telegram.alert_voucher' => ['label' => 'Voucher mulai dipakai', 'default' => '1', 'rules' => ['nullable', 'in:0,1']],
         'telegram.alert_outage' => ['label' => 'Gangguan ODP baru', 'default' => '1', 'rules' => ['nullable', 'in:0,1']],
+        'telegram.alert_vpn' => ['label' => 'Ringkasan mingguan VPN & akun dihapus otomatis', 'default' => '1', 'rules' => ['nullable', 'in:0,1']],
         'telegram.alert_whatsapp' => ['label' => 'Pesan WhatsApp gagal terkirim', 'default' => '1', 'rules' => ['nullable', 'in:0,1']],
         'notify.welcome' => ['label' => 'Selamat datang pelanggan baru', 'default' => '1', 'rules' => ['nullable', 'in:0,1'], 'hint' => 'Sekali saat pelanggan aktif baru didaftarkan.'],
         'notify.invoice' => ['label' => 'Tagihan baru', 'default' => '1', 'rules' => ['nullable', 'in:0,1'], 'hint' => 'Dikirim saat invoice terbit, pukul 08.00.'],

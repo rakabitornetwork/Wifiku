@@ -4,9 +4,11 @@ namespace App\Services\Telegram;
 
 use App\Jobs\Notification\SendTelegramMessageJob;
 use App\Models\Customer;
+use App\Models\Invoice;
 use App\Models\Outage;
 use App\Models\Router;
 use App\Models\Voucher;
+use App\Models\VpnAccount;
 use App\Models\WhatsappMessage;
 use App\Services\Settings\SettingService;
 use Carbon\CarbonInterface;
@@ -242,6 +244,71 @@ Isolir akan dicoba lagi pada penjadwalan berikutnya.'));
     public function whatsappFailed(WhatsappMessage $message): void
     {
         $this->send('alert_whatsapp', "📵 Pesan WhatsApp gagal terkirim ke {$message->phone} (jenis: {$message->type->value}).".($message->error ? "\n{$message->error}" : ''));
+    }
+
+    /**
+     * Ringkasan mingguan VPN Tunnel: tagihan yang belum lunas dan akun yang akan dihapus otomatis. Tidak dikirim bila keduanya kosong.
+     *
+     * @param  Collection<int, Invoice>  $unpaid  invoice VPN belum lunas, dengan relasi vpnAccount
+     * @param  Collection<int, VpnAccount>  $deletions  akun yang dijadwalkan dihapus dalam tujuh hari ke depan
+     */
+    public function vpnWeeklyDigest(Collection $unpaid, Collection $deletions, int $deleteGraceMonths): void
+    {
+        if ($unpaid->isEmpty() && $deletions->isEmpty()) {
+            return;
+        }
+
+        $lines = ['📅 PENGINGAT MINGGUAN VPN TUNNEL', '━━━━━━━━━━━━━━━━━━'];
+
+        if ($unpaid->isNotEmpty()) {
+            $overdue = $unpaid->filter(fn (Invoice $invoice): bool => $invoice->due_date->isBefore(today()))->count();
+            $outstanding = $unpaid->sum(fn (Invoice $invoice): int => max(0, $invoice->total - $invoice->amount_paid));
+
+            $lines[] = "💸 Tagihan belum lunas: {$unpaid->count()} (Rp ".number_format($outstanding, 0, ',', '.').')'.($overdue > 0 ? ", {$overdue} lewat jatuh tempo" : '');
+
+            foreach ($unpaid->take(15) as $invoice) {
+                $late = $invoice->due_date->isBefore(today()) ? ' ⚠️' : '';
+                $lines[] = "• {$invoice->vpnAccount?->name} ({$invoice->vpnAccount?->username}) · Rp ".number_format(max(0, $invoice->total - $invoice->amount_paid), 0, ',', '.')." · tempo {$invoice->due_date->format('d/m/Y')}{$late}";
+            }
+
+            if ($unpaid->count() > 15) {
+                $lines[] = '… dan '.($unpaid->count() - 15).' lainnya.';
+            }
+
+            $lines[] = '';
+        }
+
+        if ($deletions->isNotEmpty()) {
+            $lines[] = "🗑 Akan dihapus otomatis dalam 7 hari (tidak diperpanjang {$deleteGraceMonths} bulan): {$deletions->count()}";
+
+            foreach ($deletions->take(15) as $account) {
+                $lines[] = "• {$account->name} ({$account->username}) · dihapus {$account->expires_at->copy()->addMonthsNoOverflow($deleteGraceMonths)->format('d/m/Y')}";
+            }
+
+            if ($deletions->count() > 15) {
+                $lines[] = '… dan '.($deletions->count() - 15).' lainnya.';
+            }
+
+            $lines[] = '';
+        }
+
+        $lines[] = 'Catat pelunasan manual lewat menu Tagihan & Invoice bila pemilik sudah transfer.';
+
+        $this->send('alert_vpn', implode("\n", $lines));
+    }
+
+    /**
+     * Akun VPN yang baru saja dihapus otomatis karena tidak diperpanjang.
+     */
+    public function vpnAccountDeleted(VpnAccount $account): void
+    {
+        $this->send('alert_vpn', implode("\n", [
+            '🗑 AKUN VPN DIHAPUS OTOMATIS',
+            '━━━━━━━━━━━━━━━━━━',
+            "Akun: {$account->name} ({$account->username})",
+            'Masa berlaku habis: '.($account->expires_at?->format('d/m/Y') ?? '-'),
+            'PPP secret dan port forward dicabut dari router server lewat antrean.',
+        ]));
     }
 
     private function send(string $switch, string $text): void
