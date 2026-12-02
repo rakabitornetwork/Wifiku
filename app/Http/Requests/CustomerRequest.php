@@ -38,6 +38,11 @@ class CustomerRequest extends FormRequest
         }
 
         $this->merge(['whatsapp' => $whatsapp]);
+
+        // Bayar di muka selalu mengikuti tanggal pasang: ditagih penuh saat pasang, lalu di tanggal yang sama tiap bulan.
+        if ($this->input('billing_mode') === BillingMode::Prepaid->value) {
+            $this->merge(['billing_cycle' => BillingCycle::Anniversary->value]);
+        }
     }
 
     /**

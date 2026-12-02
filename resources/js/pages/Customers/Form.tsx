@@ -90,6 +90,14 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
     const availablePackages = useMemo(() => packages.filter((item) => item.router_id === null || item.router_id === routerId), [packages, routerId]);
     const availableOdps = useMemo(() => odps.filter((item) => item.router_id === routerId), [odps, routerId]);
 
+    const prepaid = form.data.billing_mode === 'prepaid';
+
+    useEffect(() => {
+        if (prepaid && form.data.billing_cycle !== 'anniversary') {
+            form.setData('billing_cycle', 'anniversary');
+        }
+    }, [prepaid, form.data.billing_cycle]);
+
     const [preview, setPreview] = useState<BillingPreview | null>(null);
     const { installed_at: installedAt, billing_cycle: billingCycle, billing_day: billingDay, due_days: dueDays, package_id: packageId, billing_mode: billingMode } = form.data;
 
@@ -316,8 +324,8 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
                                 )}
                             </div>
                         )}
-                        <Field label="Siklus tagihan" error={form.errors.billing_cycle}>
-                            <Select value={form.data.billing_cycle} onChange={set('billing_cycle')}>
+                        <Field label="Siklus tagihan" error={form.errors.billing_cycle} hint={prepaid ? 'Bayar di muka: ditagih penuh saat pasang, lalu di tanggal yang sama tiap bulan.' : form.data.billing_mode === 'postpaid' ? 'Bayar di akhir: pilih Fixed Date; tagihan pertama prorata sampai tanggal tagihan.' : undefined}>
+                            <Select value={form.data.billing_cycle} onChange={set('billing_cycle')} disabled={prepaid}>
                                 <option value="fixed">Fixed Date (tanggal tetap)</option>
                                 <option value="anniversary">Anniversary (mengikuti awal penagihan)</option>
                             </Select>
