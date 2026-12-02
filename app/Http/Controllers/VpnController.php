@@ -45,6 +45,7 @@ class VpnController extends Controller
             'routers' => Router::orderBy('name')->get(['id', 'name']),
             'search' => $search,
             'serverId' => $serverId ? (string) $serverId : '',
+            'members' => VpnMember::query()->orderBy('name')->get(['id', 'name', 'email']),
             'memberFilter' => $memberId ? VpnMember::query()->find($memberId, ['id', 'name']) : null,
         ]);
     }

@@ -42,6 +42,7 @@ type ServerRow = {
 type AccountRow = {
     id: number;
     vpn_server_id: number;
+    vpn_member_id: number | null;
     name: string;
     whatsapp: string | null;
     protocol: 'l2tp' | 'sstp';
@@ -61,7 +62,7 @@ type AccountRow = {
     member: { id: number; name: string; email: string } | null;
 };
 
-type Props = { accounts: Paginated<AccountRow>; servers: ServerRow[]; routers: { id: number; name: string }[]; search: string; serverId: string; memberFilter: { id: number; name: string } | null };
+type Props = { accounts: Paginated<AccountRow>; servers: ServerRow[]; routers: { id: number; name: string }[]; search: string; serverId: string; members: { id: number; name: string; email: string }[]; memberFilter: { id: number; name: string } | null };
 
 /** Layanan standar; kode di akhir port publik mengikuti pola server (lihat VpnPortPlanner di backend). */
 const portPresets = [
@@ -94,9 +95,9 @@ const protocolLabel = { l2tp: 'L2TP', sstp: 'SSTP' } as const;
 
 const emptyServer = { router_id: '', name: '', public_host: '', local_address: '10.99.0.1', pool_start: '10.99.0.2', pool_end: '10.99.0.254', ipsec_secret: '', use_ipsec: true, sstp_port: '443', port_block_offset: '122', l2tp_enabled: true, sstp_enabled: true, is_active: true, notes: '' };
 
-const emptyAccount = { vpn_server_id: '', name: '', whatsapp: '', protocol: 'sstp', username: '', password: '', remote_address: '', forwards: [] as Forward[], status: 'active', expires_at: '', monthly_price: '0', notes: '' };
+const emptyAccount = { vpn_server_id: '', vpn_member_id: '', name: '', whatsapp: '', protocol: 'sstp', username: '', password: '', remote_address: '', forwards: [] as Forward[], status: 'active', expires_at: '', monthly_price: '0', notes: '' };
 
-export default function VpnIndex({ accounts, servers, routers, search, serverId, memberFilter }: Props) {
+export default function VpnIndex({ accounts, servers, routers, search, serverId, members, memberFilter }: Props) {
     const sort = useServerSort();
     const [serverEditing, setServerEditing] = useState<ServerRow | null>(null);
     const [serverOpen, setServerOpen] = useState(false);
@@ -166,6 +167,7 @@ export default function VpnIndex({ accounts, servers, routers, search, serverId,
         setAccountEditing(account);
         accountForm.setData({
             vpn_server_id: String(account.vpn_server_id),
+            vpn_member_id: account.vpn_member_id ? String(account.vpn_member_id) : '',
             name: account.name,
             whatsapp: account.whatsapp ?? '',
             protocol: account.protocol,
@@ -596,6 +598,16 @@ export default function VpnIndex({ accounts, servers, routers, search, serverId,
                         <Select value={accountForm.data.protocol} onChange={(event) => accountForm.setData('protocol', event.target.value)} required>
                             {(!selectedServer || selectedServer.sstp_enabled) && <option value="sstp">SSTP</option>}
                             {(!selectedServer || selectedServer.l2tp_enabled) && <option value="l2tp">{selectedServer && !selectedServer.use_ipsec ? 'L2TP' : 'L2TP/IPsec'}</option>}
+                        </Select>
+                    </Field>
+                    <Field label="Member (portal pelanggan)" error={accountErrors.vpn_member_id} hint="Akun yang dihubungkan tampil di portal member, termasuk tagihannya.">
+                        <Select value={accountForm.data.vpn_member_id} onChange={(event) => accountForm.setData('vpn_member_id', event.target.value)}>
+                            <option value="">Tanpa member</option>
+                            {members.map((member) => (
+                                <option key={member.id} value={member.id}>
+                                    {member.name} ({member.email})
+                                </option>
+                            ))}
                         </Select>
                     </Field>
                     <Field label="Nama pelanggan" error={accountForm.errors.name}>

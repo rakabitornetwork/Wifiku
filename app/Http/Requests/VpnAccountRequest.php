@@ -36,7 +36,10 @@ class VpnAccountRequest extends FormRequest
             $whatsapp = '62'.substr($whatsapp, 1);
         }
 
-        $this->merge(['whatsapp' => $whatsapp === '' ? null : $whatsapp]);
+        $this->merge([
+            'whatsapp' => $whatsapp === '' ? null : $whatsapp,
+            'vpn_member_id' => filled($this->input('vpn_member_id')) ? $this->input('vpn_member_id') : null,
+        ]);
     }
 
     /**
@@ -49,6 +52,7 @@ class VpnAccountRequest extends FormRequest
 
         return [
             'vpn_server_id' => ['required', 'integer', 'exists:vpn_servers,id'],
+            'vpn_member_id' => ['nullable', 'integer', 'exists:vpn_members,id'],
             'name' => ['required', 'string', 'max:255'],
             'whatsapp' => ['nullable', 'string', 'regex:/^62\d{8,13}$/'],
             'protocol' => ['required', Rule::enum(VpnProtocol::class)],

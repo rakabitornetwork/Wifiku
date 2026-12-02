@@ -9,6 +9,7 @@ use App\Models\VpnMember;
 use App\Models\VpnServer;
 use App\Models\WhatsappMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CreatesUsers;
@@ -156,5 +157,101 @@ class VpnMemberAdminTest extends TestCase
 
         $this->assertModelExists($withAccount);
         $this->assertModelMissing($empty);
+    }
+
+    public function test_admin_creates_member_and_links_imported_accounts(): void
+    {
+        Queue::fake();
+        $server = VpnServer::factory()->create();
+        $imported = VpnAccount::factory()->for($server, 'server')->create(['adopted' => true, 'whatsapp' => null]);
+        $withPhone = VpnAccount::factory()->for($server, 'server')->create(['adopted' => true, 'whatsapp' => '6281111111111']);
+        $untouched = VpnAccount::factory()->for($server, 'server')->create(['adopted' => true]);
+
+        $this->actingAs($this->admin())->post('/vpn/members', [
+            'name' => 'Rizqi',
+            'email' => 'Rizqi@Example.com',
+            'whatsapp' => '081224812498',
+            'password' => 'rahasia123',
+            'account_ids' => [$imported->id, $withPhone->id],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $member = VpnMember::sole();
+        $this->assertSame('rizqi@example.com', $member->email);
+        $this->assertSame('6281224812498', $member->whatsapp);
+        $this->assertTrue(Hash::check('rahasia123', $member->password));
+        $this->assertSame($member->id, $imported->fresh()->vpn_member_id);
+        $this->assertSame('6281224812498', $imported->fresh()->whatsapp);
+        $this->assertSame('6281111111111', $withPhone->fresh()->whatsapp);
+        $this->assertNull($untouched->fresh()->vpn_member_id);
+        $this->assertSame(0, WhatsappMessage::count());
+        Queue::assertNothingPushed();
+    }
+
+    public function test_member_created_without_password_receives_a_set_password_link(): void
+    {
+        $this->actingAs($this->admin())->post('/vpn/members', [
+            'name' => 'Budi',
+            'email' => 'budi@example.com',
+            'whatsapp' => '6281234567890',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('6281234567890', WhatsappMessage::sole()->phone);
+        $this->assertStringContainsString('/vpn-tunnel/reset-password/', WhatsappMessage::sole()->body);
+    }
+
+    public function test_accounts_already_owned_by_another_member_cannot_be_linked(): void
+    {
+        $owner = VpnMember::factory()->create();
+        $owned = VpnAccount::factory()->create(['vpn_member_id' => $owner->id]);
+
+        $this->actingAs($this->admin())->post('/vpn/members', [
+            'name' => 'Budi',
+            'email' => 'budi@example.com',
+            'whatsapp' => '6281234567890',
+            'password' => 'rahasia123',
+            'account_ids' => [$owned->id],
+        ])->assertSessionHasErrors('account_ids.0');
+
+        $this->assertSame(1, VpnMember::count());
+        $this->assertSame($owner->id, $owned->fresh()->vpn_member_id);
+    }
+
+    public function test_member_page_lists_accounts_without_a_member(): void
+    {
+        VpnAccount::factory()->create(['name' => 'Impor', 'adopted' => true]);
+        VpnAccount::factory()->create(['vpn_member_id' => VpnMember::factory()->create()->id]);
+
+        $this->actingAs($this->admin())->get('/vpn/members')->assertInertia(
+            fn (Assert $page) => $page->has('unassignedAccounts', 1)->where('unassignedAccounts.0.name', 'Impor')->where('unassignedAccounts.0.adopted', true),
+        );
+    }
+
+    public function test_technician_cannot_create_members(): void
+    {
+        $this->actingAs($this->userWithRole('Teknisi'))->post('/vpn/members', ['name' => 'X'])->assertForbidden();
+    }
+
+    public function test_account_form_can_link_and_unlink_a_member(): void
+    {
+        Queue::fake();
+        $member = VpnMember::factory()->create();
+        $account = VpnAccount::factory()->create(['adopted' => true]);
+        $payload = fn (?int $memberId): array => [
+            'vpn_server_id' => $account->vpn_server_id,
+            'vpn_member_id' => $memberId,
+            'name' => $account->name,
+            'protocol' => $account->protocol->value,
+            'username' => $account->username,
+            'remote_address' => $account->remote_address,
+            'status' => $account->status->value,
+            'monthly_price' => $account->monthly_price,
+        ];
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->put("/vpn/accounts/{$account->id}", $payload($member->id))->assertSessionHasNoErrors();
+        $this->assertSame($member->id, $account->fresh()->vpn_member_id);
+
+        $this->actingAs($admin)->put("/vpn/accounts/{$account->id}", $payload(null))->assertSessionHasNoErrors();
+        $this->assertNull($account->fresh()->vpn_member_id);
     }
 }

@@ -223,6 +223,7 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
         Route::post('servers/{server}/install', [VpnServerController::class, 'install'])->name('servers.install');
         Route::resource('servers', VpnServerController::class)->only(['store', 'update', 'destroy']);
         Route::get('members', [VpnMemberController::class, 'index'])->name('members.index');
+        Route::post('members', [VpnMemberController::class, 'store'])->name('members.store');
         Route::put('members/{member}', [VpnMemberController::class, 'update'])->name('members.update');
         Route::delete('members/{member}', [VpnMemberController::class, 'destroy'])->name('members.destroy');
         Route::post('members/{member}/reset-link', [VpnMemberController::class, 'sendResetLink'])->name('members.reset-link');
