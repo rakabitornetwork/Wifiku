@@ -414,4 +414,14 @@ class CustomerControllerTest extends TestCase
         $this->actingAs($this->admin())->getJson('/customers/search?q=bud')->assertJsonCount(1)->assertJsonPath('0.name', 'Budi Santoso');
         $this->actingAs($this->admin())->getJson('/customers/search?q=b')->assertExactJson([]);
     }
+
+    public function test_search_can_be_limited_to_active_customers(): void
+    {
+        Customer::factory()->create(['name' => 'Budi Aktif', 'status' => CustomerStatus::Active]);
+        Customer::factory()->create(['name' => 'Budi Isolir', 'status' => CustomerStatus::Isolated]);
+        Customer::factory()->create(['name' => 'Budi Mati', 'status' => CustomerStatus::Inactive]);
+
+        $this->actingAs($this->admin())->getJson('/customers/search?q=bud&status=active')->assertJsonCount(1)->assertJsonPath('0.name', 'Budi Aktif');
+        $this->actingAs($this->admin())->getJson('/customers/search?q=bud')->assertJsonCount(3);
+    }
 }

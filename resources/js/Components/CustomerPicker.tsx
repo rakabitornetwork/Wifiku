@@ -7,10 +7,12 @@ export type CustomerOption = { id: number; customer_code: string; name: string }
 type Props = {
     value: CustomerOption | null;
     onChange: (customer: CustomerOption | null) => void;
+    /** Batasi hasil ke satu status pelanggan, mis. 'active'. */
+    status?: string;
 };
 
 /** Pencarian pelanggan asinkron (kode atau nama) agar daftar pelanggan besar tidak dimuat sekaligus. */
-export function CustomerPicker({ value, onChange }: Props) {
+export function CustomerPicker({ value, onChange, status }: Props) {
     const [term, setTerm] = useState('');
     const [results, setResults] = useState<CustomerOption[]>([]);
 
@@ -24,7 +26,7 @@ export function CustomerPicker({ value, onChange }: Props) {
         const controller = new AbortController();
         const timer = window.setTimeout(async () => {
             try {
-                const response = await fetch(`/customers/search?q=${encodeURIComponent(term)}`, {
+                const response = await fetch(`/customers/search?q=${encodeURIComponent(term)}${status ? `&status=${status}` : ''}`, {
                     headers: { Accept: 'application/json' },
                     signal: controller.signal,
                 });
@@ -38,7 +40,7 @@ export function CustomerPicker({ value, onChange }: Props) {
             window.clearTimeout(timer);
             controller.abort();
         };
-    }, [term]);
+    }, [term, status]);
 
     if (value) {
         return (

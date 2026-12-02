@@ -26,6 +26,7 @@ type Props = {
     selectedCustomerId?: number | null;
     onSelectCustomer?: (id: number | null) => void;
     onCableChange?: (customerId: number, path: [number, number][] | null) => void;
+    onPlaceCustomer?: (latitude: number, longitude: number) => void;
     onAddCustomer?: (latitude: number, longitude: number) => void;
     onCustomerMove?: (customerId: number, latitude: number, longitude: number) => void;
 };
@@ -97,7 +98,7 @@ function odpColor(odp: MapOdp): string {
 
 const statusColor: Record<string, string> = { active: '#6366f1', isolated: '#ef4444', inactive: '#94a3b8' };
 
-export function MapView({ odps, customers, showCustomers, showLines, pickMode, onPick, editLines = false, selectedCustomerId = null, onSelectCustomer, onCableChange, onCustomerMove, onAddCustomer }: Props) {
+export function MapView({ odps, customers, showCustomers, showLines, pickMode, onPick, editLines = false, selectedCustomerId = null, onSelectCustomer, onCableChange, onCustomerMove, onAddCustomer, onPlaceCustomer }: Props) {
     const container = useRef<HTMLDivElement>(null);
     const map = useRef<L.Map | null>(null);
     const layer = useRef<L.LayerGroup | null>(null);
@@ -107,8 +108,8 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
     const handles = useRef<L.LayerGroup | null>(null);
     const lines = useRef(new Map<number, CableLine>());
     const customerMarkers = useRef(new Map<number, L.Marker>());
-    const editRef = useRef({ editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove, onAddCustomer });
-    editRef.current = { editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove, onAddCustomer };
+    const editRef = useRef({ editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove, onAddCustomer, onPlaceCustomer });
+    editRef.current = { editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove, onAddCustomer, onPlaceCustomer };
 
     /** Gambar ulang pegangan titik belok untuk garis yang sedang dipilih. */
     const renderHandles = () => {
@@ -185,25 +186,39 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
 
         instance.doubleClickZoom.disable();
 
-        // Klik kanan di area peta: tawarkan menambah pelanggan di titik itu (hanya bila pemanggil menyediakan aksinya).
+        // Klik kanan di area peta: tawarkan memasang pelanggan aktif atau menambah pelanggan baru di titik itu.
         instance.on('contextmenu', (event: L.LeafletMouseEvent) => {
-            const add = editRef.current.onAddCustomer;
+            const { onAddCustomer: add, onPlaceCustomer: place } = editRef.current;
 
-            if (!add || pickRef.current.pickMode) {
+            if ((!add && !place) || pickRef.current.pickMode) {
                 return;
             }
 
             const latitude = Number(event.latlng.lat.toFixed(7));
             const longitude = Number(event.latlng.lng.toFixed(7));
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.textContent = 'Tambah pelanggan di sini';
-            button.style.cssText = 'font-weight:600;cursor:pointer;background:none;border:0;padding:2px 0;color:inherit';
-            button.addEventListener('click', () => {
-                instance.closePopup();
-                add(latitude, longitude);
-            });
-            L.popup({ closeButton: false }).setLatLng(event.latlng).setContent(button).openOn(instance);
+            const menu = document.createElement('div');
+            menu.style.cssText = 'display:flex;flex-direction:column;align-items:flex-start;gap:4px';
+            const addAction = (label: string, action: (lat: number, lng: number) => void) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = label;
+                button.style.cssText = 'font-weight:600;cursor:pointer;background:none;border:0;padding:2px 0;color:inherit;text-align:left';
+                button.addEventListener('click', () => {
+                    instance.closePopup();
+                    action(latitude, longitude);
+                });
+                menu.appendChild(button);
+            };
+
+            if (place) {
+                addAction('Pasang pelanggan aktif di sini', place);
+            }
+
+            if (add) {
+                addAction('Tambah pelanggan baru di sini', add);
+            }
+
+            L.popup({ closeButton: false }).setLatLng(event.latlng).setContent(menu).openOn(instance);
         });
 
         // Ukuran wadah berubah tanpa peristiwa jendela (sidebar diciutkan, transisi halaman): tanpa ini penanda dan ubin bergeser.

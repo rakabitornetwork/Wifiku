@@ -3,6 +3,7 @@ import { Megaphone, MapPin, Pencil, Plus, RotateCcw, Route } from 'lucide-react'
 import { type FormEvent, useState } from 'react';
 
 import { ConfirmDelete } from '@/Components/ConfirmDelete';
+import { CustomerPicker, type CustomerOption } from '@/Components/CustomerPicker';
 import { type MapCustomer, type MapOdp, MapView } from '@/Components/MapView';
 import { PageHeader } from '@/Components/PageHeader';
 import { Badge } from '@/Components/ui/Badge';
@@ -44,6 +45,27 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
 
     const addCustomerAt = (latitude: number, longitude: number) => {
         router.get('/customers/create', { latitude, longitude });
+    };
+
+    const [placing, setPlacing] = useState<{ latitude: number; longitude: number } | null>(null);
+    const [placedCustomer, setPlacedCustomer] = useState<CustomerOption | null>(null);
+    const [placeProcessing, setPlaceProcessing] = useState(false);
+
+    const closePlacing = () => {
+        setPlacing(null);
+        setPlacedCustomer(null);
+    };
+
+    const placeCustomer = () => {
+        if (!placing || !placedCustomer) {
+            return;
+        }
+
+        router.put(
+            `/topology/customers/${placedCustomer.id}/location`,
+            { latitude: placing.latitude, longitude: placing.longitude },
+            { preserveScroll: true, preserveState: true, only: ['customers'], onStart: () => setPlaceProcessing(true), onFinish: () => setPlaceProcessing(false), onSuccess: closePlacing },
+        );
     };
 
     const openCreate = () => {
@@ -176,6 +198,7 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
                     onCableChange={saveCable}
                     onCustomerMove={saveCustomerLocation}
                     onAddCustomer={can('customers.manage') ? addCustomerAt : undefined}
+                    onPlaceCustomer={canManage ? (latitude, longitude) => setPlacing({ latitude, longitude }) : undefined}
                 />
             </Card>
 
@@ -241,6 +264,28 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
                     </TableWrap>
                 )}
             </Card>
+
+            <Modal
+                open={placing !== null}
+                onClose={closePlacing}
+                title="Pasang pelanggan aktif di peta"
+                description={placing ? `Titik ${placing.latitude}, ${placing.longitude}. Lokasi pelanggan yang dipilih akan diganti dengan titik ini.` : undefined}
+                footer={
+                    <>
+                        <Button variant="close" onClick={closePlacing}>
+                            Batal
+                        </Button>
+                        <Button variant="save" onClick={placeCustomer} disabled={!placedCustomer || placeProcessing}>
+                            {placeProcessing ? 'Menyimpan...' : 'Pasang di sini'}
+                        </Button>
+                    </>
+                }
+            >
+                <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-semibold text-foreground/85">Pelanggan aktif</span>
+                    <CustomerPicker value={placedCustomer} onChange={setPlacedCustomer} status="active" />
+                </div>
+            </Modal>
 
             <Modal
                 open={open}

@@ -264,7 +264,7 @@ class CustomerController extends Controller
     }
 
     /**
-     * Pencarian ringan untuk CustomerPicker (mis. memasangkan ONT ke pelanggan).
+     * Pencarian ringan untuk CustomerPicker (mis. memasangkan ONT ke pelanggan); `status` opsional membatasi hasil.
      */
     public function search(Request $request): JsonResponse
     {
@@ -274,18 +274,18 @@ class CustomerController extends Controller
             return response()->json([]);
         }
 
+        $status = CustomerStatus::tryFrom((string) $request->query('status'));
+
         return response()->json(
             Customer::query()
                 ->where(fn ($query) => $query->where('name', 'like', "%{$term}%")->orWhere('customer_code', 'like', "%{$term}%"))
+                ->when($status, fn ($query) => $query->where('status', $status))
                 ->orderBy('name')
                 ->limit(20)
                 ->get(['id', 'customer_code', 'name'])
         );
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     /**
      * Isian awal dari klik kanan di peta: koordinat titik tersebut dan ODP terdekat (beserta router-nya).
      *
@@ -320,6 +320,9 @@ class CustomerController extends Controller
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function formOptions(Request $request, ?int $currentPackageId = null): array
     {
         return [
