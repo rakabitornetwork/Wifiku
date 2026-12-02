@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['type', 'brand', 'model', 'serial_number', 'mac_address', 'ownership', 'status', 'customer_id', 'genieacs_device_id', 'last_rx_power', 'last_seen_at', 'installed_at', 'notes'])]
+#[Fillable(['type', 'brand', 'model', 'serial_number', 'mac_address', 'pppoe_username', 'ownership', 'status', 'customer_id', 'genieacs_device_id', 'last_rx_power', 'last_seen_at', 'installed_at', 'notes'])]
 class Asset extends Model
 {
     /** @use HasFactory<AssetFactory> */
@@ -23,7 +23,7 @@ class Asset extends Model
      *
      * @var list<string>
      */
-    protected array $audited = ['type', 'brand', 'model', 'serial_number', 'mac_address', 'ownership', 'status', 'customer_id', 'installed_at'];
+    protected array $audited = ['type', 'brand', 'model', 'serial_number', 'mac_address', 'pppoe_username', 'ownership', 'status', 'customer_id', 'installed_at'];
 
     public static function auditName(): string
     {

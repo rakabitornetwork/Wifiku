@@ -29,6 +29,7 @@ class AssetRequest extends FormRequest
 
         $this->merge([
             'serial_number' => strtoupper(trim((string) $this->input('serial_number'))),
+            'pppoe_username' => filled(trim((string) $this->input('pppoe_username'))) ? trim((string) $this->input('pppoe_username')) : null,
             'mac_address' => $mac === '' ? null : strtoupper(implode(':', str_split($mac, 2))),
         ]);
     }
@@ -49,6 +50,7 @@ class AssetRequest extends FormRequest
             'model' => ['nullable', 'string', 'max:100'],
             'serial_number' => ['required', 'string', 'max:100', Rule::unique('assets')->ignore($asset)],
             'mac_address' => ['nullable', 'mac_address', Rule::unique('assets')->ignore($asset)],
+            'pppoe_username' => ['nullable', 'string', 'max:100'],
             'ownership' => ['required', Rule::enum(AssetOwnership::class)],
             'status' => ['required', Rule::enum(AssetStatus::class)],
             'customer_id' => [

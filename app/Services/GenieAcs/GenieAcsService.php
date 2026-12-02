@@ -51,16 +51,17 @@ class GenieAcsService
     /**
      * Daftar perangkat terdaftar di GenieACS (maksimal MAX_IMPORT_DEVICES), dibaca per halaman.
      *
-     * @return list<array{device_id: string, serial_number: string, manufacturer: string|null, model: string|null, rx_power: float|null, last_inform: CarbonImmutable|null}>
+     * @return list<array{device_id: string, serial_number: string, manufacturer: string|null, model: string|null, pppoe_username: string|null, rx_power: float|null, last_inform: CarbonImmutable|null}>
      */
     public function listDevices(): array
     {
         $paths = $this->rxPowerPaths();
+        $pppoePaths = $this->pppoeUsernamePaths();
         $devices = [];
 
         for ($skip = 0; $skip < self::MAX_IMPORT_DEVICES; $skip += self::PAGE_SIZE) {
             $page = $this->get('/devices', [
-                'projection' => implode(',', ['_id', '_deviceId', '_lastInform', ...$paths]),
+                'projection' => implode(',', ['_id', '_deviceId', '_lastInform', ...$paths, ...$pppoePaths]),
                 'sort' => json_encode(['_id' => 1]),
                 'limit' => (string) self::PAGE_SIZE,
                 'skip' => (string) $skip,
@@ -78,6 +79,7 @@ class GenieAcsService
                     'serial_number' => (string) $serial,
                     'manufacturer' => data_get($device, '_deviceId._Manufacturer') ?: null,
                     'model' => data_get($device, '_deviceId._ProductClass') ?: null,
+                    'pppoe_username' => $this->stringValue($device, ...$pppoePaths),
                     'rx_power' => $this->extractRxPower($device, $paths),
                     'last_inform' => isset($device['_lastInform']) ? CarbonImmutable::parse($device['_lastInform']) : null,
                 ];
@@ -111,6 +113,14 @@ class GenieAcsService
     private function rxPowerPaths(): array
     {
         return array_values(array_filter(array_map('trim', explode(',', (string) $this->settings->get('genieacs', 'rx_power_paths')))));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function pppoeUsernamePaths(): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', (string) $this->settings->get('genieacs', 'pppoe_username_paths')))));
     }
 
     /**

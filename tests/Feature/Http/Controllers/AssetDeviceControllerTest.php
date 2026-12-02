@@ -76,7 +76,8 @@ class AssetDeviceControllerTest extends TestCase
         (new SettingService)->set('genieacs', 'base_url', 'http://acs.local:7557');
         $existing = Asset::factory()->create(['serial_number' => 'ZTEG0001', 'brand' => null, 'genieacs_device_id' => null]);
         Http::fake(['*' => Http::response([
-            ['_id' => 'dev-1', '_deviceId' => ['_SerialNumber' => 'ZTEG0001', '_Manufacturer' => 'ZTE', '_ProductClass' => 'F660'], '_lastInform' => now()->toIso8601String()],
+            ['_id' => 'dev-1', '_deviceId' => ['_SerialNumber' => 'ZTEG0001', '_Manufacturer' => 'ZTE', '_ProductClass' => 'F660'], '_lastInform' => now()->toIso8601String(),
+                'InternetGatewayDevice' => ['WANDevice' => ['1' => ['WANConnectionDevice' => ['1' => ['WANPPPConnection' => ['1' => ['Username' => ['_value' => 'budi@teslatech']]]]]]]]],
             ['_id' => 'dev-2', '_deviceId' => ['_SerialNumber' => 'ZTEG0002', '_Manufacturer' => 'ZTE', '_ProductClass' => 'F609'], '_lastInform' => now()->toIso8601String()],
             ['_id' => 'dev-3', '_deviceId' => []],
             ['_id' => 'dev-4', '_deviceId' => ['_SerialNumber' => 'abcDEF1234', '_Manufacturer' => 'DISCOVERYSERVICE', '_ProductClass' => 'DISCOVERYSERVICE']],
@@ -90,6 +91,8 @@ class AssetDeviceControllerTest extends TestCase
         $this->assertSame('dev-1', $existing->fresh()->genieacs_device_id);
         $this->assertSame('ZTE', $existing->fresh()->brand);
         $this->assertSame(AssetStatus::InStock, Asset::where('serial_number', 'ZTEG0002')->first()->status);
+        $this->assertSame('budi@teslatech', $existing->fresh()->pppoe_username);
+        $this->assertNull(Asset::where('serial_number', 'ZTEG0002')->first()->pppoe_username);
     }
 
     public function test_import_reports_acs_failure_without_crashing(): void

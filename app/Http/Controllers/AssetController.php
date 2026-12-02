@@ -26,6 +26,7 @@ class AssetController extends Controller
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('serial_number', 'like', "%{$search}%")
                     ->orWhere('mac_address', 'like', "%{$search}%")
+                    ->orWhere('pppoe_username', 'like', "%{$search}%")
                     ->orWhere('brand', 'like', "%{$search}%")
                     ->orWhere('model', 'like', "%{$search}%")
                     ->orWhereHas('customer', fn ($query) => $query->where('name', 'like', "%{$search}%"));
@@ -79,6 +80,7 @@ class AssetController extends Controller
             'serial_number' => 'serial_number',
             'type' => 'type',
             'mac_address' => 'mac_address',
+            'pppoe_username' => 'pppoe_username',
             'ownership' => 'ownership',
             'customer' => fn () => Customer::query()->select('name')->whereColumn('customers.id', 'assets.customer_id'),
             'rx_power' => 'last_rx_power',

@@ -34,6 +34,7 @@ class ImportGenieAcsDevices
             $telemetry = array_filter([
                 'last_rx_power' => $device['rx_power'],
                 'last_seen_at' => $device['last_inform'],
+                'pppoe_username' => $device['pppoe_username'],
             ], fn ($value) => $value !== null);
 
             if ($asset === null) {

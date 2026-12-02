@@ -24,6 +24,7 @@ type AssetRow = {
     model: string | null;
     serial_number: string;
     mac_address: string | null;
+    pppoe_username: string | null;
     ownership: string;
     status: string;
     customer_id: number | null;
@@ -38,7 +39,7 @@ type Filters = { search: string; status: string; type: string };
 
 const typeLabels: Record<string, string> = { ont: 'ONT', router: 'Router', stb: 'STB', other: 'Lainnya' };
 
-const emptyForm = { type: 'ont', brand: '', model: '', serial_number: '', mac_address: '', ownership: 'company', status: 'in_stock', installed_at: '', notes: '' };
+const emptyForm = { type: 'ont', brand: '', model: '', serial_number: '', mac_address: '', pppoe_username: '', ownership: 'company', status: 'in_stock', installed_at: '', notes: '' };
 
 export default function AssetsIndex({ assets, filters }: { assets: Paginated<AssetRow>; filters: Filters }) {
     const sort = useServerSort();
@@ -85,6 +86,7 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
             model: asset.model ?? '',
             serial_number: asset.serial_number,
             mac_address: asset.mac_address ?? '',
+            pppoe_username: asset.pppoe_username ?? '',
             ownership: asset.ownership,
             status: asset.status,
             customer_id: asset.customer_id ? String(asset.customer_id) : '',
@@ -125,7 +127,7 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
 
             <Card>
                 <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
-                    <SearchInput value={filters.search} placeholder="Cari serial, MAC, merek, pelanggan..." extra={{ status: filters.status || undefined, type: filters.type || undefined }} />
+                    <SearchInput value={filters.search} placeholder="Cari serial, MAC, ID PPPoE, merek, pelanggan..." extra={{ status: filters.status || undefined, type: filters.type || undefined }} />
                     <Select className="sm:w-40" value={filters.type} onChange={(event) => applyFilter('type', event.target.value)} aria-label="Filter jenis">
                         <option value="">Semua jenis</option>
                         {Object.entries(typeLabels).map(([value, label]) => (
@@ -152,6 +154,7 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                                     <SortTh column="serial_number" state={sort}>Serial number</SortTh>
                                     <SortTh column="type" state={sort}>Jenis / model</SortTh>
                                     <SortTh column="mac_address" state={sort}>MAC</SortTh>
+                                    <SortTh column="pppoe_username" state={sort}>ID PPPoE</SortTh>
                                     <SortTh column="ownership" state={sort}>Kepemilikan</SortTh>
                                     <SortTh column="customer" state={sort}>Pelanggan</SortTh>
                                     <SortTh column="rx_power" state={sort}>RX Power</SortTh>
@@ -168,6 +171,7 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                                             <span className="text-muted-foreground"> · {[asset.brand, asset.model].filter(Boolean).join(' ') || '-'}</span>
                                         </Td>
                                         <Td className="num text-muted-foreground">{asset.mac_address ?? '-'}</Td>
+                                        <Td className="num">{asset.pppoe_username ?? <span className="text-muted-foreground">-</span>}</Td>
                                         <Td className="text-center">{asset.ownership === 'company' ? <Badge tone="blue">Milik perusahaan</Badge> : <Badge>Milik pelanggan</Badge>}</Td>
                                         <Td>
                                             {asset.customer ? (
@@ -248,6 +252,9 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                     </Field>
                     <Field label="MAC address" error={form.errors.mac_address}>
                         <Input value={form.data.mac_address} onChange={(event) => form.setData('mac_address', event.target.value)} placeholder="AA:BB:CC:DD:EE:FF" />
+                    </Field>
+                    <Field label="ID PPPoE" error={form.errors.pppoe_username} hint="Terisi otomatis saat Impor dari GenieACS.">
+                        <Input value={form.data.pppoe_username} onChange={(event) => form.setData('pppoe_username', event.target.value)} placeholder="username@isp" />
                     </Field>
                     <Field label="Jenis" error={form.errors.type}>
                         <Select value={form.data.type} onChange={(event) => form.setData('type', event.target.value)}>
