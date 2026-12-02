@@ -13,6 +13,9 @@ type Defaults = {
     period_end: string;
     due_date: string;
     amount: number;
+    monthly_price: number;
+    prorata_days: number | null;
+    period_days: number | null;
     existing: string | null;
     under_promise: boolean;
 };
@@ -122,7 +125,7 @@ export function ManualInvoiceModal({ customer, onClose }: Props) {
                         </Button>
                     </div>
 
-                    <Field label={`Jumlah (Rp)${defaults.package ? ` · paket ${defaults.package}` : ''}`} error={form.errors.amount} hint={`Bawaan: ${formatRupiah(defaults.amount)} (harga paket).`}>
+                    <Field label={`Jumlah (Rp)${defaults.package ? ` · paket ${defaults.package}` : ''}`} error={form.errors.amount} hint={defaults.prorata_days !== null ? `Bawaan: ${formatRupiah(defaults.amount)} (prorata ${defaults.prorata_days}/${defaults.period_days} hari dari ${formatRupiah(defaults.monthly_price)}).` : `Bawaan: ${formatRupiah(defaults.amount)} (harga paket).`}>
                         <Input type="number" min={1} value={form.data.amount} onChange={(event) => form.setData('amount', event.target.value)} />
                     </Field>
 

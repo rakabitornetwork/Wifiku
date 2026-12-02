@@ -186,11 +186,61 @@ class InvoiceGeneratorService
      * Terbitkan invoice atas permintaan admin untuk periode dan jatuh tempo pilihan (boleh sudah lewat). Tidak mengirim
      * pesan apa pun; pemanggil memutuskan pesan tagihan atau isolir. Pemanggil memastikan periodenya belum ditagih.
      */
-    public function issueManually(Customer $customer, CarbonImmutable $periodStart, CarbonImmutable $periodEnd, CarbonImmutable $dueDate, int $total): Invoice
+    public function issueManually(Customer $customer, CarbonImmutable $periodStart, CarbonImmutable $periodEnd, CarbonImmutable $dueDate, int $total, ?array $prorata = null): Invoice
     {
         $today = CarbonImmutable::today();
 
-        return $this->createWithRetry(fn (): Invoice => $this->createInvoice($customer, $today, $periodStart->startOfDay(), $periodEnd->startOfDay(), $total, null, $dueDate->startOfDay()));
+        return $this->createWithRetry(fn (): Invoice => $this->createInvoice($customer, $today, $periodStart->startOfDay(), $periodEnd->startOfDay(), $total, $prorata, $dueDate->startOfDay()));
+    }
+
+    /**
+     * Usulan periode dan nominal untuk tagihan manual, dengan aturan yang sama dengan penerbit otomatis: periode mulai
+     * tidak lebih awal dari Awal penagihan, dan nominalnya prorata bila layanan baru mulai di tengah siklus. Bila Awal
+     * penagihan jatuh setelah siklus yang sedang ditagih, usulannya siklus yang memuat Awal penagihan itu.
+     *
+     * @return array{period_start: CarbonImmutable, period_end: CarbonImmutable, amount: int, monthly_price: int, prorata: array{amount: int, days: int, period_days: int}|null}
+     */
+    public function proposeManualPeriod(Customer $customer, CarbonImmutable $today): array
+    {
+        $customer->loadMissing('package');
+        $installedAt = CarbonImmutable::parse($customer->installed_at)->startOfDay();
+        [$cycleStart, $cycleEnd] = $this->billableCycle($customer->billing_day, $today);
+
+        if ($installedAt->greaterThan($cycleEnd)) {
+            [$cycleStart, $cycleEnd] = $this->cycleContaining($customer->billing_day, $installedAt);
+        }
+
+        $serviceStart = $installedAt->max($cycleStart);
+        $price = (int) $customer->package->price;
+        $prorata = $serviceStart->greaterThan($cycleStart) ? $this->prorata->calculate($price, $serviceStart, $cycleStart, $cycleEnd) : null;
+
+        return [
+            'period_start' => $serviceStart,
+            'period_end' => $cycleEnd,
+            'amount' => $prorata['amount'] ?? $price,
+            'monthly_price' => $price,
+            'prorata' => $prorata,
+        ];
+    }
+
+    /**
+     * Rincian prorata bila periode manual yang dipilih adalah bagian siklus (mulai setelah awal siklus) dan nominalnya sama
+     * dengan hitungan prorata; selain itu null, dan invoice dicatat sebagai tagihan biasa dengan nominal pilihan admin.
+     *
+     * @return array{amount: int, days: int, period_days: int}|null
+     */
+    public function prorataMatching(Customer $customer, CarbonImmutable $periodStart, CarbonImmutable $periodEnd, int $total): ?array
+    {
+        $customer->loadMissing('package');
+        [$cycleStart, $cycleEnd] = $this->cycleContaining($customer->billing_day, $periodEnd);
+
+        if (! $periodEnd->startOfDay()->equalTo($cycleEnd) || ! $periodStart->startOfDay()->greaterThan($cycleStart)) {
+            return null;
+        }
+
+        $prorata = $this->prorata->calculate((int) $customer->package->price, $periodStart, $cycleStart, $cycleEnd);
+
+        return $prorata['amount'] === $total ? $prorata : null;
     }
 
     /**

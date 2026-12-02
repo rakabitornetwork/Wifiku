@@ -49,7 +49,7 @@ class CreateManualInvoice
             throw ValidationException::withMessages(['period_end' => "Periode yang berakhir {$periodEnd->format('d/m/Y')} sudah punya tagihan {$existing->invoice_number}."]);
         }
 
-        $invoice = $this->generator->issueManually($customer, $periodStart, $periodEnd, $dueDate, $total);
+        $invoice = $this->generator->issueManually($customer, $periodStart, $periodEnd, $dueDate, $total, $this->generator->prorataMatching($customer, $periodStart, $periodEnd, $total));
 
         activity('Invoice')->causedBy($actor)->performedOn($invoice)->withProperties([
             'invoice' => $invoice->invoice_number,

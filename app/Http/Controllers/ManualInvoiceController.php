@@ -14,13 +14,15 @@ use Illuminate\Http\RedirectResponse;
 class ManualInvoiceController extends Controller
 {
     /**
-     * Isian awal dialog: siklus yang akan ditagih menurut mode penagihan, jatuh tempo bawaan, dan harga paket.
+     * Isian awal dialog: siklus yang akan ditagih menurut mode penagihan dan Awal penagihan, jatuh tempo bawaan, dan nominal (prorata bila layanan mulai di tengah siklus).
      */
     public function defaults(Customer $customer, InvoiceGeneratorService $generator): JsonResponse
     {
         $customer->loadMissing('package');
         $today = CarbonImmutable::today();
-        [$start, $end] = $generator->billableCycle($customer->billing_day, $today);
+        $proposal = $generator->proposeManualPeriod($customer, $today);
+        $start = $proposal['period_start'];
+        $end = $proposal['period_end'];
 
         return response()->json([
             'status' => $customer->status->value,
@@ -28,7 +30,10 @@ class ManualInvoiceController extends Controller
             'period_start' => $start->toDateString(),
             'period_end' => $end->toDateString(),
             'due_date' => ($generator->isPostpaid() ? $today->max($end->addDay()) : $today)->addDays($customer->due_days)->toDateString(),
-            'amount' => $customer->package?->price ?? 0,
+            'amount' => $proposal['amount'],
+            'monthly_price' => $proposal['monthly_price'],
+            'prorata_days' => $proposal['prorata']['days'] ?? null,
+            'period_days' => $proposal['prorata']['period_days'] ?? null,
             'existing' => $generator->existingFor($customer, $end)?->invoice_number,
             'under_promise' => $customer->promise_to_pay_until !== null && $customer->promise_to_pay_until->greaterThanOrEqualTo($today),
         ]);
