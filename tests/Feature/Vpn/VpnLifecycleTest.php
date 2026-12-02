@@ -125,6 +125,23 @@ class VpnLifecycleTest extends TestCase
         $this->assertSame(InvoiceStatus::Unpaid, $invoice->fresh()->status);
     }
 
+    // --- Template pesan ---
+
+    public function test_owner_can_edit_vpn_template_and_notifier_uses_it(): void
+    {
+        $account = $this->account(['name' => 'Budi']);
+        $owner = $this->owner();
+
+        $this->actingAs($owner)->get('/settings/message-templates')->assertOk()->assertSee('vpn_suspended', false);
+
+        $this->actingAs($owner)->put('/settings/message-templates/vpn_suspended', ['body' => 'Halo {nama}, akun {username} putus. Bayar: {link_bayar}'])->assertSessionHasNoErrors();
+        $this->actingAs($owner)->put('/settings/message-templates/vpn_suspended', ['body' => 'Tanpa tautan'])->assertSessionHasErrors('body');
+
+        app(VpnNotifier::class)->suspended($account);
+
+        $this->assertStringStartsWith("Halo Budi, akun {$account->username} putus. Bayar: ", WhatsappMessage::sole()->body);
+    }
+
     // --- Pengingat hari jatuh tempo ---
 
     public function test_vpn_due_day_reminder_is_sent_once(): void

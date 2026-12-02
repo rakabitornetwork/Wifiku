@@ -3,11 +3,11 @@
 namespace App\Services\Whatsapp;
 
 use App\Enums\VpnAccountStatus;
-use App\Enums\WhatsappMessageType;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\VpnAccount;
 use App\Models\VpnMember;
+use App\Services\Messaging\MessageTemplates;
 use App\Services\Settings\SettingService;
 use Carbon\CarbonInterface;
 
@@ -19,37 +19,36 @@ class VpnNotifier
     public function __construct(
         private readonly WhatsappNotificationService $whatsapp,
         private readonly SettingService $settings,
+        private readonly MessageTemplates $templates,
     ) {}
 
     public function invoiceIssued(Invoice $invoice): void
     {
         $account = $invoice->vpnAccount;
 
-        $this->send($account, WhatsappMessageType::Invoice, implode("\n", [
-            "Halo {$account->name},",
-            '',
-            ($account->status === VpnAccountStatus::Pending ? 'Tagihan aktivasi' : 'Tagihan perpanjangan')." VPN Tunnel {$this->company()} (akun {$account->username}) periode {$this->date($invoice->period_start)} s.d. {$this->date($invoice->period_end)} sudah terbit.",
-            "No. invoice: {$invoice->invoice_number}",
-            "Total: {$this->rupiah($invoice->total)}",
-            "Jatuh tempo: {$this->date($invoice->due_date)}",
-            '',
-            "Bayar online (QRIS/VA): {$this->portalUrl($account)}",
-            'Terima kasih.',
-        ]));
+        $this->send($account, 'vpn_invoice_issued', [
+            ...$this->base($account),
+            'jenis' => $account->status === VpnAccountStatus::Pending ? 'Tagihan aktivasi' : 'Tagihan perpanjangan',
+            'periode_mulai' => $this->date($invoice->period_start),
+            'periode_selesai' => $this->date($invoice->period_end),
+            'no_invoice' => $invoice->invoice_number,
+            'total' => $this->rupiah($invoice->total),
+            'jatuh_tempo' => $this->date($invoice->due_date),
+            'link_bayar' => $this->portalUrl($account),
+        ]);
     }
 
     public function invoiceReminder(Invoice $invoice): void
     {
         $account = $invoice->vpnAccount;
 
-        $this->send($account, WhatsappMessageType::Reminder, implode("\n", [
-            "Halo {$account->name},",
-            '',
-            "Mengingatkan tagihan {$invoice->invoice_number} sebesar {$this->rupiah($invoice->total - $invoice->amount_paid)} untuk VPN Tunnel akun {$account->username} jatuh tempo pada {$this->date($invoice->due_date)}.",
-            'Bila tidak dibayar, tunnel VPN akan terputus otomatis setelah masa berlaku habis.',
-            '',
-            "Bayar online: {$this->portalUrl($account)}",
-        ]));
+        $this->send($account, 'vpn_invoice_reminder', [
+            ...$this->base($account),
+            'no_invoice' => $invoice->invoice_number,
+            'sisa' => $this->rupiah($invoice->total - $invoice->amount_paid),
+            'jatuh_tempo' => $this->date($invoice->due_date),
+            'link_bayar' => $this->portalUrl($account),
+        ]);
     }
 
     /**
@@ -59,14 +58,12 @@ class VpnNotifier
     {
         $account = $invoice->vpnAccount;
 
-        $this->send($account, WhatsappMessageType::Reminder, implode("\n", [
-            "Halo {$account->name},",
-            '',
-            "Hari ini jatuh tempo tagihan {$invoice->invoice_number} sebesar {$this->rupiah(max(0, $invoice->total - $invoice->amount_paid))} untuk VPN Tunnel akun {$account->username}.",
-            'Bila belum dibayar, tunnel VPN akan terputus otomatis lewat tengah malam nanti.',
-            '',
-            "Bayar online (QRIS/VA): {$this->portalUrl($account)}",
-        ]));
+        $this->send($account, 'vpn_invoice_due_today', [
+            ...$this->base($account),
+            'no_invoice' => $invoice->invoice_number,
+            'sisa' => $this->rupiah(max(0, $invoice->total - $invoice->amount_paid)),
+            'link_bayar' => $this->portalUrl($account),
+        ]);
     }
 
     public function paymentReceived(Payment $payment): void
@@ -75,38 +72,30 @@ class VpnNotifier
         $account = $invoice->vpnAccount;
         $remaining = max(0, $invoice->total - $invoice->amount_paid);
 
-        $this->send($account, WhatsappMessageType::Receipt, implode("\n", [
-            "Halo {$account->name},",
-            '',
-            "Pembayaran {$this->rupiah($payment->amount)} untuk {$invoice->invoice_number} telah kami terima pada {$payment->paid_at->format('d/m/Y H:i')}.",
-            $remaining === 0 ? 'Status tagihan: LUNAS.' : "Sisa tagihan: {$this->rupiah($remaining)}.",
-            "Ref: {$payment->merchant_ref}",
-            'Terima kasih.',
-        ]));
+        $this->send($account, 'vpn_payment_received', [
+            ...$this->base($account),
+            'jumlah' => $this->rupiah($payment->amount),
+            'no_invoice' => $invoice->invoice_number,
+            'waktu' => $payment->paid_at->format('d/m/Y H:i'),
+            'status_tagihan' => $remaining === 0 ? 'Status tagihan: LUNAS.' : "Sisa tagihan: {$this->rupiah($remaining)}.",
+            'referensi' => $payment->merchant_ref,
+        ]);
     }
 
     public function extended(VpnAccount $account, bool $reopened, bool $firstActivation = false): void
     {
-        $this->send($account, WhatsappMessageType::Receipt, implode("\n", [
-            "Halo {$account->name},",
-            '',
-            $firstActivation
-                ? "Pembayaran diterima. VPN Tunnel akun {$account->username} sudah aktif dan berlaku sampai {$this->date($account->expires_at)}. Buka portal untuk melihat script RouterOS: {$this->memberUrl()}"
-                : ($reopened
-                ? "VPN Tunnel akun {$account->username} aktif kembali dan berlaku sampai {$this->date($account->expires_at)}. Tunnel akan tersambung otomatis."
-                : "VPN Tunnel akun {$account->username} diperpanjang sampai {$this->date($account->expires_at)}."),
-            'Terima kasih.',
-        ]));
+        $key = $firstActivation ? 'vpn_activated' : ($reopened ? 'vpn_reopened' : 'vpn_extended');
+
+        $this->send($account, $key, [
+            ...$this->base($account),
+            'berlaku_sampai' => $this->date($account->expires_at),
+            'link_member' => $this->memberUrl(),
+        ]);
     }
 
     public function suspended(VpnAccount $account): void
     {
-        $this->send($account, WhatsappMessageType::Isolir, implode("\n", [
-            "Halo {$account->name},",
-            '',
-            "Masa berlaku VPN Tunnel akun {$account->username} telah habis sehingga tunnel diputus.",
-            "Perpanjang dan aktifkan kembali otomatis lewat: {$this->portalUrl($account)}",
-        ]));
+        $this->send($account, 'vpn_suspended', [...$this->base($account), 'link_bayar' => $this->portalUrl($account)]);
     }
 
     /**
@@ -114,12 +103,7 @@ class VpnNotifier
      */
     public function deletedForNonPayment(VpnAccount $account): void
     {
-        $this->send($account, WhatsappMessageType::Isolir, implode("\n", [
-            "Halo {$account->name},",
-            '',
-            "Akun VPN Tunnel {$account->username} kami hapus karena tidak diperpanjang selama satu bulan sejak masa berlakunya habis.",
-            "Untuk berlangganan lagi, buat akun baru lewat: {$this->memberUrl()}",
-        ]));
+        $this->send($account, 'vpn_deleted', [...$this->base($account), 'link_member' => $this->memberUrl()]);
     }
 
     /**
@@ -127,34 +111,40 @@ class VpnNotifier
      */
     public function passwordReset(VpnMember $member, string $url): void
     {
-        $this->whatsapp->queue($member->whatsapp, WhatsappMessageType::PasswordReset, implode("\n", [
-            "Halo {$member->name},",
-            '',
-            "Kami menerima permintaan reset password akun VPN Tunnel {$this->company()} Anda.",
-            'Buka tautan ini untuk membuat password baru (berlaku 60 menit):',
-            $url,
-            '',
-            'Abaikan pesan ini bila Anda tidak memintanya; password Anda tidak berubah.',
-        ]));
+        $this->queueForMember($member, 'vpn_password_reset', ['link_reset' => $url]);
     }
 
     public function passwordChanged(VpnMember $member): void
     {
-        $this->whatsapp->queue($member->whatsapp, WhatsappMessageType::PasswordReset, implode("\n", [
-            "Halo {$member->name},",
-            '',
-            "Password akun VPN Tunnel {$this->company()} Anda baru saja diubah.",
-            'Bila bukan Anda yang melakukannya, segera hubungi CS.',
-        ]));
+        $this->queueForMember($member, 'vpn_password_changed', []);
     }
 
-    private function send(VpnAccount $account, WhatsappMessageType $type, string $body): void
+    /**
+     * @param  array<string, scalar|null>  $variables
+     */
+    private function queueForMember(VpnMember $member, string $key, array $variables): void
+    {
+        $this->whatsapp->queue($member->whatsapp, $this->templates->definition($key)['type'], $this->templates->render($key, ['nama' => $member->name, 'perusahaan' => $this->company(), ...$variables]));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function base(VpnAccount $account): array
+    {
+        return ['nama' => $account->name, 'perusahaan' => $this->company(), 'username' => $account->username];
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $variables
+     */
+    private function send(VpnAccount $account, string $templateKey, array $variables): void
     {
         if (blank($account->whatsapp)) {
             return;
         }
 
-        $this->whatsapp->queue($account->whatsapp, $type, $body);
+        $this->whatsapp->queue($account->whatsapp, $this->templates->definition($templateKey)['type'], $this->templates->render($templateKey, $variables));
     }
 
     private function memberUrl(): string
