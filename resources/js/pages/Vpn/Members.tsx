@@ -10,6 +10,7 @@ import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { Checkbox, Field, Input, Select } from '@/Components/ui/Field';
 import { Modal } from '@/Components/ui/Modal';
+import { VpnTabs } from '@/Components/VpnTabs';
 import { Pagination } from '@/Components/ui/Pagination';
 import { EmptyState, SortTh, Table, TableWrap, Td, Th } from '@/Components/ui/Table';
 import { useServerSort } from '@/Hooks/useSort';
@@ -84,15 +85,13 @@ export default function VpnMembers({ members, search, status, maxAccounts, unass
 
     return (
         <>
-            <PageHeader title="Member VPN" description="Pelanggan layanan VPN Tunnel: mendaftar sendiri lewat /vpn-tunnel atau dibuat manual di sini. Akun dan server VPN-nya ada di menu VPN Tunnel." actions={
-                    <div className="flex items-center gap-3">
-                        <Link href="/vpn" className="text-sm font-semibold text-primary hover:underline">
-                            Buka akun & server VPN
-                        </Link>
-                        <Button variant="add" onClick={openCreate}>
-                            <UserPlus className="size-4" /> Tambah member
-                        </Button>
-                    </div>
+            <PageHeader title="Member VPN" description="Pelanggan layanan VPN Tunnel: mendaftar sendiri lewat /vpn-tunnel atau dibuat manual di sini. Akun dan server VPN-nya ada di tab Akun & Server VPN." />
+
+            <VpnTabs
+                action={
+                    <Button variant="add" onClick={openCreate}>
+                        <UserPlus className="size-4" /> Tambah member
+                    </Button>
                 }
             />
 
