@@ -26,9 +26,10 @@ type Props = {
     selectedCustomerId?: number | null;
     onSelectCustomer?: (id: number | null) => void;
     onCableChange?: (customerId: number, path: [number, number][] | null) => void;
+    onCustomerMove?: (customerId: number, latitude: number, longitude: number) => void;
 };
 
-type CableLine = { line: L.Polyline; odp: L.LatLngTuple; end: L.LatLngTuple; waypoints: L.LatLngTuple[] };
+type CableLine = { line: L.Polyline; hit: L.Polyline; odp: L.LatLngTuple; end: L.LatLngTuple; waypoints: L.LatLngTuple[] };
 
 /** Panjang jalur kabel (ODP, titik belok, pelanggan) dalam meter, dijumlah per ruas. */
 function pathLength(points: L.LatLngExpression[]): number {
@@ -95,7 +96,7 @@ function odpColor(odp: MapOdp): string {
 
 const statusColor: Record<string, string> = { active: '#6366f1', isolated: '#ef4444', inactive: '#94a3b8' };
 
-export function MapView({ odps, customers, showCustomers, showLines, pickMode, onPick, editLines = false, selectedCustomerId = null, onSelectCustomer, onCableChange }: Props) {
+export function MapView({ odps, customers, showCustomers, showLines, pickMode, onPick, editLines = false, selectedCustomerId = null, onSelectCustomer, onCableChange, onCustomerMove }: Props) {
     const container = useRef<HTMLDivElement>(null);
     const map = useRef<L.Map | null>(null);
     const layer = useRef<L.LayerGroup | null>(null);
@@ -104,8 +105,9 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
     pickRef.current = { pickMode, onPick };
     const handles = useRef<L.LayerGroup | null>(null);
     const lines = useRef(new Map<number, CableLine>());
-    const editRef = useRef({ editLines, selectedCustomerId, onSelectCustomer, onCableChange });
-    editRef.current = { editLines, selectedCustomerId, onSelectCustomer, onCableChange };
+    const customerMarkers = useRef(new Map<number, L.Marker>());
+    const editRef = useRef({ editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove });
+    editRef.current = { editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove };
 
     /** Gambar ulang pegangan titik belok untuk garis yang sedang dipilih. */
     const renderHandles = () => {
@@ -206,6 +208,7 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
 
         group.clearLayers();
         lines.current.clear();
+        customerMarkers.current.clear();
         const points: L.LatLngExpression[] = [];
         const odpPosition = new Map<number, L.LatLngTuple>();
 
@@ -236,20 +239,40 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
                 points.push(position);
                 const color = statusColor[customer.status] ?? '#6366f1';
 
-                L.marker(position, { icon: customerIcon(color), keyboard: false })
+                const customerMarker = L.marker(position, { icon: customerIcon(color), keyboard: false, draggable: editRef.current.editLines, zIndexOffset: 500 })
                     .bindPopup(popup(customer.name, [customer.customer_code, customer.status === 'isolated' ? 'Terisolir' : 'Aktif']))
                     .addTo(group);
+                customerMarkers.current.set(customer.id, customerMarker);
+
+                customerMarker.on('drag', () => {
+                    const entry = lines.current.get(customer.id);
+
+                    if (entry) {
+                        const moved = customerMarker.getLatLng();
+                        entry.end = [moved.lat, moved.lng];
+                        const path: L.LatLngTuple[] = [entry.odp, ...entry.waypoints, entry.end];
+                        entry.line.setLatLngs(path);
+                        entry.hit.setLatLngs(path);
+                        refreshDistanceLabel(entry.line);
+                    }
+                });
+                customerMarker.on('dragend', () => {
+                    const moved = customerMarker.getLatLng();
+                    editRef.current.onCustomerMove?.(customer.id, Number(moved.lat.toFixed(7)), Number(moved.lng.toFixed(7)));
+                });
 
                 const odpPoint = customer.odp_id ? odpPosition.get(customer.odp_id) : undefined;
 
                 if (showLines && odpPoint) {
                     const waypoints: L.LatLngTuple[] = (customer.cable_path ?? []).map(([lat, lng]) => [Number(lat), Number(lng)]);
                     const line = L.polyline([odpPoint, ...waypoints, position], { color, weight: 1.5, opacity: 0.55, dashArray: '6 6', className: 'odp-link-line' }).addTo(group);
-                    lines.current.set(customer.id, { line, odp: odpPoint, end: position, waypoints });
+                    // `hit` diisi setelah garis area klik dibuat di bawah.
+                    const entry: CableLine = { line, hit: line, odp: odpPoint, end: position, waypoints };
+                    lines.current.set(customer.id, entry);
                     line.bindTooltip(formatDistance(pathLength(line.getLatLngs() as L.LatLng[])), { permanent: true, direction: 'center', className: 'odp-link-label' });
 
                     // Garis tebal transparan sebagai area klik agar mudah dipilih di layar sentuh.
-                    L.polyline([odpPoint, ...waypoints, position], { color, weight: 16, opacity: 0, className: 'odp-link-hit' })
+                    entry.hit = L.polyline([odpPoint, ...waypoints, position], { color, weight: 16, opacity: 0, className: 'odp-link-hit' })
                         .on('click', (event) => {
                             if (editRef.current.editLines) {
                                 L.DomEvent.stopPropagation(event);
@@ -271,6 +294,14 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
 
     useEffect(() => {
         renderHandles();
+
+        for (const marker of customerMarkers.current.values()) {
+            if (editLines) {
+                marker.dragging?.enable();
+            } else {
+                marker.dragging?.disable();
+            }
+        }
 
         if (container.current) {
             container.current.classList.toggle('cable-editing', editLines);

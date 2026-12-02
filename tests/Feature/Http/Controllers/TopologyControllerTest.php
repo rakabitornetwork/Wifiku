@@ -41,4 +41,29 @@ class TopologyControllerTest extends TestCase
             fn (Assert $page) => $page->has('customers', 2)->where('customers.0.odp_id', $odp->id)->missing('customers.0.whatsapp')->missing('customers.0.address'),
         );
     }
+
+    public function test_moves_customer_location_from_the_map(): void
+    {
+        $customer = Customer::factory()->create(['latitude' => -7.25, 'longitude' => 112.75]);
+
+        $this->actingAs($this->admin())->put("/topology/customers/{$customer->id}/location", ['latitude' => -7.2512345, 'longitude' => 112.7612345])->assertRedirect();
+
+        $customer->refresh();
+        $this->assertEquals(-7.2512345, (float) $customer->latitude);
+        $this->assertEquals(112.7612345, (float) $customer->longitude);
+    }
+
+    public function test_rejects_out_of_range_customer_location(): void
+    {
+        $customer = Customer::factory()->create(['latitude' => -7.25, 'longitude' => 112.75]);
+
+        $this->actingAs($this->admin())->put("/topology/customers/{$customer->id}/location", ['latitude' => 120, 'longitude' => 112.7])->assertSessionHasErrors('latitude');
+    }
+
+    public function test_technician_cannot_move_customer_location(): void
+    {
+        $customer = Customer::factory()->create(['latitude' => -7.25, 'longitude' => 112.75]);
+
+        $this->actingAs($this->userWithRole('Teknisi'))->put("/topology/customers/{$customer->id}/location", ['latitude' => -7.3, 'longitude' => 112.8])->assertForbidden();
+    }
 }

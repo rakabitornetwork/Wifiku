@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\CustomerStatus;
 use App\Enums\OutageStatus;
 use App\Http\Requests\UpdateCableRouteRequest;
+use App\Http\Requests\UpdateCustomerLocationRequest;
 use App\Models\Customer;
 use App\Models\Odp;
 use App\Models\Router;
@@ -43,6 +44,19 @@ class TopologyController extends Controller
             ->all();
 
         $customer->update(['cable_path' => $path === [] ? null : $path]);
+
+        return back();
+    }
+
+    /**
+     * Simpan titik pelanggan yang digeser pada peta.
+     */
+    public function updateCustomerLocation(UpdateCustomerLocationRequest $request, Customer $customer): RedirectResponse
+    {
+        $customer->update([
+            'latitude' => round((float) $request->validated('latitude'), 7),
+            'longitude' => round((float) $request->validated('longitude'), 7),
+        ]);
 
         return back();
     }
