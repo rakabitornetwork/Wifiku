@@ -110,6 +110,21 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
     pickRef.current = { pickMode, onPick };
     const handles = useRef<L.LayerGroup | null>(null);
     const lines = useRef(new Map<number, CableLine>());
+    /** Pelanggan yang popup-nya sedang terbuka; jarak kabel hanya ditampilkan untuk pelanggan terpilih ini atau yang dipilih di mode atur jalur. */
+    const popupCustomerId = useRef<number | null>(null);
+
+    /** Tampilkan label jarak hanya pada garis pelanggan terpilih; garis lain disembunyikan. */
+    const syncDistanceLabels = () => {
+        const activeId = editRef.current.selectedCustomerId ?? popupCustomerId.current;
+
+        for (const [id, entry] of lines.current) {
+            if (id === activeId) {
+                entry.line.openTooltip();
+            } else {
+                entry.line.closeTooltip();
+            }
+        }
+    };
     const customerMarkers = useRef(new Map<number, L.Marker>());
     const odpMarkers = useRef(new Map<number, L.Marker>());
     const editRef = useRef({ editLines, selectedCustomerId, onSelectCustomer, onCableChange, onCustomerMove, onOdpMove, onPlaceCustomer });
@@ -301,6 +316,16 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
                     .bindPopup(popup(customer.name, [customer.customer_code, customer.status === 'isolated' ? 'Terisolir' : 'Aktif']))
                     .addTo(group);
                 customerMarkers.current.set(customer.id, customerMarker);
+                customerMarker.on('popupopen', () => {
+                    popupCustomerId.current = customer.id;
+                    syncDistanceLabels();
+                });
+                customerMarker.on('popupclose', () => {
+                    if (popupCustomerId.current === customer.id) {
+                        popupCustomerId.current = null;
+                        syncDistanceLabels();
+                    }
+                });
 
                 customerMarker.on('drag', () => {
                     const entry = lines.current.get(customer.id);
@@ -348,10 +373,12 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
         }
 
         renderHandles();
+        syncDistanceLabels();
     }, [odps, customers, showCustomers, showLines]);
 
     useEffect(() => {
         renderHandles();
+        syncDistanceLabels();
 
         for (const marker of [...customerMarkers.current.values(), ...odpMarkers.current.values()]) {
             if (editLines) {
