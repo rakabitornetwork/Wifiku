@@ -37,8 +37,8 @@ export default function ProfitLoss({ report, trend }: { report: Report; trend: T
                 actions={
                     <>
                         <Input type="month" className="w-44" value={report.month} onChange={(event) => event.target.value && router.get('/reports/profit-loss', { month: event.target.value }, { preserveState: true })} aria-label="Bulan" />
-                        <Button variant="outline" onClick={() => window.print()}>
-                            <Printer className="size-4" /> Cetak
+                        <Button variant="outline" onClick={() => window.open(`/reports/profit-loss/print?month=${report.month}`, '_blank', 'noopener')}>
+                            <Printer className="size-4" /> Pratinjau cetak
                         </Button>
                     </>
                 }

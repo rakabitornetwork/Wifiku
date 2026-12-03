@@ -35,6 +35,20 @@ class ReportControllerTest extends TestCase
         $this->actingAs($this->admin())->get('/reports/voucher-sales?month=<script>')->assertInertia(fn (Assert $page) => $page->where('month', now()->format('Y-m')));
     }
 
+    public function test_profit_loss_print_preview_renders_for_the_requested_month(): void
+    {
+        Expense::factory()->create(['amount' => 75000, 'expense_date' => '2026-03-10']);
+
+        $this->actingAs($this->admin())->get('/reports/profit-loss/print?month=2026-03')->assertInertia(
+            fn (Assert $page) => $page->component('Print/ProfitLoss')->where('report.month', '2026-03')->where('report.expenses.total', 75000)->has('trend', 6)->has('company.name'),
+        );
+    }
+
+    public function test_profit_loss_print_preview_requires_login(): void
+    {
+        $this->get('/reports/profit-loss/print')->assertRedirect('/login');
+    }
+
     public function test_voucher_sales_page_renders(): void
     {
         $this->actingAs($this->admin())->get('/reports/voucher-sales?month=2026-11')->assertInertia(

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Reports\ProfitLossReport;
 use App\Services\Reports\VoucherSalesReport;
+use App\Services\Settings\SettingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -18,6 +19,26 @@ class ReportController extends Controller
         return Inertia::render('Reports/ProfitLoss', [
             'report' => $report->forMonth($month),
             'trend' => $report->trend($month),
+        ]);
+    }
+
+    /**
+     * Pratinjau cetak Laporan Laba Rugi: halaman A4 tanpa layout admin, siap dicetak ke printer atau disimpan sebagai PDF.
+     */
+    public function profitLossPrint(Request $request, ProfitLossReport $report, SettingService $settings): Response
+    {
+        $month = $this->month($request);
+
+        return Inertia::render('Print/ProfitLoss', [
+            'report' => $report->forMonth($month),
+            'trend' => $report->trend($month),
+            'company' => [
+                'name' => $settings->get('company', 'name', config('app.name')),
+                'address' => $settings->get('company', 'address'),
+                'whatsapp' => $settings->get('company', 'cs_whatsapp'),
+                'email' => $settings->get('company', 'email'),
+            ],
+            'printedBy' => $request->user()?->name,
         ]);
     }
 

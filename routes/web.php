@@ -311,6 +311,7 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
 
     Route::middleware('can:reports.view')->prefix('reports')->name('reports.')->group(function () {
         Route::get('/profit-loss', [ReportController::class, 'profitLoss'])->name('profit-loss');
+        Route::get('/profit-loss/print', [ReportController::class, 'profitLossPrint'])->name('profit-loss.print');
         Route::get('/voucher-sales', [ReportController::class, 'voucherSales'])->name('voucher-sales');
     });
 
