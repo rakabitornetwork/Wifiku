@@ -1,5 +1,5 @@
 import { router, useForm, usePage } from "@inertiajs/react";
-import { Banknote, ExternalLink, ListChecks, MessageCircle, Printer, RefreshCw, Undo2, X } from "lucide-react";
+import { Banknote, ExternalLink, ListChecks, Percent, MessageCircle, Printer, RefreshCw, Undo2, X } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { ConfirmDelete } from "@/Components/ConfirmDelete";
@@ -25,6 +25,9 @@ type InvoiceRow = {
     period_end: string;
     due_date: string;
     is_prorated: boolean;
+    subtotal: number;
+    discount: number;
+    tax: number;
     total: number;
     amount_paid: number;
     status: string;
@@ -64,6 +67,8 @@ export default function InvoicesIndex({
     const bulkForm = useForm({ method: "cash", channel: "" });
     const [selected, setSelected] = useState<Record<number, SelectedInvoice>>(() => persistedSelection);
     const [bulkOpen, setBulkOpen] = useState(false);
+    const [discounting, setDiscounting] = useState<InvoiceRow | "bulk" | null>(null);
+    const discountForm = useForm({ type: "percent", value: "", reason: "" });
     const [selectingAll, setSelectingAll] = useState(false);
     const [selectNotice, setSelectNotice] = useState("");
     const selectedList = Object.values(selected);
@@ -162,6 +167,46 @@ export default function InvoicesIndex({
                 setSelected({});
                 setBulkOpen(false);
                 setSelectNotice("");
+            },
+        });
+    };
+
+    const openDiscount = (target: InvoiceRow | "bulk") => {
+        setDiscounting(target);
+        discountForm.setData({
+            type: target !== "bulk" && target.discount > 0 ? "amount" : "percent",
+            value: target !== "bulk" && target.discount > 0 ? String(target.discount) : "",
+            reason: "",
+        });
+        discountForm.clearErrors();
+    };
+
+    const discountAmountFor = (invoice: InvoiceRow): number => {
+        const value = Number(discountForm.data.value) || 0;
+
+        return discountForm.data.type === "percent" ? Math.round((invoice.subtotal * value) / 100) : Math.round(value);
+    };
+
+    const submitDiscount = (event: FormEvent) => {
+        event.preventDefault();
+
+        if (discounting === null) {
+            return;
+        }
+
+        if (discounting === "bulk") {
+            discountForm.transform((data) => ({ ...data, ids: selectedList.map((item) => item.id) }));
+        }
+
+        discountForm.post(discounting === "bulk" ? "/invoices/bulk-discount" : `/invoices/${discounting.id}/discount`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (discounting === "bulk") {
+                    setSelected({});
+                    setSelectNotice("");
+                }
+
+                setDiscounting(null);
             },
         });
     };
@@ -302,6 +347,9 @@ export default function InvoicesIndex({
                                     >
                                         Kosongkan
                                     </Button>
+                                    <Button variant="edit" onClick={() => openDiscount("bulk")}>
+                                        <Percent className="size-4" /> Beri diskon ({selectedList.length})
+                                    </Button>
                                     <Button
                                         variant="success"
                                         onClick={() => {
@@ -439,6 +487,11 @@ export default function InvoicesIndex({
                                                 <a href={`/invoices/${invoice.id}/print`} target="_blank" rel="noreferrer" className={buttonClass("info", "icon")} aria-label="Cetak invoice" title="Cetak invoice">
                                                     <Printer className="size-4" />
                                                 </a>
+                                                {canCollect && isPayable(invoice) && (
+                                                    <Button variant="edit" size="icon" onClick={() => openDiscount(invoice)} aria-label="Beri diskon" title="Beri diskon (persen atau nominal)">
+                                                        <Percent className="size-4" />
+                                                    </Button>
+                                                )}
                                                 {canCollect &&
                                                     (invoice.status ===
                                                         "unpaid" ||
@@ -512,6 +565,79 @@ export default function InvoicesIndex({
                 invoiceId={messaging?.id ?? null}
                 onClose={() => setMessaging(null)}
             />
+
+            <Modal
+                open={discounting !== null}
+                onClose={() => setDiscounting(null)}
+                title="Beri Diskon"
+                description={
+                    discounting === "bulk"
+                        ? `${selectedList.length} invoice terpilih`
+                        : discounting
+                          ? `${discounting.invoice_number} · ${discounting.customer?.name ?? discounting.vpn_account?.name ?? discounting.mitra?.name}`
+                          : undefined
+                }
+                footer={
+                    <>
+                        <Button variant="close" onClick={() => setDiscounting(null)}>
+                            Batal
+                        </Button>
+                        <Button type="submit" form="discount-form" disabled={discountForm.processing || discountForm.data.value === ""}>
+                            {discountForm.processing ? "Menyimpan..." : "Terapkan diskon"}
+                        </Button>
+                    </>
+                }
+            >
+                {discounting && (
+                    <form id="discount-form" onSubmit={submitDiscount} className="space-y-4">
+                        {discounting !== "bulk" && (
+                            <div className="num grid grid-cols-3 gap-3 rounded-lg bg-muted/50 p-3 text-sm">
+                                <div>
+                                    <div className="text-xs text-muted-foreground">Subtotal</div>
+                                    {formatRupiah(discounting.subtotal)}
+                                </div>
+                                <div>
+                                    <div className="text-xs text-muted-foreground">Diskon</div>
+                                    − {formatRupiah(discountAmountFor(discounting))}
+                                </div>
+                                <div>
+                                    <div className="text-xs text-muted-foreground">Total baru</div>
+                                    <span className="font-semibold">{formatRupiah(discounting.subtotal - discountAmountFor(discounting) + discounting.tax)}</span>
+                                </div>
+                            </div>
+                        )}
+                        <Field label="Jenis potongan" error={discountForm.errors.type}>
+                            <Select value={discountForm.data.type} onChange={(event) => discountForm.setData("type", event.target.value)}>
+                                <option value="percent">Persen (%) dari subtotal</option>
+                                <option value="amount">Nominal (Rp)</option>
+                            </Select>
+                        </Field>
+                        <Field
+                            label={discountForm.data.type === "percent" ? "Besar diskon (%)" : "Besar diskon (Rp)"}
+                            error={discountForm.errors.value}
+                            hint={
+                                discounting === "bulk"
+                                    ? "Diskon yang sama diberikan ke tiap invoice terpilih dan menggantikan diskon sebelumnya. Invoice yang sudah lunas atau yang diskonnya melebihi sisa tagihan dilewati."
+                                    : "Menggantikan diskon sebelumnya; isi 0 untuk menghapus diskon. Sisa tagihan tidak boleh menjadi nol."
+                            }
+                        >
+                            <Input
+                                type="number"
+                                min={0}
+                                step={discountForm.data.type === "percent" ? "0.01" : "1"}
+                                max={discountForm.data.type === "percent" ? 99.99 : undefined}
+                                value={discountForm.data.value}
+                                onChange={(event) => discountForm.setData("value", event.target.value)}
+                                autoFocus
+                                required
+                            />
+                        </Field>
+                        <Field label="Alasan (opsional)" error={discountForm.errors.reason} hint="Tercatat di Audit Log, mis. gangguan 3 hari atau promo.">
+                            <Input value={discountForm.data.reason} maxLength={150} onChange={(event) => discountForm.setData("reason", event.target.value)} />
+                        </Field>
+                    </form>
+                )}
+            </Modal>
 
             <Modal
                 open={bulkOpen}

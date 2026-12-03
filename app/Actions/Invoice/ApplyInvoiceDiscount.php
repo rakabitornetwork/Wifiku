@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Actions\Invoice;
+
+use App\Enums\DiscountType;
+use App\Enums\InvoiceStatus;
+use App\Models\Invoice;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class ApplyInvoiceDiscount
+{
+    /**
+     * Tetapkan diskon pada invoice yang belum lunas, lalu hitung ulang totalnya (subtotal − diskon + pajak).
+     * Diskon yang diberikan menggantikan diskon sebelumnya (nilai 0 menghapus diskon), jadi bisa dikoreksi tanpa menumpuk.
+     *
+     * Persen dihitung dari subtotal dan dibulatkan ke rupiah. Diskon tidak boleh menyisakan tagihan nol: sisa harus tetap
+     * minimal Rp 1 di atas yang sudah dibayar, karena invoice yang lunas hanya lahir dari pembayaran (efek sampingnya
+     * seperti buka isolir ada di ApplyPayment). Untuk membebaskan tagihan sepenuhnya, hapus atau batalkan invoice.
+     * Invoice dikunci lebih dulu agar tidak berbenturan dengan pembayaran yang sedang dicatat.
+     *
+     * @throws ValidationException bila invoice sudah lunas/batal atau diskon melebihi batas (kunci `value`).
+     */
+    public function handle(Invoice $invoice, DiscountType $type, float|int $value, ?string $reason, User $actor): Invoice
+    {
+        return DB::transaction(function () use ($invoice, $type, $value, $reason, $actor): Invoice {
+            $locked = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, [InvoiceStatus::Unpaid, InvoiceStatus::Partial], true)) {
+                throw ValidationException::withMessages(['value' => 'Diskon hanya bisa diberikan pada invoice yang belum lunas.']);
+            }
+
+            $discount = $type === DiscountType::Percent ? (int) round($locked->subtotal * $value / 100) : (int) round($value);
+            $maxDiscount = $locked->subtotal + $locked->tax - $locked->amount_paid - 1;
+
+            if ($discount < 0 || $discount > $maxDiscount) {
+                throw ValidationException::withMessages(['value' => 'Diskon maksimal Rp '.number_format(max($maxDiscount, 0), 0, ',', '.').' untuk invoice ini (sisa tagihan tidak boleh nol).']);
+            }
+
+            $before = $locked->discount;
+            $locked->update(['discount' => $discount, 'total' => $locked->subtotal - $discount + $locked->tax]);
+
+            activity('Invoice')
+                ->performedOn($locked)
+                ->causedBy($actor)
+                ->withProperties(['invoice' => $locked->invoice_number, 'type' => $type->value, 'value' => $value, 'discount_before' => $before, 'discount' => $discount, 'total' => $locked->total, 'reason' => $reason])
+                ->log('Diskon Rp '.number_format($discount, 0, ',', '.')." ditetapkan untuk {$locked->invoice_number}".(filled($reason) ? " ({$reason})" : ''));
+
+            return $locked;
+        });
+    }
+}
