@@ -1,6 +1,6 @@
 import { router, useForm, usePage } from "@inertiajs/react";
-import { Banknote, ExternalLink, MessageCircle, Printer, RefreshCw, Undo2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { Banknote, ExternalLink, ListChecks, MessageCircle, Printer, RefreshCw, Undo2, X } from "lucide-react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { ConfirmDelete } from "@/Components/ConfirmDelete";
 import { ManualWhatsappModal } from "@/Components/ManualWhatsappModal";
@@ -34,13 +34,22 @@ type InvoiceRow = {
     has_cash_payments: boolean;
 };
 
-type Filters = { search: string; status: string };
+type Filters = { search: string; status: string; router: string };
+
+type SelectedInvoice = { id: number; invoice_number: string; name: string; remaining: number };
+
+/** Pilihan bertahan saat pindah halaman (komponen dibuat ulang tiap kunjungan GET), dibuang saat pengguna meninggalkan menu Tagihan. */
+let persistedSelection: Record<number, SelectedInvoice> = {};
+
+const isPayable = (invoice: InvoiceRow): boolean => invoice.status === "unpaid" || invoice.status === "partial";
 
 export default function InvoicesIndex({
     invoices,
+    routers,
     filters,
 }: {
     invoices: Paginated<InvoiceRow>;
+    routers: { id: number; name: string }[];
     filters: Filters;
 }) {
     const sort = useServerSort();
@@ -52,16 +61,124 @@ export default function InvoicesIndex({
     const [messaging, setMessaging] = useState<InvoiceRow | null>(null);
     const [voiding, setVoiding] = useState<InvoiceRow | null>(null);
     const form = useForm({ amount: "", method: "cash", channel: "" });
+    const bulkForm = useForm({ method: "cash", channel: "" });
+    const [selected, setSelected] = useState<Record<number, SelectedInvoice>>(() => persistedSelection);
+    const [bulkOpen, setBulkOpen] = useState(false);
+    const [selectingAll, setSelectingAll] = useState(false);
+    const [selectNotice, setSelectNotice] = useState("");
+    const selectedList = Object.values(selected);
+    const selectedTotal = selectedList.reduce((sum, item) => sum + item.remaining, 0);
+    const payableRows = invoices.data.filter(isPayable);
+    const allPageSelected = payableRows.length > 0 && payableRows.every((invoice) => selected[invoice.id]);
 
-    const applyFilter = (status: string) =>
+    useEffect(() => {
+        persistedSelection = selected;
+    }, [selected]);
+
+    useEffect(
+        () => () => {
+            window.setTimeout(() => {
+                if (!window.location.pathname.startsWith("/invoices")) {
+                    persistedSelection = {};
+                }
+            }, 0);
+        },
+        [],
+    );
+
+    const toggleSelected = (invoice: InvoiceRow) =>
+        setSelected((current) => {
+            const next = { ...current };
+
+            if (next[invoice.id]) {
+                delete next[invoice.id];
+            } else {
+                next[invoice.id] = {
+                    id: invoice.id,
+                    invoice_number: invoice.invoice_number,
+                    name: invoice.customer?.name ?? invoice.mitra?.name ?? invoice.vpn_account?.name ?? "-",
+                    remaining: invoice.total - invoice.amount_paid,
+                };
+            }
+
+            return next;
+        });
+
+    const togglePage = () =>
+        setSelected((current) => {
+            const next = { ...current };
+
+            payableRows.forEach((invoice) => {
+                if (allPageSelected) {
+                    delete next[invoice.id];
+                } else {
+                    next[invoice.id] = {
+                        id: invoice.id,
+                        invoice_number: invoice.invoice_number,
+                        name: invoice.customer?.name ?? invoice.mitra?.name ?? invoice.vpn_account?.name ?? "-",
+                        remaining: invoice.total - invoice.amount_paid,
+                    };
+                }
+            });
+
+            return next;
+        });
+
+    const selectAllFiltered = async () => {
+        setSelectingAll(true);
+        setSelectNotice("");
+
+        try {
+            const response = await fetch(`/invoices/payable-ids${window.location.search}`, { headers: { Accept: "application/json" } });
+            const result: { items: SelectedInvoice[]; total: number; limit: number } = await response.json();
+
+            setSelected((current) => {
+                const next = { ...current };
+                result.items.forEach((item) => (next[item.id] = item));
+
+                return next;
+            });
+            setSelectNotice(
+                result.total === 0
+                    ? "Tidak ada invoice belum lunas pada filter ini."
+                    : result.total > result.limit
+                      ? `Hanya ${result.limit} dari ${result.total} invoice yang dipilih (batas satu kali pencatatan). Catat dulu, lalu pilih lagi sisanya.`
+                      : `${result.total} invoice pada filter ini dipilih.`,
+            );
+        } catch {
+            setSelectNotice("Gagal mengambil daftar invoice. Coba lagi.");
+        } finally {
+            setSelectingAll(false);
+        }
+    };
+
+    const submitBulk = (event: FormEvent) => {
+        event.preventDefault();
+
+        bulkForm.transform((data) => ({ ...data, ids: selectedList.map((item) => item.id) }));
+        bulkForm.post("/invoices/bulk-payments", {
+            preserveScroll: true,
+            onSuccess: () => {
+                setSelected({});
+                setBulkOpen(false);
+                setSelectNotice("");
+            },
+        });
+    };
+
+    const applyFilter = (changes: Partial<Filters>) => {
+        const next = { ...filters, ...changes };
+
         router.get(
             "/invoices",
             {
-                status: status || undefined,
-                search: filters.search || undefined,
+                status: next.status || undefined,
+                router: next.router || undefined,
+                search: next.search || undefined,
             },
             { preserveState: true, replace: true },
         );
+    };
 
     const openPayment = (invoice: InvoiceRow) => {
         setPaying(invoice);
@@ -129,12 +246,12 @@ export default function InvoicesIndex({
                     <SearchInput
                         value={filters.search}
                         placeholder="Cari no. invoice, nama pelanggan/mitra, atau kode..."
-                        extra={{ status: filters.status || undefined }}
+                        extra={{ status: filters.status || undefined, router: filters.router || undefined }}
                     />
                     <Select
                         className="sm:w-44"
                         value={filters.status}
-                        onChange={(event) => applyFilter(event.target.value)}
+                        onChange={(event) => applyFilter({ status: event.target.value })}
                         aria-label="Filter status"
                     >
                         <option value="">Semua status</option>
@@ -143,7 +260,62 @@ export default function InvoicesIndex({
                         <option value="paid">Lunas</option>
                         <option value="cancelled">Batal</option>
                     </Select>
+                    <Select
+                        className="sm:w-52"
+                        value={filters.router}
+                        onChange={(event) => applyFilter({ router: event.target.value })}
+                        aria-label="Filter router"
+                    >
+                        <option value="">Semua router</option>
+                        {routers.map((item) => (
+                            <option key={item.id} value={item.id}>
+                                {item.name}
+                            </option>
+                        ))}
+                    </Select>
                 </div>
+                {canCollect && (
+                    <div className="flex flex-col gap-2 border-b bg-muted/30 px-4 py-3 text-sm sm:flex-row sm:items-center">
+                        <div className="num flex-1">
+                            {selectedList.length > 0 ? (
+                                <>
+                                    <span className="font-semibold">{selectedList.length} invoice dipilih</span>
+                                    <span className="text-muted-foreground"> · sisa tagihan {formatRupiah(selectedTotal)}</span>
+                                </>
+                            ) : (
+                                <span className="text-muted-foreground">Centang invoice (bisa lintas halaman) untuk mencatat pembayaran sekaligus.</span>
+                            )}
+                            {selectNotice && <div className="mt-0.5 text-xs text-muted-foreground">{selectNotice}</div>}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <Button variant="info" onClick={selectAllFiltered} disabled={selectingAll}>
+                                <ListChecks className="size-4" /> {selectingAll ? "Memuat..." : "Pilih semua hasil filter"}
+                            </Button>
+                            {selectedList.length > 0 && (
+                                <>
+                                    <Button
+                                        variant="close"
+                                        onClick={() => {
+                                            setSelected({});
+                                            setSelectNotice("");
+                                        }}
+                                    >
+                                        Kosongkan
+                                    </Button>
+                                    <Button
+                                        variant="success"
+                                        onClick={() => {
+                                            bulkForm.clearErrors();
+                                            setBulkOpen(true);
+                                        }}
+                                    >
+                                        <Banknote className="size-4" /> Catat pembayaran ({selectedList.length})
+                                    </Button>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                )}
                 {invoices.data.length === 0 ? (
                     <EmptyState
                         title="Belum ada invoice"
@@ -154,6 +326,18 @@ export default function InvoicesIndex({
                         <Table>
                             <thead>
                                 <tr>
+                                    {canCollect && (
+                                        <Th className="w-10">
+                                            <input
+                                                type="checkbox"
+                                                checked={allPageSelected}
+                                                disabled={payableRows.length === 0}
+                                                onChange={togglePage}
+                                                aria-label="Pilih semua invoice belum lunas di halaman ini"
+                                                className="size-4 rounded border-input accent-[var(--primary)]"
+                                            />
+                                        </Th>
+                                    )}
                                     <SortTh column="invoice_number" state={sort}>No. invoice</SortTh>
                                     <SortTh column="customer_code" state={sort}>ID pelanggan</SortTh>
                                     <SortTh column="customer" state={sort}>Pelanggan</SortTh>
@@ -171,6 +355,19 @@ export default function InvoicesIndex({
                                         key={invoice.id}
                                         className="hover:bg-muted/40"
                                     >
+                                        {canCollect && (
+                                            <Td className="text-center">
+                                                {isPayable(invoice) && (
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(selected[invoice.id])}
+                                                        onChange={() => toggleSelected(invoice)}
+                                                        aria-label={`Pilih ${invoice.invoice_number}`}
+                                                        className="size-4 rounded border-input accent-[var(--primary)]"
+                                                    />
+                                                )}
+                                            </Td>
+                                        )}
                                         <Td className="num font-medium whitespace-nowrap">
                                             {invoice.invoice_number}
                                             {invoice.is_prorated && (
@@ -315,6 +512,68 @@ export default function InvoicesIndex({
                 invoiceId={messaging?.id ?? null}
                 onClose={() => setMessaging(null)}
             />
+
+            <Modal
+                open={bulkOpen}
+                onClose={() => setBulkOpen(false)}
+                title="Catat Pembayaran Massal"
+                description={`${selectedList.length} invoice · total ${formatRupiah(selectedTotal)}`}
+                footer={
+                    <>
+                        <Button variant="close" onClick={() => setBulkOpen(false)}>
+                            Batal
+                        </Button>
+                        <Button type="submit" form="bulk-cash-form" disabled={bulkForm.processing || selectedList.length === 0}>
+                            {bulkForm.processing ? "Menyimpan..." : `Lunasi ${selectedList.length} invoice`}
+                        </Button>
+                    </>
+                }
+            >
+                <form id="bulk-cash-form" onSubmit={submitBulk} className="space-y-4">
+                    <div className="max-h-52 divide-y overflow-y-auto rounded-lg border text-sm">
+                        {selectedList.map((item) => (
+                            <div key={item.id} className="flex items-center gap-2 px-3 py-1.5">
+                                <div className="min-w-0 flex-1">
+                                    <div className="truncate">{item.name}</div>
+                                    <div className="num text-xs text-muted-foreground">{item.invoice_number}</div>
+                                </div>
+                                <div className="num whitespace-nowrap">{formatRupiah(item.remaining)}</div>
+                                <button
+                                    type="button"
+                                    className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    aria-label={`Keluarkan ${item.invoice_number} dari pilihan`}
+                                    onClick={() =>
+                                        setSelected((current) => {
+                                            const next = { ...current };
+                                            delete next[item.id];
+
+                                            return next;
+                                        })
+                                    }
+                                >
+                                    <X className="size-4" />
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                    <Field
+                        label="Metode"
+                        error={bulkForm.errors.method}
+                        hint="Setiap invoice dilunasi penuh sebesar sisa tagihannya. Invoice yang ternyata sudah lunas atau dibatalkan dilewati."
+                    >
+                        <Select value={bulkForm.data.method} onChange={(event) => bulkForm.setData("method", event.target.value)}>
+                            <option value="cash">Tunai (kasir)</option>
+                            <option value="transfer">Transfer bank</option>
+                        </Select>
+                    </Field>
+                    {bulkForm.data.method === "transfer" && (
+                        <Field label="Bank / catatan transfer" error={bulkForm.errors.channel} hint="Opsional, dipakai untuk semua invoice terpilih.">
+                            <Input value={bulkForm.data.channel} maxLength={50} onChange={(event) => bulkForm.setData("channel", event.target.value)} />
+                        </Field>
+                    )}
+                    {(bulkForm.errors as Record<string, string>).ids && <p className="text-xs text-destructive">{(bulkForm.errors as Record<string, string>).ids}</p>}
+                </form>
+            </Modal>
 
             <Modal
                 open={paying !== null}

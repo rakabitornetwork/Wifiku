@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\BotReplyController;
+use App\Http\Controllers\BulkInvoicePaymentController;
 use App\Http\Controllers\ChatWebhookSettingController;
 use App\Http\Controllers\CompanyLogoController;
 use App\Http\Controllers\CustomerBillingPreviewController;
@@ -264,6 +265,8 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
     Route::get('/invoices/{invoice}/cash-payments', [PaymentVoidController::class, 'index'])->name('invoices.cash-payments');
     Route::post('/payments/{payment}/void', [PaymentVoidController::class, 'store'])->name('payments.void');
     Route::middleware('can:payments.collect')->group(function () {
+        Route::get('/invoices/payable-ids', [InvoiceController::class, 'payableIds'])->name('invoices.payable-ids');
+        Route::post('/invoices/bulk-payments', [BulkInvoicePaymentController::class, 'store'])->name('invoices.bulk-payments.store');
         Route::get('/customers/{customer}/extensions', [PaymentExtensionController::class, 'index'])->name('customers.extensions.index');
         Route::post('/customers/{customer}/extensions', [PaymentExtensionController::class, 'store'])->name('customers.extensions.store');
         Route::get('/customers/{customer}/manual-invoice', [ManualInvoiceController::class, 'defaults'])->name('customers.manual-invoice.defaults');

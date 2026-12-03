@@ -9,10 +9,13 @@ use App\Enums\PaymentStatus;
 use App\Jobs\Billing\GenerateMonthlyInvoicesJob;
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\Models\Router;
 use App\Services\Settings\SettingService;
 use App\Support\Toast;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Expression;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,19 +27,9 @@ class InvoiceController extends Controller
 {
     public function index(Request $request): Response
     {
-        $search = trim((string) $request->query('search'));
-        $status = InvoiceStatus::tryFrom((string) $request->query('status'));
-
-        $invoices = Invoice::query()
+        $invoices = $this->filteredQuery($request)
             ->with(['customer:id,customer_code,name', 'vpnAccount:id,name,username,portal_token', 'mitra:id,name'])
             ->withExists(['payments as has_cash_payments' => fn ($query) => $query->whereIn('method', [PaymentMethod::Cash, PaymentMethod::Transfer])->where('status', PaymentStatus::Paid)])
-            ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
-                $query->where('invoice_number', 'like', "%{$search}%")
-                    ->orWhereHas('customer', fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('customer_code', 'like', "%{$search}%"))
-                    ->orWhereHas('mitra', fn ($query) => $query->where('name', 'like', "%{$search}%"))
-                    ->orWhereHas('vpnAccount', fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('username', 'like', "%{$search}%"));
-            }))
-            ->when($status, fn ($query) => $query->where('status', $status))
             ->orderByDesc('issue_date')
             ->orderByDesc('id')
             ->tap(fn ($query) => $this->applySort($query, $this->sortColumns()))
@@ -45,8 +38,59 @@ class InvoiceController extends Controller
 
         return Inertia::render('Invoices/Index', [
             'invoices' => $invoices,
-            'filters' => ['search' => $search, 'status' => $status?->value ?? ''],
+            'routers' => Router::orderBy('name')->get(['id', 'name']),
+            'filters' => [
+                'search' => trim((string) $request->query('search')),
+                'status' => InvoiceStatus::tryFrom((string) $request->query('status'))?->value ?? '',
+                'router' => $request->query('router') ? (string) (int) $request->query('router') : '',
+            ],
         ]);
+    }
+
+    /**
+     * Semua invoice yang masih bisa dibayar (belum bayar/sebagian) pada filter aktif, lintas halaman, untuk "Pilih semua hasil filter".
+     * Dibatasi {@see BulkInvoicePaymentController::MAX_INVOICES} agar sama dengan batas satu kali pencatatan massal.
+     */
+    public function payableIds(Request $request): JsonResponse
+    {
+        $query = $this->filteredQuery($request)->whereIn('status', [InvoiceStatus::Unpaid, InvoiceStatus::Partial]);
+        $total = (clone $query)->count();
+
+        $items = $query
+            ->with(['customer:id,name', 'vpnAccount:id,name', 'mitra:id,name'])
+            ->orderBy('id')
+            ->limit(BulkInvoicePaymentController::MAX_INVOICES)
+            ->get()
+            ->map(fn (Invoice $invoice): array => [
+                'id' => $invoice->id,
+                'invoice_number' => $invoice->invoice_number,
+                'name' => $invoice->customer?->name ?? $invoice->mitra?->name ?? $invoice->vpnAccount?->name ?? '-',
+                'remaining' => $invoice->total - $invoice->amount_paid,
+            ]);
+
+        return response()->json(['items' => $items, 'total' => $total, 'limit' => BulkInvoicePaymentController::MAX_INVOICES]);
+    }
+
+    /**
+     * Query dasar daftar invoice dengan filter pencarian, status, dan router (router milik pelanggan; invoice VPN/mitra tidak punya router).
+     *
+     * @return Builder<Invoice>
+     */
+    private function filteredQuery(Request $request): Builder
+    {
+        $search = trim((string) $request->query('search'));
+        $status = InvoiceStatus::tryFrom((string) $request->query('status'));
+        $routerId = (int) $request->query('router');
+
+        return Invoice::query()
+            ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
+                $query->where('invoice_number', 'like', "%{$search}%")
+                    ->orWhereHas('customer', fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('customer_code', 'like', "%{$search}%"))
+                    ->orWhereHas('mitra', fn ($query) => $query->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('vpnAccount', fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('username', 'like', "%{$search}%"));
+            }))
+            ->when($status, fn ($query) => $query->where('status', $status))
+            ->when($routerId > 0, fn ($query) => $query->whereHas('customer', fn ($query) => $query->where('router_id', $routerId)));
     }
 
     /**
