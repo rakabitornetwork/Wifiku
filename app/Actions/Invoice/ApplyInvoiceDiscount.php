@@ -7,6 +7,7 @@ use App\Enums\InvoiceStatus;
 use App\Models\Invoice;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ApplyInvoiceDiscount
@@ -20,7 +21,7 @@ class ApplyInvoiceDiscount
      * seperti buka isolir ada di ApplyPayment). Untuk membebaskan tagihan sepenuhnya, hapus atau batalkan invoice.
      * Invoice dikunci lebih dulu agar tidak berbenturan dengan pembayaran yang sedang dicatat.
      *
-     * @throws ValidationException bila invoice sudah lunas/batal atau diskon melebihi batas (kunci `value`).
+     * @throws ValidationException bila invoice sudah lunas/batal atau diskon melebihi batas (kunci `discount_value`).
      */
     public function handle(Invoice $invoice, DiscountType $type, float|int $value, ?string $reason, User $actor): Invoice
     {
@@ -28,14 +29,14 @@ class ApplyInvoiceDiscount
             $locked = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
 
             if (! in_array($locked->status, [InvoiceStatus::Unpaid, InvoiceStatus::Partial], true)) {
-                throw ValidationException::withMessages(['value' => 'Diskon hanya bisa diberikan pada invoice yang belum lunas.']);
+                throw ValidationException::withMessages(['discount_value' => 'Diskon hanya bisa diberikan pada invoice yang belum lunas.']);
             }
 
             $discount = $type === DiscountType::Percent ? (int) round($locked->subtotal * $value / 100) : (int) round($value);
             $maxDiscount = $locked->subtotal + $locked->tax - $locked->amount_paid - 1;
 
             if ($discount < 0 || $discount > $maxDiscount) {
-                throw ValidationException::withMessages(['value' => 'Diskon maksimal Rp '.number_format(max($maxDiscount, 0), 0, ',', '.').' untuk invoice ini (sisa tagihan tidak boleh nol).']);
+                throw ValidationException::withMessages(['discount_value' => 'Diskon maksimal Rp '.number_format(max($maxDiscount, 0), 0, ',', '.').' untuk invoice ini (sisa tagihan tidak boleh nol).']);
             }
 
             $before = $locked->discount;
@@ -49,5 +50,20 @@ class ApplyInvoiceDiscount
 
             return $locked;
         });
+    }
+
+    /**
+     * Aturan validasi kolom diskon opsional yang ikut dikirim bersama pencatatan pembayaran. Diskon dipakai bila `discount_value`
+     * terisi; `discount_value` 0 menghapus diskon yang ada.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function rules(?string $type): array
+    {
+        return [
+            'discount_type' => ['nullable', 'required_with:discount_value', Rule::enum(DiscountType::class)],
+            'discount_value' => ['nullable', 'numeric', 'min:0', $type === DiscountType::Percent->value ? 'max:99.99' : 'max:100000000'],
+            'discount_reason' => ['nullable', 'string', 'max:150'],
+        ];
     }
 }

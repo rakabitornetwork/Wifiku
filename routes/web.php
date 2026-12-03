@@ -26,7 +26,6 @@ use App\Http\Controllers\GalleryImageController;
 use App\Http\Controllers\HotspotProfileController;
 use App\Http\Controllers\IntegrationSettingController;
 use App\Http\Controllers\InvoiceController;
-use App\Http\Controllers\InvoiceDiscountController;
 use App\Http\Controllers\InvoicePaymentController;
 use App\Http\Controllers\IsolirController;
 use App\Http\Controllers\IsolirPaymentController;
@@ -267,8 +266,6 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
     Route::post('/payments/{payment}/void', [PaymentVoidController::class, 'store'])->name('payments.void');
     Route::middleware('can:payments.collect')->group(function () {
         Route::get('/invoices/payable-ids', [InvoiceController::class, 'payableIds'])->name('invoices.payable-ids');
-        Route::post('/invoices/bulk-discount', [InvoiceDiscountController::class, 'storeMany'])->name('invoices.bulk-discount.store');
-        Route::post('/invoices/{invoice}/discount', [InvoiceDiscountController::class, 'store'])->name('invoices.discount.store');
         Route::post('/invoices/bulk-payments', [BulkInvoicePaymentController::class, 'store'])->name('invoices.bulk-payments.store');
         Route::get('/customers/{customer}/extensions', [PaymentExtensionController::class, 'index'])->name('customers.extensions.index');
         Route::post('/customers/{customer}/extensions', [PaymentExtensionController::class, 'store'])->name('customers.extensions.store');
