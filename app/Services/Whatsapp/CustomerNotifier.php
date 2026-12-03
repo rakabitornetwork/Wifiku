@@ -193,17 +193,35 @@ class CustomerNotifier
             return;
         }
 
+        $this->send($invoice->customer, 'payment_received', $this->paymentReceivedVariables($payment));
+    }
+
+    /**
+     * Kirim ulang bukti bayar ke WhatsApp pelanggan atas permintaan admin: langsung (tanpa jeda acak), tanpa melihat saklar
+     * notifikasi otomatis, dan hanya lewat WhatsApp. Isinya sama dengan bukti bayar otomatis.
+     */
+    public function manualPaymentReceipt(Customer $customer, Payment $payment): WhatsappMessage
+    {
+        return $this->whatsapp->queue($customer->whatsapp, $this->templates->definition('payment_received')['type'], $this->templates->render('payment_received', $this->paymentReceivedVariables($payment)), $customer, immediate: true);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function paymentReceivedVariables(Payment $payment): array
+    {
+        $invoice = $payment->invoice;
         $customer = $invoice->customer;
         $remaining = max(0, $invoice->total - $invoice->amount_paid);
 
-        $this->send($customer, 'payment_received', [
+        return [
             ...$this->base($customer),
             'jumlah' => $this->rupiah($payment->amount),
             'no_invoice' => $invoice->invoice_number,
             'waktu' => $payment->paid_at->format('d/m/Y H:i'),
             'status_tagihan' => $invoice->status === InvoiceStatus::Paid ? 'Status tagihan: LUNAS.' : "Sisa tagihan: {$this->rupiah($remaining)}.",
             'referensi' => (string) $payment->merchant_ref,
-        ]);
+        ];
     }
 
     public function isolated(Customer $customer): void

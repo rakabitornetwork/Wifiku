@@ -1,10 +1,11 @@
 import { router, useForm, usePage } from "@inertiajs/react";
-import { Banknote, ExternalLink, ListChecks, MessageCircle, Printer, RefreshCw, Undo2, X } from "lucide-react";
+import { Banknote, ExternalLink, ListChecks, MessageCircle, Printer, Receipt, RefreshCw, Undo2, X } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { ConfirmDelete } from "@/Components/ConfirmDelete";
 import { ManualWhatsappModal } from "@/Components/ManualWhatsappModal";
 import { VoidPaymentModal } from "@/Components/VoidPaymentModal";
+import { PaymentReceiptWhatsappModal } from "@/Components/PaymentReceiptWhatsappModal";
 import { PageHeader } from "@/Components/PageHeader";
 import { SearchInput } from "@/Components/SearchInput";
 import { Badge, StatusBadge } from "@/Components/ui/Badge";
@@ -70,6 +71,7 @@ export default function InvoicesIndex({
     const [paying, setPaying] = useState<InvoiceRow | null>(null);
     const isOwner = props.auth?.user.roles.includes("Owner") ?? false;
     const [messaging, setMessaging] = useState<InvoiceRow | null>(null);
+    const [receipting, setReceipting] = useState<InvoiceRow | null>(null);
     const [voiding, setVoiding] = useState<InvoiceRow | null>(null);
     const form = useForm({ amount: "", method: "cash", channel: "", discount_type: "percent", discount_value: "", discount_reason: "" });
     const bulkForm = useForm({ method: "cash", channel: "", discount_type: "percent", discount_value: "", discount_reason: "" });
@@ -484,6 +486,11 @@ export default function InvoicesIndex({
                                                         <MessageCircle className="size-4" />
                                                     </Button>
                                                 )}
+                                                {canCollect && invoice.customer && invoice.amount_paid > 0 && (
+                                                    <Button variant="success" size="icon" onClick={() => setReceipting(invoice)} aria-label="Kirim bukti bayar" title="Kirim bukti bayar lewat WhatsApp">
+                                                        <Receipt className="size-4" />
+                                                    </Button>
+                                                )}
                                                 {canCollect &&
                                                     invoice.customer &&
                                                     (invoice.status === "unpaid" ||
@@ -525,6 +532,8 @@ export default function InvoicesIndex({
                 )}
                 <Pagination meta={invoices} />
             </Card>
+
+            <PaymentReceiptWhatsappModal invoice={receipting} onClose={() => setReceipting(null)} />
 
             <VoidPaymentModal invoice={voiding} onClose={() => setVoiding(null)} />
 

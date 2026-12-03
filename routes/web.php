@@ -45,6 +45,7 @@ use App\Http\Controllers\OutageController;
 use App\Http\Controllers\PackageController;
 use App\Http\Controllers\PaymentExtensionController;
 use App\Http\Controllers\PaymentGatewayController;
+use App\Http\Controllers\PaymentReceiptWhatsappController;
 use App\Http\Controllers\PaymentVoidController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
@@ -266,6 +267,8 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
     Route::post('/payments/{payment}/void', [PaymentVoidController::class, 'store'])->name('payments.void');
     Route::middleware('can:payments.collect')->group(function () {
         Route::get('/invoices/payable-ids', [InvoiceController::class, 'payableIds'])->name('invoices.payable-ids');
+        Route::get('/invoices/{invoice}/receipt-whatsapp', [PaymentReceiptWhatsappController::class, 'options'])->name('invoices.receipt-whatsapp.options');
+        Route::post('/invoices/{invoice}/receipt-whatsapp', [PaymentReceiptWhatsappController::class, 'store'])->name('invoices.receipt-whatsapp.store');
         Route::post('/invoices/bulk-payments', [BulkInvoicePaymentController::class, 'store'])->name('invoices.bulk-payments.store');
         Route::get('/customers/{customer}/extensions', [PaymentExtensionController::class, 'index'])->name('customers.extensions.index');
         Route::post('/customers/{customer}/extensions', [PaymentExtensionController::class, 'store'])->name('customers.extensions.store');
