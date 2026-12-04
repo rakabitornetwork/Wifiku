@@ -32,7 +32,7 @@ class ApplyInvoiceDiscount
                 throw ValidationException::withMessages(['discount_value' => 'Diskon hanya bisa diberikan pada invoice yang belum lunas.']);
             }
 
-            $discount = $type === DiscountType::Percent ? (int) round($locked->subtotal * $value / 100) : (int) round($value);
+            $discount = self::discountFor($locked, $type, $value);
             $maxDiscount = $locked->subtotal + $locked->tax - $locked->amount_paid - 1;
 
             if ($discount < 0 || $discount > $maxDiscount) {
@@ -53,6 +53,25 @@ class ApplyInvoiceDiscount
     }
 
     /**
+     * Nominal diskon dalam rupiah. Persen dihitung dari subtotal; nominal dipakai apa adanya; hari dihitung dari tarif harian
+     * invoice: subtotal dibagi jumlah hari periode (inklusif, sama dengan prorata) dikali hari yang dipotong, mis. gangguan
+     * atau layanan tidak terpakai. Pada invoice prorata periodenya sudah hanya mencakup hari layanan, jadi tarif hariannya ikut.
+     */
+    public static function discountFor(Invoice $invoice, DiscountType $type, float|int $value): int
+    {
+        return match ($type) {
+            DiscountType::Percent => (int) round($invoice->subtotal * $value / 100),
+            DiscountType::Amount => (int) round($value),
+            DiscountType::Days => (int) round($invoice->subtotal * $value / self::periodDays($invoice)),
+        };
+    }
+
+    public static function periodDays(Invoice $invoice): int
+    {
+        return max(1, $invoice->period_start->startOfDay()->diffInDays($invoice->period_end->startOfDay()) + 1);
+    }
+
+    /**
      * Aturan validasi kolom diskon opsional yang ikut dikirim bersama pencatatan pembayaran. Diskon dipakai bila `discount_value`
      * terisi; `discount_value` 0 menghapus diskon yang ada.
      *
@@ -62,7 +81,11 @@ class ApplyInvoiceDiscount
     {
         return [
             'discount_type' => ['nullable', 'required_with:discount_value', Rule::enum(DiscountType::class)],
-            'discount_value' => ['nullable', 'numeric', 'min:0', $type === DiscountType::Percent->value ? 'max:99.99' : 'max:100000000'],
+            'discount_value' => ['nullable', 'numeric', 'min:0', match ($type) {
+                DiscountType::Percent->value => 'max:99.99',
+                DiscountType::Days->value => 'max:366',
+                default => 'max:100000000',
+            }],
             'discount_reason' => ['nullable', 'string', 'max:150'],
         ];
     }

@@ -29,6 +29,31 @@ class PaymentDiscountTest extends TestCase
         $this->assertDatabaseHas('activity_log', ['log_name' => 'Invoice', 'description' => "Diskon Rp 30.000 ditetapkan untuk {$invoice->invoice_number} (Gangguan 3 hari)"]);
     }
 
+    public function test_a_days_discount_uses_the_invoice_daily_rate(): void
+    {
+        $invoice = Invoice::factory()->create(['period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'subtotal' => 150000, 'tax' => 0, 'total' => 150000]);
+
+        $this->actingAs($this->admin())
+            ->post("/invoices/{$invoice->id}/payments", ['amount' => 140000, 'method' => 'cash', 'discount_type' => 'days', 'discount_value' => 2, 'discount_reason' => 'Gangguan 2 hari'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $invoice->refresh();
+        $this->assertSame(10000, $invoice->discount, '150000 / 30 hari x 2 hari');
+        $this->assertSame(140000, $invoice->total);
+        $this->assertSame(InvoiceStatus::Paid, $invoice->status);
+    }
+
+    public function test_a_days_discount_covering_the_whole_period_is_rejected(): void
+    {
+        $invoice = Invoice::factory()->create(['period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'subtotal' => 150000, 'tax' => 0, 'total' => 150000]);
+
+        $this->actingAs($this->admin())
+            ->post("/invoices/{$invoice->id}/payments", ['amount' => 1, 'method' => 'cash', 'discount_type' => 'days', 'discount_value' => 30])
+            ->assertSessionHasErrors('discount_value');
+
+        $this->assertSame(0, $invoice->fresh()->discount);
+    }
+
     public function test_a_nominal_discount_keeps_tax_and_a_blank_discount_changes_nothing(): void
     {
         $invoice = Invoice::factory()->create(['subtotal' => 200000, 'tax' => 22000, 'discount' => 10000, 'total' => 212000]);

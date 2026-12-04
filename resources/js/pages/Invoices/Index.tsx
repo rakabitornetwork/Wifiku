@@ -47,9 +47,20 @@ let persistedSelection: Record<number, SelectedInvoice> = {};
 
 const isPayable = (invoice: InvoiceRow): boolean => invoice.status === "unpaid" || invoice.status === "partial";
 
+/** Jumlah hari periode invoice (inklusif), dasar tarif harian untuk diskon berdasarkan hari. */
+const periodDays = (invoice: InvoiceRow): number =>
+    Math.max(1, Math.round((Date.parse(invoice.period_end.slice(0, 10)) - Date.parse(invoice.period_start.slice(0, 10))) / 86400000) + 1);
+
 /** Nominal diskon dari input form: persen dihitung dari subtotal, dibulatkan ke rupiah (sama dengan perhitungan di server). */
-const discountAmount = (invoice: InvoiceRow, type: string, value: string): number =>
-    type === "percent" ? Math.round((invoice.subtotal * (Number(value) || 0)) / 100) : Math.round(Number(value) || 0);
+const discountAmount = (invoice: InvoiceRow, type: string, value: string): number => {
+    const number = Number(value) || 0;
+
+    if (type === "percent") {
+        return Math.round((invoice.subtotal * number) / 100);
+    }
+
+    return type === "days" ? Math.round((invoice.subtotal * number) / periodDays(invoice)) : Math.round(number);
+};
 
 /** Sisa tagihan setelah diskon dari form; bila kolom diskon kosong, diskon yang sudah ada pada invoice tidak berubah. */
 const remainingAfterDiscount = (invoice: InvoiceRow, type: string, value: string): number =>
@@ -607,14 +618,15 @@ export default function InvoicesIndex({
                             <Select value={bulkForm.data.discount_type} onChange={(event) => bulkForm.setData("discount_type", event.target.value)} aria-label="Jenis potongan">
                                 <option value="percent">Persen (%)</option>
                                 <option value="amount">Nominal (Rp)</option>
+                                <option value="days">Hari tidak terpakai</option>
                             </Select>
                             <Input
                                 type="number"
                                 min={0}
                                 step={bulkForm.data.discount_type === "percent" ? "0.01" : "1"}
-                                max={bulkForm.data.discount_type === "percent" ? 99.99 : undefined}
+                                max={bulkForm.data.discount_type === "percent" ? 99.99 : bulkForm.data.discount_type === "days" ? 366 : undefined}
                                 value={bulkForm.data.discount_value}
-                                placeholder={bulkForm.data.discount_type === "percent" ? "mis. 10" : "mis. 20000"}
+                                placeholder={bulkForm.data.discount_type === "percent" ? "mis. 10" : bulkForm.data.discount_type === "days" ? "mis. 3 (hari)" : "mis. 20000"}
                                 onChange={(event) => bulkForm.setData("discount_value", event.target.value)}
                                 aria-label="Besar diskon"
                             />
@@ -629,7 +641,7 @@ export default function InvoicesIndex({
                             />
                         )}
                         <p className="text-xs text-muted-foreground">
-                            Diskon yang sama dipotong dari tiap invoice terpilih sebelum dilunasi dan menggantikan diskon sebelumnya. Daftar di atas menampilkan sisa tagihan
+                            Diskon yang sama (untuk hari: dihitung dari tarif harian tiap invoice) dipotong dari tiap invoice terpilih sebelum dilunasi dan menggantikan diskon sebelumnya. Daftar di atas menampilkan sisa tagihan
                             sebelum diskon. Invoice yang diskonnya melebihi sisa tagihan dilewati, tidak dibayar.
                         </p>
                     </div>
@@ -736,14 +748,15 @@ export default function InvoicesIndex({
                                 >
                                     <option value="percent">Persen (%)</option>
                                     <option value="amount">Nominal (Rp)</option>
+                                <option value="days">Hari tidak terpakai</option>
                                 </Select>
                                 <Input
                                     type="number"
                                     min={0}
                                     step={form.data.discount_type === "percent" ? "0.01" : "1"}
-                                    max={form.data.discount_type === "percent" ? 99.99 : undefined}
+                                    max={form.data.discount_type === "percent" ? 99.99 : form.data.discount_type === "days" ? 366 : undefined}
                                     value={form.data.discount_value}
-                                    placeholder={form.data.discount_type === "percent" ? "mis. 10" : "mis. 20000"}
+                                    placeholder={form.data.discount_type === "percent" ? "mis. 10" : form.data.discount_type === "days" ? "mis. 3 (hari)" : "mis. 20000"}
                                     onChange={(event) => changeDiscount(paying, { discount_value: event.target.value })}
                                     aria-label="Besar diskon"
                                 />
@@ -764,6 +777,11 @@ export default function InvoicesIndex({
                                         </span>
                                     </div>
                                 </>
+                            )}
+                            {form.data.discount_type === "days" && (
+                                <p className="num text-xs text-muted-foreground">
+                                    Tarif harian {formatRupiah(Math.round(paying.subtotal / periodDays(paying)))} ({formatRupiah(paying.subtotal)} ÷ {periodDays(paying)} hari periode).
+                                </p>
                             )}
                             <p className="text-xs text-muted-foreground">Diskon menggantikan diskon sebelumnya; isi 0 untuk menghapusnya. Kosongkan bila tidak ada diskon.</p>
                         </div>
