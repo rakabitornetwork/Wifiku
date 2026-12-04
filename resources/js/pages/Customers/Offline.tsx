@@ -1,14 +1,14 @@
 import { Link, router } from '@inertiajs/react';
-import { MessageCircle, WifiOff } from 'lucide-react';
+import { MessageCircle, Router, Users, WifiOff } from 'lucide-react';
 
 import { useCan } from '@/Hooks/useCan';
 import { PageHeader } from '@/Components/PageHeader';
 import { SearchInput } from '@/Components/SearchInput';
-import { Card } from '@/Components/ui/Card';
+import { Card, CardHeader, StatCard } from '@/Components/ui/Card';
 import { Select } from '@/Components/ui/Field';
 import { Pagination } from '@/Components/ui/Pagination';
 import { EmptyState, Table, TableWrap, Td, Th } from '@/Components/ui/Table';
-import { cn, formatDuration } from '@/lib/utils';
+import { formatDuration, formatNumber } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
 type OfflineCustomer = {
@@ -46,19 +46,13 @@ export default function CustomersOffline({ customers, filters, routers, summary 
             <PageHeader title="Pelanggan Terputus" description="Pelanggan aktif yang tidak punya sesi PPPoE di router. Diperbarui tiap menit; yang paling baru putus ada di atas." />
 
             <div className="mb-4 grid gap-3 sm:grid-cols-3">
-                {[
-                    { label: 'Terputus sekarang', value: summary.offline, tone: summary.offline > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400' },
-                    { label: 'Pelanggan aktif terpantau', value: summary.tracked, tone: 'text-foreground' },
-                    { label: 'Di router offline (tidak dihitung)', value: summary.unreachable_routers, tone: summary.unreachable_routers > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground' },
-                ].map((item) => (
-                    <Card key={item.label} className="p-4">
-                        <div className={cn('num text-2xl font-semibold tracking-tight', item.tone)}>{item.value}</div>
-                        <div className="text-xs text-muted-foreground">{item.label}</div>
-                    </Card>
-                ))}
+                <StatCard tone={summary.offline > 0 ? 'red' : 'green'} label="Terputus sekarang" value={formatNumber(summary.offline)} icon={<WifiOff />} />
+                <StatCard tone="blue" label="Pelanggan aktif terpantau" value={formatNumber(summary.tracked)} icon={<Users />} />
+                <StatCard tone={summary.unreachable_routers > 0 ? 'amber' : 'slate'} label="Di router offline (tidak dihitung)" value={formatNumber(summary.unreachable_routers)} icon={<Router />} />
             </div>
 
             <Card>
+                <CardHeader tone="red" icon={<WifiOff />} title="Daftar pelanggan terputus" description={`${formatNumber(customers.total)} pelanggan tanpa sesi PPPoE`} />
                 <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
                     <SearchInput value={filters.search} placeholder="Cari nama, ID, username, atau WhatsApp..." extra={{ router_id: filters.router_id || undefined }} />
                     <Select className="sm:w-52" value={filters.router_id} onChange={(event) => applyRouter(event.target.value)} aria-label="Filter router">
