@@ -41,7 +41,7 @@ const typeMeta: Record<string, { label: string; icon: string }> = {
     reminder: { label: 'Pengingat', icon: '⏰' },
     receipt: { label: 'Bukti bayar', icon: '💳' },
     outage: { label: 'Gangguan', icon: '⚠️' },
-    isolir: { label: 'Isolir / aktif kembali', icon: '🔴' },
+    isolir: { label: 'Isolir / aktif kembali', icon: '🔌' },
     test: { label: 'Pesan uji', icon: '🧪' },
     password_reset: { label: 'Reset password', icon: '🔑' },
     account_security: { label: 'Kode OTP', icon: '🔐' },
