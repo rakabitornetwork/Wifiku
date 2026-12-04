@@ -67,12 +67,12 @@ export function StatCard({ label, value, hint, icon, tone = 'default', className
     const sized = (iconClass: string) => (isValidElement(icon) ? cloneElement(icon as ReactElement<{ className?: string }>, { className: iconClass }) : icon);
 
     return (
-        <Card className={cn('group relative flex min-w-0 items-center gap-4 overflow-hidden p-4 transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-5', statTones[tone].card, className)}>
+        <Card className={cn('group relative flex min-w-0 items-center gap-2.5 overflow-hidden p-3 transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:gap-4 sm:p-5', statTones[tone].card, className)}>
             <span className="pointer-events-none absolute -right-4 -bottom-5 text-white/10 transition duration-500 group-hover:scale-110 group-hover:text-white/15 [&>svg]:rotate-12">{sized('size-28')}</span>
-            <span className="relative grid size-12 shrink-0 place-items-center rounded-xl bg-white/20 ring-1 ring-white/30 backdrop-blur-sm">{sized('size-6')}</span>
+            <span className="relative grid size-9 shrink-0 place-items-center rounded-xl sm:size-12 bg-white/20 ring-1 ring-white/30 backdrop-blur-sm">{sized('size-4 sm:size-6')}</span>
             <span className="relative min-w-0">
-                <span className="num block text-2xl leading-none font-bold break-words sm:text-3xl">{value}</span>
-                <span className="mt-1 block text-sm font-medium text-white/90">{label}</span>
+                <span className="num block text-base leading-none font-bold whitespace-nowrap min-[420px]:text-lg sm:text-3xl sm:break-words sm:whitespace-normal">{value}</span>
+                <span className="mt-1 block text-xs font-medium text-white/90 sm:text-sm">{label}</span>
                 {hint && <span className="mt-0.5 block text-xs text-white/75">{hint}</span>}
             </span>
         </Card>
