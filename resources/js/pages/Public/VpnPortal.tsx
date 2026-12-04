@@ -1,7 +1,7 @@
 import { PaymentChannelPicker, type PaymentChannel } from '@/Components/PaymentChannelPicker';
 import { Head, useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, Receipt, Wallet } from 'lucide-react';
 
 import { VpnShell } from '@/Components/VpnShell';
 import { Badge } from '@/Components/ui/Badge';
@@ -57,7 +57,7 @@ export default function VpnPortal({ company, account, invoices, outstanding, mem
             <div className="mx-auto max-w-5xl space-y-5 px-4 pb-4">
                 <div className="grid items-start gap-5 lg:grid-cols-2">
                     <Card>
-                        <CardHeader title="Tagihan" description={invoices.length ? `${invoices.length} invoice belum lunas` : undefined} />
+                        <CardHeader tone="amber" icon={<Receipt />} title="Tagihan" description={invoices.length ? `${invoices.length} invoice belum lunas` : undefined} />
                         {invoices.length === 0 ? (
                             <p className="px-5 py-8 text-center text-sm text-muted-foreground">Tidak ada tagihan. Tagihan perpanjangan akan terbit otomatis menjelang masa berlaku habis.</p>
                         ) : (
@@ -89,7 +89,7 @@ export default function VpnPortal({ company, account, invoices, outstanding, mem
 
                     {invoices.length > 0 && (
                         <Card>
-                            <CardHeader title="Bayar sekarang" description="QRIS atau Virtual Account" />
+                            <CardHeader tone="green" icon={<Wallet />} title="Bayar sekarang" description="QRIS atau Virtual Account" />
                             {payment.available ? (
                                 <form onSubmit={pay} className="space-y-3 p-5">
                                     {invoices.length > 1 && (

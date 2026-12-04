@@ -1,7 +1,7 @@
 import { PaymentChannelPicker, type PaymentChannel } from '@/Components/PaymentChannelPicker';
 import { Head, useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, Receipt, Wallet } from 'lucide-react';
 
 import { MitraCashNotice, type MitraContact } from '@/Components/MitraCashNotice';
 import { useBrand } from '@/Components/BrandLogo';
@@ -62,7 +62,7 @@ export default function Isolir({ title, message, customer, invoices, outstanding
             <div className="mx-auto max-w-6xl space-y-5 px-4 pb-4">
                 <div className="grid items-start gap-5 lg:grid-cols-2 lg:gap-6">
                     <Card className={panel}>
-                        <CardHeader title="Tagihan tertunggak" description={invoices.length ? `${invoices.length} invoice belum lunas` : undefined} />
+                        <CardHeader tone="red" icon={<Receipt />} title="Tagihan tertunggak" description={invoices.length ? `${invoices.length} invoice belum lunas` : undefined} />
                         {invoices.length === 0 ? (
                             <p className="px-5 py-8 text-center text-sm text-muted-foreground">Tidak ada tagihan tertunggak.</p>
                         ) : (
@@ -94,7 +94,7 @@ export default function Isolir({ title, message, customer, invoices, outstanding
 
                     {invoices.length > 0 && (
                         <Card className={panel}>
-                            <CardHeader title={mitra ? 'Cara pembayaran' : 'Bayar sekarang'} description={mitra ? 'Tunai melalui mitra' : 'QRIS atau Virtual Account'} />
+                            <CardHeader tone="green" icon={<Wallet />} title={mitra ? 'Cara pembayaran' : 'Bayar sekarang'} description={mitra ? 'Tunai melalui mitra' : 'QRIS atau Virtual Account'} />
                             {mitra ? (
                                 <MitraCashNotice mitra={mitra} />
                             ) : payment.available ? (

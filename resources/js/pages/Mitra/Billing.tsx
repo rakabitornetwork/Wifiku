@@ -83,7 +83,7 @@ export default function Billing({ access_until, monthly_fee, is_active_access, i
             />
 
             <Card>
-                <CardHeader title="Tagihan akses" description="Bayar lewat QRIS atau Virtual Account. Akses diperpanjang otomatis setelah pembayaran diterima." action={<Receipt className="size-4 text-muted-foreground" />} />
+                <CardHeader tone="blue" icon={<Receipt />} title="Tagihan akses" description="Bayar lewat QRIS atau Virtual Account. Akses diperpanjang otomatis setelah pembayaran diterima."  />
                 {hasOpen &&
                     (payment.available ? (
                         <div className="border-b px-5 py-3">

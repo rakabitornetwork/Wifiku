@@ -53,7 +53,7 @@ export default function ProfitLoss({ report, trend }: { report: Report; trend: T
 
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
                 <Card>
-                    <CardHeader title="Pendapatan" />
+                    <CardHeader tone="green" icon={<TrendingUp />} title="Pendapatan" />
                     <Table>
                         <tbody>
                             {Object.entries(report.revenue.billing_by_method).map(([method, amount]) => (
@@ -81,7 +81,7 @@ export default function ProfitLoss({ report, trend }: { report: Report; trend: T
                 </Card>
 
                 <Card>
-                    <CardHeader title="Pengeluaran per kategori" />
+                    <CardHeader tone="red" icon={<TrendingDown />} title="Pengeluaran per kategori" />
                     <Table>
                         <tbody>
                             {report.expenses.by_category.length === 0 && (
@@ -110,7 +110,7 @@ export default function ProfitLoss({ report, trend }: { report: Report; trend: T
             </div>
 
             <Card className="mt-4">
-                <CardHeader title="Tren 6 bulan" description="Pendapatan dan pengeluaran per bulan." />
+                <CardHeader tone="blue" icon={<TrendingUp />} title="Tren 6 bulan" description="Pendapatan dan pengeluaran per bulan." />
                 <div className="p-5">
                     <div className="flex h-44 items-end gap-3" role="img" aria-label="Grafik batang pendapatan dan pengeluaran 6 bulan terakhir">
                         {trend.map((item) => (

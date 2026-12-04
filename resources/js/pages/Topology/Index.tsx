@@ -228,6 +228,8 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
 
             <Card>
                 <CardHeader
+                    tone="cyan"
+                    icon={<Route />}
                     title="Daftar ODP"
                     description={withoutCoordinates > 0 ? `${withoutCoordinates} ODP belum memiliki koordinat dan tidak tampil di peta.` : undefined}
                 />

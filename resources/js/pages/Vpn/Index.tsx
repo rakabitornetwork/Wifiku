@@ -297,6 +297,8 @@ export default function VpnIndex({ accounts, servers, routers, search, serverId,
 
             <Card className="mb-4">
                 <CardHeader
+                    tone="slate"
+                    icon={<HardDriveUpload />}
                     title="Server VPN"
                     description="Router MikroTik Anda yang menerima koneksi tunnel dari pelanggan."
                     action={

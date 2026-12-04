@@ -78,7 +78,7 @@ export default function Billing({ company, member, open, outstanding, history, p
                 </div>
 
                 <Card>
-                    <CardHeader title="Tagihan belum dibayar" description="Bayar lewat QRIS atau Virtual Account. Akun aktif atau diperpanjang otomatis setelah pembayaran diterima." />
+                    <CardHeader tone="amber" icon={<Wallet />} title="Tagihan belum dibayar" description="Bayar lewat QRIS atau Virtual Account. Akun aktif atau diperpanjang otomatis setelah pembayaran diterima." />
                     {open.length === 0 ? (
                         <p className="px-5 py-10 text-center text-sm text-muted-foreground">Tidak ada tagihan yang menunggu. Tagihan perpanjangan terbit otomatis menjelang masa berlaku habis.</p>
                     ) : (
@@ -130,7 +130,7 @@ export default function Billing({ company, member, open, outstanding, history, p
                 </Card>
 
                 <Card>
-                    <CardHeader title="Riwayat tagihan" action={<Receipt className="size-4 text-muted-foreground" />} />
+                    <CardHeader tone="slate" icon={<Receipt />} title="Riwayat tagihan" />
                     {history.data.length === 0 ? (
                         <EmptyState title="Belum ada riwayat" description="Tagihan yang sudah dibayar akan tercatat di sini." />
                     ) : (

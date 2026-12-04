@@ -63,34 +63,18 @@ const statTones: Record<StatTone, { card: string; icon: string }> = {
     slate: { card: `${solid} bg-gradient-to-br from-slate-500 to-slate-700 shadow-lg shadow-slate-600/20`, icon: 'bg-white/20 text-white' },
 };
 
-export function StatCard({ label, value, hint, icon, tone = 'default', className, featured = false }: { label: string; value: string; hint?: string; icon: ReactNode; tone?: StatTone; className?: string; featured?: boolean }) {
-    const styles = statTones[tone];
-
-    if (featured) {
-        const sized = (iconClass: string) => (isValidElement(icon) ? cloneElement(icon as ReactElement<{ className?: string }>, { className: iconClass }) : icon);
-
-        return (
-            <Card className={cn('group relative flex min-w-0 items-center gap-4 overflow-hidden p-4 transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-5', styles.card, className)}>
-                <span className="pointer-events-none absolute -right-4 -bottom-5 text-white/10 transition duration-500 group-hover:scale-110 group-hover:text-white/15 [&>svg]:rotate-12">{sized('size-28')}</span>
-                <span className="relative grid size-12 shrink-0 place-items-center rounded-xl bg-white/20 ring-1 ring-white/30 backdrop-blur-sm">{sized('size-6')}</span>
-                <span className="relative min-w-0">
-                    <span className="num block text-2xl leading-none font-bold break-words sm:text-3xl">{value}</span>
-                    <span className="mt-1 block text-sm font-medium text-white/90">{label}</span>
-                    {hint && <span className="mt-0.5 block text-xs text-white/75">{hint}</span>}
-                </span>
-            </Card>
-        );
-    }
+export function StatCard({ label, value, hint, icon, tone = 'default', className }: { label: string; value: string; hint?: string; icon: ReactNode; tone?: StatTone; className?: string }) {
+    const sized = (iconClass: string) => (isValidElement(icon) ? cloneElement(icon as ReactElement<{ className?: string }>, { className: iconClass }) : icon);
 
     return (
-        <Card className={cn('relative flex min-w-0 flex-col justify-center overflow-hidden p-4 sm:p-5', styles.card, className)}>
-            <span className="pointer-events-none absolute -top-10 -right-8 size-32 rounded-full bg-white/10" />
-            <div className="relative flex items-center justify-between gap-3">
-                <span className="text-sm font-medium text-white/85">{label}</span>
-                <span className={cn('flex size-9 items-center justify-center rounded-xl ring-1 ring-white/20', styles.icon)}>{icon}</span>
-            </div>
-            <div className="num relative mt-3 text-2xl font-semibold tracking-tight break-words sm:text-3xl">{value}</div>
-            {hint && <div className="relative mt-1 text-xs text-white/80">{hint}</div>}
+        <Card className={cn('group relative flex min-w-0 items-center gap-4 overflow-hidden p-4 transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-5', statTones[tone].card, className)}>
+            <span className="pointer-events-none absolute -right-4 -bottom-5 text-white/10 transition duration-500 group-hover:scale-110 group-hover:text-white/15 [&>svg]:rotate-12">{sized('size-28')}</span>
+            <span className="relative grid size-12 shrink-0 place-items-center rounded-xl bg-white/20 ring-1 ring-white/30 backdrop-blur-sm">{sized('size-6')}</span>
+            <span className="relative min-w-0">
+                <span className="num block text-2xl leading-none font-bold break-words sm:text-3xl">{value}</span>
+                <span className="mt-1 block text-sm font-medium text-white/90">{label}</span>
+                {hint && <span className="mt-0.5 block text-xs text-white/75">{hint}</span>}
+            </span>
         </Card>
     );
 }

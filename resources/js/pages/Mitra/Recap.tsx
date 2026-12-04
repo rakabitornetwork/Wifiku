@@ -34,7 +34,7 @@ export default function Recap({ month, total, payments }: Props) {
             <StatCard tone="green" label="Total diterima" value={formatRupiah(total)} hint={`${payments.length} pembayaran`} icon={<Banknote className="size-4" />} />
 
             <Card>
-                <CardHeader title="Daftar pembayaran" description="Uang tunai yang Anda catat pada bulan ini." />
+                <CardHeader tone="green" icon={<Banknote />} title="Daftar pembayaran" description="Uang tunai yang Anda catat pada bulan ini." />
                 {payments.length === 0 ? (
                     <EmptyState title="Belum ada pembayaran" description="Pembayaran tunai yang dicatat pada bulan ini akan tampil di sini." />
                 ) : (
