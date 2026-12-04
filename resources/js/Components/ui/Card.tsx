@@ -14,7 +14,25 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
     );
 }
 
-export function CardHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+export function CardHeader({ title, description, action, tone, icon }: { title: string; description?: string; action?: ReactNode; tone?: StatTone; icon?: ReactNode }) {
+    if (tone && icon) {
+        const sized = (iconClass: string) => (isValidElement(icon) ? cloneElement(icon as ReactElement<{ className?: string }>, { className: iconClass }) : icon);
+
+        return (
+            <div className={cn('group relative flex items-center justify-between gap-3 overflow-hidden rounded-t-2xl px-4 py-4 sm:gap-4 sm:px-6', statTones[tone].card)}>
+                <span className="pointer-events-none absolute -right-3 -bottom-6 text-white/10 transition duration-500 group-hover:scale-110 group-hover:text-white/15 [&>svg]:rotate-12">{sized('size-24')}</span>
+                <div className="relative flex min-w-0 items-center gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/20 ring-1 ring-white/30 backdrop-blur-sm">{sized('size-5')}</span>
+                    <div className="min-w-0">
+                        <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+                        {description && <p className="mt-0.5 text-xs text-white/80">{description}</p>}
+                    </div>
+                </div>
+                {action && <div className="relative shrink-0">{action}</div>}
+            </div>
+        );
+    }
+
     return (
         <div className="flex items-start justify-between gap-3 border-b px-4 py-4 sm:gap-4 sm:px-6">
             <div className="min-w-0">
@@ -26,7 +44,7 @@ export function CardHeader({ title, description, action }: { title: string; desc
     );
 }
 
-type StatTone = 'default' | 'green' | 'red' | 'blue' | 'amber' | 'violet' | 'slate' | 'cyan';
+export type StatTone = 'default' | 'green' | 'red' | 'blue' | 'amber' | 'violet' | 'slate' | 'cyan';
 
 /**
  * Kartu angka ringkas dengan isian gradasi yang menyampaikan makna: hijau = baik/pemasukan, merah = masalah/pengeluaran,

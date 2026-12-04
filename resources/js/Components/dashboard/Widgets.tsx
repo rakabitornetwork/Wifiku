@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, CheckCircle2, ChevronRight, Megaphone, MessageSquareWarning, PhoneOff, Radio, Ticket, UserPlus, WifiOff, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, CheckCircle2, ChevronRight, Activity, BarChart3, BellRing, Megaphone, MessageSquareWarning, SignalLow, TrendingUp, Wallet, PhoneOff, Radio, Ticket, UserPlus, WifiOff, type LucideIcon } from 'lucide-react';
 
 import { Card, CardHeader } from '@/Components/ui/Card';
 import { cn, formatBytes, formatRupiah } from '@/lib/utils';
@@ -128,10 +128,12 @@ export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> 
     return (
         <Card className="flex min-w-0 flex-col lg:col-span-2">
             <CardHeader
+                tone="blue"
+                icon={<TrendingUp />}
                 title="Pendapatan dan pengeluaran"
                 description="Enam bulan terakhir, uang yang benar-benar diterima."
                 action={
-                    <Link href="/reports/profit-loss" className="text-sm font-semibold whitespace-nowrap text-primary hover:underline">
+                    <Link href="/reports/profit-loss" className="text-sm font-semibold whitespace-nowrap text-white hover:underline">
                         Laporan lengkap
                     </Link>
                 }
@@ -223,7 +225,7 @@ export function CollectionWidget({ data }: { data: NonNullable<Widgets['collecti
 
     return (
         <Card className="flex min-w-0 flex-col">
-            <CardHeader title="Penagihan bulan ini" description="Tagihan yang terbit bulan ini dan sudah tertagih." />
+            <CardHeader tone="green" icon={<Wallet />} title="Penagihan bulan ini" description="Tagihan yang terbit bulan ini dan sudah tertagih." />
             <div className="flex flex-1 flex-col items-center justify-center px-6 py-6">
                 <div className="relative size-40">
                     <svg viewBox="0 0 140 140" className="size-full -rotate-90" aria-hidden="true">
@@ -260,7 +262,7 @@ export function CollectionWidget({ data }: { data: NonNullable<Widgets['collecti
 export function OverdueWidget({ data }: { data: NonNullable<Widgets['overdue']> }) {
     return (
         <Card className="flex min-w-0 flex-col">
-            <CardHeader title="Tagihan terlambat" description={data.count > 0 ? `${data.count} invoice · ${formatRupiah(data.total)}` : 'Lewat jatuh tempo dan belum lunas.'} />
+            <CardHeader tone="red" icon={<AlertTriangle />} title="Tagihan terlambat" description={data.count > 0 ? `${data.count} invoice · ${formatRupiah(data.total)}` : 'Lewat jatuh tempo dan belum lunas.'} />
             {data.items.length === 0 ? (
                 <EmptyNote>Tidak ada tagihan yang terlambat.</EmptyNote>
             ) : (
@@ -292,7 +294,7 @@ export function OverdueWidget({ data }: { data: NonNullable<Widgets['overdue']> 
 export function WeakSignalWidget({ data }: { data: NonNullable<Widgets['weak_signal']> }) {
     return (
         <Card className="flex min-w-0 flex-col">
-            <CardHeader title="Sinyal ONT bermasalah" description={data.count > 0 ? `${data.count} ONT di bawah -25 dBm${data.critical > 0 ? ` · ${data.critical} kritis` : ''}` : 'ONT dengan redaman terburuk.'} />
+            <CardHeader tone="amber" icon={<SignalLow />} title="Sinyal ONT bermasalah" description={data.count > 0 ? `${data.count} ONT di bawah -25 dBm${data.critical > 0 ? ` · ${data.critical} kritis` : ''}` : 'ONT dengan redaman terburuk.'} />
             {data.items.length === 0 ? (
                 <EmptyNote>Semua sinyal ONT yang terbaca dalam batas baik.</EmptyNote>
             ) : (
@@ -328,7 +330,7 @@ const attentionTone = {
 export function AttentionWidget({ items }: { items: NonNullable<Widgets['attention']> }) {
     return (
         <Card className="flex min-w-0 flex-col">
-            <CardHeader title="Perlu perhatian" description="Yang menunggu tindakan Anda hari ini." />
+            <CardHeader tone="default" icon={<BellRing />} title="Perlu perhatian" description="Yang menunggu tindakan Anda hari ini." />
             <ul className="divide-y divide-border/70">
                 {items.map((item) => {
                     const Icon = attentionIcons[item.key] ?? AlertTriangle;
@@ -358,10 +360,12 @@ export function ActivityWidget({ items }: { items: NonNullable<Widgets['activity
     return (
         <Card className="flex min-w-0 flex-col">
             <CardHeader
+                tone="slate"
+                icon={<Activity />}
                 title="Aktivitas terbaru"
                 description="Perubahan terakhir yang dilakukan tim."
                 action={
-                    <Link href="/audit-log" className="text-sm font-semibold whitespace-nowrap text-primary hover:underline">
+                    <Link href="/audit-log" className="text-sm font-semibold whitespace-nowrap text-white hover:underline">
                         Audit log
                     </Link>
                 }
@@ -394,7 +398,7 @@ const dueLabel = (days: number) => (days <= 0 ? 'Hari ini' : days === 1 ? 'Besok
 export function UpcomingWidget({ data }: { data: NonNullable<Widgets['upcoming']> }) {
     return (
         <Card className="flex min-w-0 flex-col">
-            <CardHeader title="Jatuh tempo 3 hari ke depan" description={data.count > 0 ? `${data.count} invoice · ${formatRupiah(data.total)}` : 'Tagihan yang segera jatuh tempo.'} />
+            <CardHeader tone="amber" icon={<CalendarClock />} title="Jatuh tempo 3 hari ke depan" description={data.count > 0 ? `${data.count} invoice · ${formatRupiah(data.total)}` : 'Tagihan yang segera jatuh tempo.'} />
             {data.items.length === 0 ? (
                 <EmptyNote icon={CalendarClock}>Tidak ada tagihan yang jatuh tempo dalam 3 hari ke depan.</EmptyNote>
             ) : (
@@ -454,6 +458,8 @@ export function PppoeOfflineWidget({ data }: { data: NonNullable<Widgets['pppoe_
     return (
         <Card className="flex min-w-0 flex-col">
             <CardHeader
+                tone="red"
+                icon={<WifiOff />}
                 title="Pelanggan terputus"
                 description={data.tracked === 0 ? 'Menunggu pembacaan sesi PPPoE dari router.' : data.offline > 0 ? `${data.offline} dari ${data.tracked} pelanggan aktif tidak punya sesi PPPoE` : `${data.tracked} pelanggan aktif terpantau`}
             />
@@ -546,10 +552,12 @@ export function UsageRankingWidget({ data }: { data: NonNullable<Widgets['usage_
     return (
         <Card className="flex min-w-0 flex-col">
             <CardHeader
+                tone="cyan"
+                icon={<BarChart3 />}
                 title="Pemakaian bandwidth"
                 description={`Pelanggan dengan pemakaian tertinggi dan terendah ${current.caption}.${ranking.idle > 0 ? ` ${ranking.idle} pelanggan aktif belum memakai sama sekali.` : ''}`}
                 action={
-                    <div className="inline-flex rounded-lg border bg-muted/50 p-0.5" role="tablist" aria-label="Periode">
+                    <div className="inline-flex rounded-lg border border-white/25 bg-white/15 p-0.5" role="tablist" aria-label="Periode">
                         {usagePeriods.map((item) => (
                             <button
                                 key={item.key}
@@ -557,7 +565,7 @@ export function UsageRankingWidget({ data }: { data: NonNullable<Widgets['usage_
                                 role="tab"
                                 aria-selected={period === item.key}
                                 onClick={() => setPeriod(item.key)}
-                                className={cn('rounded-md px-3 py-1 text-xs font-semibold transition', period === item.key ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+                                className={cn('rounded-md px-3 py-1 text-xs font-semibold transition', period === item.key ? 'bg-white text-slate-900 shadow-xs' : 'text-white/80 hover:text-white')}
                             >
                                 {item.label}
                             </button>
@@ -579,7 +587,7 @@ export function VoucherTodayWidget({ data }: { data: NonNullable<Widgets['vouche
 
     return (
         <Card className="flex min-w-0 flex-col">
-            <CardHeader title="Penjualan voucher hari ini" description="Voucher yang dipakai login pertama hari ini." />
+            <CardHeader tone="violet" icon={<Ticket />} title="Penjualan voucher hari ini" description="Voucher yang dipakai login pertama hari ini." />
             <div className="flex-1 px-6 py-5">
                 <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
                     <div>

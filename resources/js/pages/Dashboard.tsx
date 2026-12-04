@@ -69,7 +69,7 @@ export default function Dashboard({ stats, widgets, routers }: Props) {
 
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <Card className={widgets.activity ? 'lg:col-span-2' : 'lg:col-span-3'}>
-                    <CardHeader title="Status router" description="Multi-NAS yang terhubung ke sistem." />
+                    <CardHeader tone="cyan" icon={<Router />} title="Status router" description="Multi-NAS yang terhubung ke sistem." />
                     {routers.length === 0 ? (
                         <EmptyState title="Belum ada router" description="Tambahkan router MikroTik pertama di menu Manajemen Router." />
                     ) : (
