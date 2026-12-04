@@ -89,14 +89,23 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
     const availableOdps = useMemo(() => odps.filter((item) => item.router_id === routerId), [odps, routerId]);
 
     const [preview, setPreview] = useState<BillingPreview | null>(null);
+    const [previewLoading, setPreviewLoading] = useState(false);
     const { installed_at: installedAt, billing_cycle: billingCycle, billing_day: billingDay, due_days: dueDays, package_id: packageId } = form.data;
 
     useEffect(() => {
-        if (!installedAt || (billingCycle === 'fixed' && !billingDay)) {
+        const day = Number(billingDay);
+
+        if (!installedAt) {
             setPreview(null);
 
             return;
         }
+
+        if (billingCycle === 'fixed' && !(Number.isInteger(day) && day >= 1 && day <= 31)) {
+            return;
+        }
+
+        setPreviewLoading(true);
 
         const controller = new AbortController();
         const params = new URLSearchParams({ installed_at: installedAt, billing_cycle: billingCycle, billing_day: billingDay, due_days: dueDays || '0' });
@@ -112,7 +121,13 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
         const timer = setTimeout(() => {
             fetch(`/customers/billing-preview?${params}`, { headers: { Accept: 'application/json' }, signal: controller.signal })
                 .then((response) => (response.ok ? response.json() : null))
-                .then((data: BillingPreview | null) => setPreview(data))
+                .then((data: BillingPreview | null) => {
+                    if (data) {
+                        setPreview(data);
+                    }
+
+                    setPreviewLoading(false);
+                })
                 .catch(() => undefined);
         }, 400);
 
@@ -256,16 +271,46 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
 
                 <Card>
                     <CardHeader title="Penagihan & status" />
-                    <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid items-start gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
                         <Field label="Tanggal pasang" error={form.errors.installed_on} hint="Kapan layanan pertama kali dipasang. Tidak memengaruhi tagihan.">
                             <Input type="date" value={form.data.installed_on} onChange={set('installed_on')} />
                         </Field>
                         <Field label="Awal penagihan" error={form.errors.installed_at} hint="Penagihan dihitung mulai tanggal ini; prorata bila jatuh di tengah siklus.">
                             <Input type="date" value={form.data.installed_at} onChange={set('installed_at')} required />
                         </Field>
+                        <Field label="Siklus tagihan" error={form.errors.billing_cycle}>
+                            <Select value={form.data.billing_cycle} onChange={set('billing_cycle')}>
+                                <option value="fixed">Fixed Date (tanggal tetap)</option>
+                                <option value="anniversary">Anniversary (mengikuti awal penagihan)</option>
+                            </Select>
+                        </Field>
+                        {form.data.billing_cycle === 'fixed' ? (
+                            <Field label="Tanggal tagihan" error={form.errors.billing_day} hint="1–31 setiap bulan; di bulan yang lebih pendek jatuh pada hari terakhir bulan itu.">
+                                <Input type="number" min={1} max={31} value={form.data.billing_day} onChange={set('billing_day')} required />
+                            </Field>
+                        ) : (
+                            <Field label="Tanggal tagihan" hint="Otomatis mengikuti tanggal pasang.">
+                                <Input value="Mengikuti tanggal pasang" disabled />
+                            </Field>
+                        )}
+                        <Field label="Jatuh tempo (hari)" error={form.errors.due_days} hint="Setelah invoice terbit. 0 = jatuh tempo di hari terbit, isolir tepat lewat tengah malam setelahnya.">
+                            <Input type="number" min={0} max={60} value={form.data.due_days} onChange={set('due_days')} required />
+                        </Field>
+                        <Field label="Status layanan" error={form.errors.status}>
+                            <Select value={form.data.status} onChange={set('status')}>
+                                <option value="active">Aktif</option>
+                                <option value="isolated">Isolir</option>
+                                <option value="inactive">Nonaktif</option>
+                            </Select>
+                        </Field>
+                        {customer?.promise_to_pay_until && (
+                            <div className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                                Perpanjangan pembayaran aktif sampai <span className="num font-medium text-foreground">{customer.promise_to_pay_until}</span>. Ubah lewat tombol Perpanjangan di Data Pelanggan.
+                            </div>
+                        )}
                         {preview && (
                             <div
-                                className={`text-sm sm:col-span-2 lg:col-span-3 rounded-lg border p-3 ${preview.immediate ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200' : 'bg-muted/40 text-muted-foreground'}`}
+                                className={`text-sm sm:col-span-2 lg:col-span-3 rounded-lg border p-3 transition-opacity ${previewLoading ? 'opacity-60' : ''} ${preview.immediate ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200' : 'bg-muted/40 text-muted-foreground'}`}
                             >
                                 {preview.immediate ? (
                                     <div className="flex gap-2">
@@ -308,36 +353,6 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
                                         )}
                                     </p>
                                 )}
-                            </div>
-                        )}
-                        <Field label="Siklus tagihan" error={form.errors.billing_cycle}>
-                            <Select value={form.data.billing_cycle} onChange={set('billing_cycle')}>
-                                <option value="fixed">Fixed Date (tanggal tetap)</option>
-                                <option value="anniversary">Anniversary (mengikuti awal penagihan)</option>
-                            </Select>
-                        </Field>
-                        {form.data.billing_cycle === 'fixed' ? (
-                            <Field label="Tanggal tagihan" error={form.errors.billing_day} hint="1–31 setiap bulan; di bulan yang lebih pendek jatuh pada hari terakhir bulan itu.">
-                                <Input type="number" min={1} max={31} value={form.data.billing_day} onChange={set('billing_day')} required />
-                            </Field>
-                        ) : (
-                            <Field label="Tanggal tagihan" hint="Otomatis mengikuti tanggal pasang.">
-                                <Input value="Mengikuti tanggal pasang" disabled />
-                            </Field>
-                        )}
-                        <Field label="Jatuh tempo (hari)" error={form.errors.due_days} hint="Setelah invoice terbit. 0 = jatuh tempo di hari terbit, isolir tepat lewat tengah malam setelahnya.">
-                            <Input type="number" min={0} max={60} value={form.data.due_days} onChange={set('due_days')} required />
-                        </Field>
-                        <Field label="Status layanan" error={form.errors.status}>
-                            <Select value={form.data.status} onChange={set('status')}>
-                                <option value="active">Aktif</option>
-                                <option value="isolated">Isolir</option>
-                                <option value="inactive">Nonaktif</option>
-                            </Select>
-                        </Field>
-                        {customer?.promise_to_pay_until && (
-                            <div className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                                Perpanjangan pembayaran aktif sampai <span className="num font-medium text-foreground">{customer.promise_to_pay_until}</span>. Ubah lewat tombol Perpanjangan di Data Pelanggan.
                             </div>
                         )}
                     </div>
