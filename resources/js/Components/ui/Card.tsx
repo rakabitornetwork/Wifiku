@@ -19,9 +19,9 @@ export function CardHeader({ title, description, action, tone, icon }: { title: 
         const sized = (iconClass: string) => (isValidElement(icon) ? cloneElement(icon as ReactElement<{ className?: string }>, { className: iconClass }) : icon);
 
         return (
-            <div className={cn('group relative flex items-center justify-between gap-3 overflow-hidden rounded-t-2xl px-4 py-4 sm:gap-4 sm:px-6', statTones[tone].card)}>
+            <div className={cn('group relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-t-2xl px-4 py-4 sm:flex-nowrap sm:gap-4 sm:px-6', statTones[tone].card)}>
                 <span className="pointer-events-none absolute -right-3 -bottom-6 text-white/10 transition duration-500 group-hover:scale-110 group-hover:text-white/15 [&>svg]:rotate-12">{sized('size-24')}</span>
-                <div className="relative flex min-w-0 items-center gap-3">
+                <div className="relative flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-auto">
                     <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/20 ring-1 ring-white/30 backdrop-blur-sm">{sized('size-5')}</span>
                     <div className="min-w-0">
                         <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
