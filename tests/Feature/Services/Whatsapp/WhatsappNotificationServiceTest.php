@@ -32,6 +32,18 @@ class WhatsappNotificationServiceTest extends TestCase
         return $this->app->make(WhatsappNotificationService::class);
     }
 
+    public function test_retry_until_counts_from_the_scheduled_slot_not_from_dispatch(): void
+    {
+        $message = WhatsappMessage::create(['phone' => '6281234567890', 'type' => WhatsappMessageType::Receipt, 'body' => 'Halo', 'status' => WhatsappMessageStatus::Queued]);
+        $slot = now()->addHours(8);
+
+        $job = (new SendWhatsappMessageJob($message))->delay($slot);
+
+        $this->assertTrue($job->retryUntil()->greaterThan($slot));
+        $this->assertTrue($job->retryUntil()->lessThanOrEqualTo($slot->copy()->addHours(6)->addSecond()));
+        $this->assertTrue((new SendWhatsappMessageJob($message))->retryUntil()->lessThanOrEqualTo(now()->addHours(6)->addSecond()));
+    }
+
     public function test_queue_records_message_in_outbox_and_dispatches_delivery(): void
     {
         Queue::fake();

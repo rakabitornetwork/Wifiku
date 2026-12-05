@@ -6,9 +6,11 @@ use App\Models\WhatsappMessage;
 use App\Services\Telegram\TelegramNotifier;
 use App\Services\Whatsapp\WhatsappNotificationService;
 use DateTime;
+use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\RateLimited;
+use Illuminate\Support\Carbon;
 
 /**
  * Mengirim satu pesan WhatsApp melalui WhatsappNotificationService.
@@ -47,11 +49,18 @@ class SendWhatsappMessageJob implements ShouldQueue
     }
 
     /**
-     * Pesan massal tetap dikirim walau antre lama karena rate limit.
+     * Pesan massal tetap dikirim walau antre lama karena rate limit. Batas dihitung dari jadwal kirim (delay), bukan dari saat
+     * job dibuat; pesan yang ditunda ke jam buka berikutnya kalau tidak akan langsung dianggap kedaluwarsa.
      */
     public function retryUntil(): DateTime
     {
-        return now()->addHours(6);
+        $runAt = match (true) {
+            $this->delay instanceof DateTimeInterface => Carbon::instance($this->delay),
+            is_numeric($this->delay) => now()->addSeconds((int) $this->delay),
+            default => now(),
+        };
+
+        return $runAt->addHours(6);
     }
 
     /**
