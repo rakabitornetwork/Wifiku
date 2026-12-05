@@ -28,6 +28,25 @@ type BatchRow = {
     reseller: { name: string } | null;
 };
 
+function UsageBar({ used, total }: { used: number; total: number }) {
+    const percent = total > 0 ? Math.round((used / total) * 100) : 0;
+
+    return (
+        <div className="flex flex-col gap-1">
+            <div className="num flex items-center justify-between text-xs">
+                <span>
+                    {used}
+                    <span className="text-muted-foreground"> terpakai · {total - used} sisa</span>
+                </span>
+                <span className="text-muted-foreground">{percent}%</span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Persentase voucher terpakai">
+                <div className="h-full rounded-full bg-emerald-500 transition-all duration-700" style={{ width: `${percent}%` }} />
+            </div>
+        </div>
+    );
+}
+
 export default function BatchesIndex({ batches, routers, routerId, routerStats }: { batches: Paginated<BatchRow>; routers: { id: number; name: string }[]; routerId: string; routerStats: Record<string, number> | null }) {
     const sort = useServerSort();
     return (
@@ -100,7 +119,9 @@ export default function BatchesIndex({ batches, routers, routerId, routerStats }
                                         <Td className="num">
                                             {batch.generated_count}/{batch.quantity}
                                         </Td>
-                                        <Td className="num">{batch.used_count}</Td>
+                                        <Td className="min-w-40">
+                                            <UsageBar used={batch.used_count} total={batch.generated_count} />
+                                        </Td>
                                         <Td className="text-muted-foreground">{formatDate(batch.created_at)}</Td>
                                         <Td className="text-center">
                                             <StatusBadge status={batch.status} />

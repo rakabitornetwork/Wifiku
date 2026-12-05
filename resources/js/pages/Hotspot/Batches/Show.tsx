@@ -100,6 +100,8 @@ export default function BatchShow({ batch, stats, vouchers, status }: Props) {
 
     const progress = batch.quantity > 0 ? Math.round((batch.generated_count / batch.quantity) * 100) : 0;
     const used = (stats.active ?? 0) + (stats.expired ?? 0);
+    const usedTotal = used + (stats.unused ?? 0);
+    const usedPercent = usedTotal > 0 ? Math.round((used / usedTotal) * 100) : 0;
 
     return (
         <>
@@ -132,12 +134,21 @@ export default function BatchShow({ batch, stats, vouchers, status }: Props) {
                     <div className="h-2 overflow-hidden rounded-full bg-muted">
                         <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
                     </div>
-                    <div className="num mt-4 flex gap-6 text-sm">
-                        <span>
+                    <div className="mt-4 mb-2 flex items-center justify-between text-sm font-medium">
+                        <span>Pemakaian voucher</span>
+                        <span className="num text-muted-foreground">{usedPercent}% terpakai</span>
+                    </div>
+                    <div className="flex h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={usedPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Persentase voucher terpakai">
+                        <div className="h-full bg-emerald-500 transition-all duration-700" style={{ width: `${usedPercent}%` }} />
+                    </div>
+                    <div className="num mt-3 flex gap-6 text-sm">
+                        <span className="flex items-center gap-1.5">
+                            <span className="size-2 rounded-full bg-muted-foreground/40" />
                             <span className="text-muted-foreground">Belum dipakai </span>
                             {stats.unused ?? 0}
                         </span>
-                        <span>
+                        <span className="flex items-center gap-1.5">
+                            <span className="size-2 rounded-full bg-emerald-500" />
                             <span className="text-muted-foreground">Terpakai </span>
                             {used}
                         </span>
