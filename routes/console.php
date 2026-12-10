@@ -85,3 +85,6 @@ Schedule::job(new DeleteLapsedVpnAccountsJob)->dailyAt('00:30')->name('delete-la
 
 // VPN Tunnel: pengingat mingguan ke Telegram admin (tagihan belum lunas dan akun yang akan dihapus).
 Schedule::job(new SendVpnWeeklyReminderJob)->weeklyOn(1, '08:30')->name('vpn-weekly-reminder')->onOneServer()->withoutOverlapping(60);
+
+// Catatan job gagal lebih dari 2 hari dibuang agar database tidak membengkak.
+Schedule::command('queue:prune-failed --hours=48')->dailyAt('03:30')->name('prune-failed-jobs')->onOneServer();
