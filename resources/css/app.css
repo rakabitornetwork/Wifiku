@@ -153,16 +153,7 @@
     animation: terminal-blink 1.2s infinite;
 }
 
-/* Keluaran terminal muncul baris demi baris (bukan sekaligus), jendelanya memudar masuk. */
-@keyframes terminal-line {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
+/* Jendela terminal memudar masuk. */
 @keyframes terminal-window {
     from {
         opacity: 0;
@@ -174,16 +165,11 @@
     }
 }
 
-@utility animate-terminal-line {
-    animation: terminal-line 0s steps(1, end) both;
-}
-
 @utility animate-terminal-window {
     animation: terminal-window 0.2s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .animate-terminal-line,
     .animate-terminal-window {
         animation: none;
     }

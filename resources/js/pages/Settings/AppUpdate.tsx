@@ -111,6 +111,8 @@ export default function AppUpdate({ info: initialInfo, state: initialState }: { 
     const wasRunning = useRef(initialState.status === 'queued' || initialState.status === 'running');
 
     const running = state.status === 'queued' || state.status === 'running';
+    const [terminalSettled, setTerminalSettled] = useState(false);
+    const onTerminalSettled = useCallback(() => setTerminalSettled(true), []);
 
     const check = useCallback(async () => {
         setChecking(true);
@@ -135,15 +137,9 @@ export default function AppUpdate({ info: initialInfo, state: initialState }: { 
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Pantau progres selama pembaruan berjalan; setelah sukses, muat ulang halaman agar memakai aset baru.
+    // Pantau progres selama pembaruan berjalan.
     useEffect(() => {
         if (!running) {
-            if (wasRunning.current && state.status === 'succeeded') {
-                const timer = window.setTimeout(() => window.location.reload(), 3000);
-
-                return () => window.clearTimeout(timer);
-            }
-
             return;
         }
 
@@ -159,7 +155,18 @@ export default function AppUpdate({ info: initialInfo, state: initialState }: { 
         }, 2000);
 
         return () => window.clearInterval(timer);
-    }, [running, state.status]);
+    }, [running]);
+
+    // Setelah sukses, muat ulang halaman agar memakai aset baru; bila terminal terbuka, tunggu sampai keluarannya habis tercetak.
+    useEffect(() => {
+        if (running || !wasRunning.current || state.status !== 'succeeded' || (terminalOpen && !terminalSettled)) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => window.location.reload(), 3000);
+
+        return () => window.clearTimeout(timer);
+    }, [running, state.status, terminalOpen, terminalSettled]);
 
     const start = async () => {
         setConfirming(false);
@@ -167,6 +174,7 @@ export default function AppUpdate({ info: initialInfo, state: initialState }: { 
         const { ok, data } = await call<{ state: State }>('/settings/update/start', 'POST');
 
         if (ok) {
+            setTerminalSettled(false);
             setState(data.state);
             setTerminalOpen(true);
         } else {
@@ -256,6 +264,7 @@ export default function AppUpdate({ info: initialInfo, state: initialState }: { 
                 user={(state.by ?? 'admin').split(' ')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'admin'}
                 host={window.location.hostname.split('.')[0] || 'server'}
                 onClose={() => setTerminalOpen(false)}
+                onSettled={onTerminalSettled}
             />
         </>
     );

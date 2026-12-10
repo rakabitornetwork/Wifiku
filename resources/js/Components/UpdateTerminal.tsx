@@ -13,6 +13,8 @@ type Props = {
     user: string;
     host: string;
     onClose: () => void;
+    /** Dipanggil saat proses sudah berakhir dan seluruh keluarannya selesai tercetak. */
+    onSettled?: () => void;
 };
 
 /** Perintah yang dijalankan AppUpdater untuk tiap langkah (tampilan saja; eksekusi tetap di server). */
@@ -27,8 +29,6 @@ const commands: Record<string, string> = {
 
 /** Palet Tango bawaan GNOME Terminal di Ubuntu: latar aubergine, prompt hijau/biru tebal seperti PS1 bawaan ~/.bashrc. */
 const palette = { background: '#300a24', foreground: '#eeeeec', green: '#8ae234', blue: '#729fcf', red: '#ef2929', yellow: '#fce94f', gray: '#babdb6' };
-
-const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -66,54 +66,70 @@ function Prompt({ user, host }: { user: string; host: string }) {
     );
 }
 
-/** Detik sejak perintah mulai berjalan, seperti penghitung waktu pada progres di terminal sungguhan. */
-function Elapsed() {
-    const [seconds, setSeconds] = useState(0);
+/** Satu baris keluaran, diwarnai seperti aslinya di terminal: lencana INFO/WARN/ERROR dan DONE/FAIL milik artisan, serta +/- pada diffstat git. */
+function OutputLine({ line }: { line: string }) {
+    const badge = line.match(/^(\s*)(INFO|WARN|ERROR)(\s{2}.*)$/);
 
-    useEffect(() => {
-        const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000);
+    if (badge) {
+        const background = { INFO: palette.blue, WARN: palette.yellow, ERROR: palette.red }[badge[2] as 'INFO' | 'WARN' | 'ERROR'];
 
-        return () => window.clearInterval(timer);
-    }, []);
+        return (
+            <>
+                {badge[1]}
+                <span className="font-bold" style={{ backgroundColor: background, color: palette.background }}>
+                    {` ${badge[2]} `}
+                </span>
+                {badge[3]}
+            </>
+        );
+    }
 
-    return <span style={{ color: palette.gray }}> ({seconds}s)</span>;
+    const result = line.match(/^(.*)\b(DONE|FAIL)(\s*)$/);
+
+    if (result) {
+        return (
+            <>
+                {result[1]}
+                <span className="font-bold" style={{ color: result[2] === 'DONE' ? palette.green : palette.red }}>
+                    {result[2]}
+                </span>
+            </>
+        );
+    }
+
+    const diffstat = line.match(/^(.*\|\s+\d+\s+)(\+*)(-*)$/);
+
+    if (diffstat) {
+        return (
+            <>
+                {diffstat[1]}
+                <span style={{ color: palette.green }}>{diffstat[2]}</span>
+                <span style={{ color: palette.red }}>{diffstat[3]}</span>
+            </>
+        );
+    }
+
+    return <>{line || ' '}</>;
 }
 
-/** Keluaran tampil baris demi baris dengan jeda kecil (total dibatasi agar keluaran panjang tidak lambat). */
-function Output({ text, color, delay = 0 }: { text: string; color: string; delay?: number }) {
-    const lines = text.split('\n');
-    const step = Math.min(70, 1200 / lines.length);
-
-    return (
-        <>
-            {lines.map((line, index) => (
-                <p key={index} className="animate-terminal-line break-all whitespace-pre-wrap" style={{ color, animationDelay: `${delay + index * step}ms` }}>
-                    {line || ' '}
-                </p>
-            ))}
-        </>
-    );
-}
-
-type BlockProps = { step: TerminalStep; canStart: boolean; user: string; host: string; tick: number; onEntered: (key: string) => void };
+type BlockProps = { step: TerminalStep; canStart: boolean; animate: boolean; user: string; host: string; onFinished: (key: string) => void };
 
 /**
- * Satu perintah di terminal: prompt muncul, perintah diketik seperti manusia (kursor blok diam selama mengetik),
- * jeda singkat seolah Enter ditekan, lalu keluaran tampil. Langkah yang sudah selesai saat terminal dibuka
- * ditampilkan langsung tanpa animasi.
+ * Satu perintah di terminal: prompt muncul, perintah diketik (kursor blok diam selama mengetik), Enter, lalu kursor
+ * berkedip di baris kosong selama perintah berjalan dan keluarannya mengalir begitu tersedia. Perintah berikutnya baru
+ * muncul setelah keluaran ini habis tercetak. Langkah yang sudah selesai saat terminal dibuka tampil langsung.
  */
-function CommandBlock({ step, canStart, user, host, tick, onEntered }: BlockProps) {
-    const text = commands[step.key] ?? step.key;
-    const [animated] = useState(() => step.status === 'running' && !prefersReducedMotion());
+function CommandBlock({ step, canStart, animate, user, host, onFinished }: BlockProps) {
+    // Hasil pemeriksaan dan alasan dilewati bukan keluaran perintah asli, jadi ditulis sebagai komentar bash.
+    const skipped = step.status === 'skipped';
+    const text = skipped ? `# ${commands[step.key] ?? step.key} dilewati` : (commands[step.key] ?? step.key);
+    const lines = step.output ? step.output.split('\n').map((line) => (skipped || (step.key === 'preflight' && step.status === 'done') ? `# ${line}` : line)) : [];
+
+    const [animated] = useState(() => animate && !prefersReducedMotion());
     const [shown, setShown] = useState(animated ? 0 : text.length);
     const [entered, setEntered] = useState(!animated);
-
-    useEffect(() => {
-        if (!animated && canStart) {
-            onEntered(step.key);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [canStart]);
+    const [printed, setPrinted] = useState(animated ? 0 : Number.MAX_SAFE_INTEGER);
+    const finished = canStart && entered && step.status !== 'running' && printed >= lines.length;
 
     useEffect(() => {
         if (!animated || !canStart || entered) {
@@ -121,26 +137,32 @@ function CommandBlock({ step, canStart, user, host, tick, onEntered }: BlockProp
         }
 
         // Jeda "berpikir" sebelum huruf pertama, ketikan per huruf, lalu jeda sebelum Enter.
-        const delay = shown === 0 ? between(350, 650) : shown < text.length ? keystrokeDelay(text[shown - 1]) : between(220, 400);
-        const timer = window.setTimeout(() => {
-            if (shown < text.length) {
-                setShown(shown + 1);
-            } else {
-                setEntered(true);
-                onEntered(step.key);
-            }
-        }, delay);
+        const delay = shown === 0 ? between(250, 450) : shown < text.length ? keystrokeDelay(text[shown - 1]) * 0.7 : between(180, 320);
+        const timer = window.setTimeout(() => (shown < text.length ? setShown(shown + 1) : setEntered(true)), delay);
 
         return () => window.clearTimeout(timer);
-    }, [animated, canStart, entered, shown, text, step.key, onEntered]);
+    }, [animated, canStart, entered, shown, text]);
+
+    // Keluaran mengalir cepat per beberapa baris; yang panjang tetap selesai sekitar satu detik.
+    useEffect(() => {
+        if (!entered || printed >= lines.length) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => setPrinted(printed + Math.ceil(lines.length / 30)), printed === 0 ? between(150, 450) : between(15, 60));
+
+        return () => window.clearTimeout(timer);
+    }, [entered, printed, lines.length]);
+
+    useEffect(() => {
+        if (finished) {
+            onFinished(step.key);
+        }
+    }, [finished, onFinished, step.key]);
 
     if (!canStart) {
         return null;
     }
-
-    // Baris status menunggu keluarannya selesai ditampilkan.
-    const outputLines = step.output ? step.output.split('\n').length : 0;
-    const doneDelay = outputLines ? Math.min(70, 1200 / outputLines) * outputLines + 80 : 0;
 
     return (
         <div>
@@ -149,19 +171,16 @@ function CommandBlock({ step, canStart, user, host, tick, onEntered }: BlockProp
                 {text.slice(0, shown)}
                 {!entered && <Cursor blink={false} />}
             </p>
-            {entered && (
-                <>
-                    {step.status === 'running' && (
-                        <p style={{ color: palette.yellow }}>
-                            {SPINNER[tick % SPINNER.length]} {step.label}
-                            <Elapsed />
-                        </p>
-                    )}
-                    {step.output && <Output text={step.output} color={palette.gray} />}
-                    {step.status === 'done' && <p className="animate-terminal-line" style={{ color: palette.green, animationDelay: `${doneDelay}ms` }}>✓ {step.label}</p>}
-                    {step.status === 'skipped' && <p className="animate-terminal-line" style={{ color: palette.gray }}>– {step.label} (dilewati)</p>}
-                    {step.status === 'failed' && <p className="animate-terminal-line" style={{ color: palette.red, animationDelay: `${doneDelay}ms` }}>✗ {step.label} gagal</p>}
-                </>
+            {entered &&
+                lines.slice(0, printed).map((line, index) => (
+                    <p key={index} className="break-all whitespace-pre-wrap">
+                        <OutputLine line={line} />
+                    </p>
+                ))}
+            {entered && !finished && (
+                <p>
+                    <Cursor blink />
+                </p>
             )}
         </div>
     );
@@ -172,33 +191,30 @@ function CommandBlock({ step, canStart, user, host, tick, onEntered }: BlockProp
  * menampilkan progres pembaruan aplikasi. Jendelanya berukuran tetap (sekitar 24 baris, mengecil di layar pendek) dan
  * isinya menggulir di dalam, seperti terminal sungguhan, sehingga kotak tidak membesar atau bergeser tiap baris baru.
  */
-export function UpdateTerminal({ open, status, steps, error, user, host, onClose }: Props) {
+export function UpdateTerminal({ open, status, steps, error, user, host, onClose, onSettled }: Props) {
     const body = useRef<HTMLDivElement>(null);
     const running = status === 'queued' || status === 'running';
-    const [entered, setEntered] = useState<Record<string, boolean>>({});
-    const [tick, setTick] = useState(0);
-    const visible = steps.filter((step) => step.status !== 'pending');
-    const allEntered = visible.every((step) => entered[step.key]);
+    const [finished, setFinished] = useState<Record<string, boolean>>({});
+    const [finishedAtOpen, setFinishedAtOpen] = useState<string[] | null>(null);
+    // Langkah yang dilewati tanpa keterangan (karena langkah sebelumnya gagal) tidak pernah dijalankan, jadi tidak tampil.
+    const visible = steps.filter((step) => step.status !== 'pending' && !(step.status === 'skipped' && !step.output));
+    const allFinished = visible.every((step) => finished[step.key]);
 
-    const onEntered = useCallback((key: string) => setEntered((current) => (current[key] ? current : { ...current, [key]: true })), []);
+    const onFinished = useCallback((key: string) => setFinished((current) => (current[key] ? current : { ...current, [key]: true })), []);
 
-    // Spinner hanya berputar selama ada langkah yang berjalan.
+    // Catat saat dibuka langkah mana yang sudah lewat (tanpa animasi); saat ditutup mulai dari awal lagi.
+    if (open && finishedAtOpen === null) {
+        setFinishedAtOpen(steps.filter((step) => step.status !== 'pending' && step.status !== 'running').map((step) => step.key));
+    } else if (!open && finishedAtOpen !== null) {
+        setFinishedAtOpen(null);
+        setFinished({});
+    }
+
     useEffect(() => {
-        if (!open || !running) {
-            return;
+        if (open && !running && allFinished) {
+            onSettled?.();
         }
-
-        const timer = window.setInterval(() => setTick((value) => value + 1), 80);
-
-        return () => window.clearInterval(timer);
-    }, [open, running]);
-
-    // Mulai dari awal setiap kali terminal ditutup, agar dibuka ulang tanpa sisa animasi lama.
-    useEffect(() => {
-        if (!open) {
-            setEntered({});
-        }
-    }, [open]);
+    }, [open, running, allFinished, onSettled]);
 
     // Seperti terminal sungguhan: setiap keluaran baru menggulir ke baris paling bawah.
     useEffect(() => {
@@ -250,16 +266,16 @@ export function UpdateTerminal({ open, status, steps, error, user, host, onClose
                     style={{ backgroundColor: palette.background, color: palette.foreground, fontFamily: "'Ubuntu Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace" }}
                 >
                     {visible.map((step, index) => (
-                        <CommandBlock key={step.key} step={step} canStart={index === 0 || Boolean(entered[visible[index - 1].key])} user={user} host={host} tick={tick} onEntered={onEntered} />
+                        <CommandBlock key={step.key} step={step} canStart={index === 0 || Boolean(finished[visible[index - 1].key])} animate={!finishedAtOpen?.includes(step.key)} user={user} host={host} onFinished={onFinished} />
                     ))}
 
-                    {allEntered && error && <p className="animate-terminal-line break-words" style={{ color: palette.red }}>error: {error}</p>}
-                    {allEntered && status === 'succeeded' && <p className="animate-terminal-line" style={{ color: palette.green }}>Pembaruan selesai. Halaman dimuat ulang otomatis…</p>}
+                    {allFinished && error && <p className="break-words">error: {error}</p>}
+                    {allFinished && status === 'succeeded' && <p style={{ color: palette.gray }}># Pembaruan selesai. Halaman dimuat ulang otomatis…</p>}
 
-                    {/* Selama perintah berjalan kursor menunggu di baris kosong; setelah selesai prompt baru muncul. */}
-                    {allEntered && (
+                    {/* Di sela perintah kursor menunggu di baris kosong; sebelum mulai dan setelah selesai ada prompt. */}
+                    {allFinished && (
                         <p>
-                            {!running && <Prompt user={user} host={host} />}
+                            {(!running || visible.length === 0) && <Prompt user={user} host={host} />}
                             <Cursor blink />
                         </p>
                     )}
