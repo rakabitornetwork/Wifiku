@@ -14,6 +14,7 @@ const sizes = {
     sm: { box: 'h-8', square: 'size-8', image: 'h-6 max-w-28', squareImage: 'size-6', tile: 'size-8 rounded-lg', icon: 'size-4' },
     md: { box: 'h-10', square: 'size-10', image: 'h-7 max-w-32', squareImage: 'size-7', tile: 'size-10 rounded-xl', icon: 'size-5' },
     lg: { box: 'h-14', square: 'size-14', image: 'h-10 max-w-44', squareImage: 'size-10', tile: 'size-12 rounded-2xl shadow-lg', icon: 'size-6' },
+    xl: { box: 'h-20', square: 'size-20', image: 'h-14 max-w-52', squareImage: 'size-14', tile: 'size-16 rounded-2xl shadow-lg', icon: 'size-8' },
 } as const;
 
 /**
