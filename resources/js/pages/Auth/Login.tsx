@@ -18,9 +18,9 @@ export default function Login() {
     };
 
     return (
-        <div className="flex min-h-screen flex-col items-center bg-[radial-gradient(60%_50%_at_50%_0%,color-mix(in_oklab,var(--primary)_14%,transparent),transparent)] px-4">
+        <div className="flex min-h-dvh flex-col items-center bg-[radial-gradient(60%_50%_at_50%_0%,color-mix(in_oklab,var(--primary)_14%,transparent),transparent)] px-4">
             <Head title="Masuk" />
-            <main className="flex w-full max-w-sm flex-1 flex-col justify-center py-16">
+            <main className="flex w-full max-w-sm flex-1 flex-col justify-center py-12">
                 <Card className="glass relative px-6 pt-14 pb-6">
                     <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2">
                         <div className="flex [&_img]:[filter:drop-shadow(1px_0_0_#fff)_drop-shadow(-1px_0_0_#fff)_drop-shadow(0_1px_0_#fff)_drop-shadow(0_-1px_0_#fff)]">
@@ -63,7 +63,7 @@ export default function Login() {
                     </form>
                 </Card>
             </main>
-            <footer className="pb-8 text-center text-xs text-muted-foreground">
+            <footer className="pb-4 text-center text-xs text-muted-foreground">
                 © {new Date().getFullYear()} {brand.name}
             </footer>
         </div>
