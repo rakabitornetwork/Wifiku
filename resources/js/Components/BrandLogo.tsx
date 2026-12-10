@@ -21,14 +21,18 @@ const sizes = {
  * Tanda merek: logo perusahaan yang diunggah (tampil langsung tanpa ubin, latar transparan),
  * atau ikon bawaan bila belum ada logo. `square` memaksa ubin persegi, mis. untuk sidebar yang diciutkan.
  */
-export function BrandLogo({ size = 'sm', square = false, icon: Icon = Wifi, className }: { size?: keyof typeof sizes; square?: boolean; icon?: LucideIcon; className?: string }) {
+export function BrandLogo({ size = 'sm', square = false, icon: Icon = Wifi, outlined = false, className }: { size?: keyof typeof sizes; square?: boolean; icon?: LucideIcon; outlined?: boolean; className?: string }) {
     const { logo } = useBrand();
     const s = sizes[size];
 
     if (logo) {
         return (
             <span className={cn('flex shrink-0 items-center justify-center', square ? s.square : s.box)}>
-                <img src={logo} alt="" className={cn('w-auto object-contain', square ? s.squareImage : s.image)} />
+                <span className="relative flex">
+                    {/* Garis tepi: bentuk logo itu sendiri berwarna putih, 1px lebih besar di setiap sisi, di belakang gambar. */}
+                    {outlined && <span aria-hidden className="absolute -inset-px bg-white" style={{ maskImage: `url("${logo}")`, maskSize: '100% 100%' }} />}
+                    <img src={logo} alt="" className={cn('relative w-auto object-contain', square ? s.squareImage : s.image)} />
+                </span>
             </span>
         );
     }
@@ -40,14 +44,11 @@ export function BrandLogo({ size = 'sm', square = false, icon: Icon = Wifi, clas
     );
 }
 
-/** Garis tepi putih mengikuti bentuk logo; dipasang pada pembungkus `BrandLogo`. */
-export const logoOutline = '[&_img]:[filter:drop-shadow(1px_0_0_#fff)_drop-shadow(-1px_0_0_#fff)_drop-shadow(0_1px_0_#fff)_drop-shadow(0_-1px_0_#fff)]';
-
 /** Logo bergaris tepi putih yang menempel di tengah tepi atas kartu; induknya harus `relative`. Posisi bisa diganti lewat `className`. */
 export function FloatingLogo({ className }: { className?: string }) {
     return (
-        <div className={cn('absolute top-0 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2', logoOutline, className)}>
-            <BrandLogo size="xl" />
+        <div className={cn('absolute top-0 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2', className)}>
+            <BrandLogo size="xl" outlined />
         </div>
     );
 }

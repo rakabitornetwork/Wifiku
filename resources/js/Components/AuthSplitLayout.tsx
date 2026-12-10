@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { Check, LogOut, Moon, Sun } from 'lucide-react';
 import { type ReactNode } from 'react';
 
-import { BrandLogo, FloatingLogo, logoOutline, useBrand } from '@/Components/BrandLogo';
+import { BrandLogo, FloatingLogo, useBrand } from '@/Components/BrandLogo';
 import { LockWatermark } from '@/Components/LockWatermark';
 import { Toaster } from '@/Components/Toaster';
 import { useTheme } from '@/Hooks/useTheme';
@@ -46,9 +46,7 @@ export function AuthSplitLayout({ headline, benefits, logoutUrl, children }: Pro
                             <div className="pointer-events-none absolute -top-24 -right-20 size-80 rounded-full bg-indigo-500/30 blur-3xl" />
                             <div className="pointer-events-none absolute -bottom-32 -left-24 size-72 rounded-full bg-violet-600/20 blur-3xl" />
                             <div className="relative flex items-center gap-3">
-                                <span className={logoOutline}>
-                                    <BrandLogo size="md" />
-                                </span>
+                                <BrandLogo size="md" outlined />
                                 <span className="text-sm font-semibold">{brand.name}</span>
                             </div>
                             <div className="relative">
