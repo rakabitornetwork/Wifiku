@@ -40,10 +40,13 @@ export function BrandLogo({ size = 'sm', square = false, icon: Icon = Wifi, clas
     );
 }
 
-/** Logo bergaris tepi putih yang menempel di tengah tepi atas kartu; induknya harus `relative`. */
-export function FloatingLogo() {
+/** Garis tepi putih mengikuti bentuk logo; dipasang pada pembungkus `BrandLogo`. */
+export const logoOutline = '[&_img]:[filter:drop-shadow(1px_0_0_#fff)_drop-shadow(-1px_0_0_#fff)_drop-shadow(0_1px_0_#fff)_drop-shadow(0_-1px_0_#fff)]';
+
+/** Logo bergaris tepi putih yang menempel di tengah tepi atas kartu; induknya harus `relative`. Posisi bisa diganti lewat `className`. */
+export function FloatingLogo({ className }: { className?: string }) {
     return (
-        <div className="absolute top-0 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 [&_img]:[filter:drop-shadow(1px_0_0_#fff)_drop-shadow(-1px_0_0_#fff)_drop-shadow(0_1px_0_#fff)_drop-shadow(0_-1px_0_#fff)]">
+        <div className={cn('absolute top-0 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2', logoOutline, className)}>
             <BrandLogo size="xl" />
         </div>
     );

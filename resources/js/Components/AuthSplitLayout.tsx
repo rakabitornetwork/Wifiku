@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { Check, LogOut, Moon, Sun } from 'lucide-react';
 import { type ReactNode } from 'react';
 
-import { FloatingLogo, useBrand } from '@/Components/BrandLogo';
+import { BrandLogo, FloatingLogo, logoOutline, useBrand } from '@/Components/BrandLogo';
 import { LockWatermark } from '@/Components/LockWatermark';
 import { Toaster } from '@/Components/Toaster';
 import { useTheme } from '@/Hooks/useTheme';
@@ -40,12 +40,17 @@ export function AuthSplitLayout({ headline, benefits, logoutUrl, children }: Pro
 
             <main className={`flex flex-1 items-center justify-center px-4 pb-4 lg:py-14 ${logoutUrl ? 'pt-24' : 'pt-16'}`}>
                 <div className="relative w-full max-w-4xl">
-                    <FloatingLogo />
+                    <FloatingLogo className="lg:hidden" />
                     <div className="grid overflow-hidden rounded-3xl bg-white shadow-[0_24px_60px_-20px_rgba(15,23,42,0.35)] ring-1 ring-slate-900/5 lg:grid-cols-[1fr_1.1fr] dark:bg-card dark:shadow-none dark:ring-white/10">
                         <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0b1026] p-10 text-white lg:flex">
                             <div className="pointer-events-none absolute -top-24 -right-20 size-80 rounded-full bg-indigo-500/30 blur-3xl" />
                             <div className="pointer-events-none absolute -bottom-32 -left-24 size-72 rounded-full bg-violet-600/20 blur-3xl" />
-                            <div className="relative text-sm font-semibold">{brand.name}</div>
+                            <div className="relative flex items-center gap-3">
+                                <span className={logoOutline}>
+                                    <BrandLogo size="md" />
+                                </span>
+                                <span className="text-sm font-semibold">{brand.name}</span>
+                            </div>
                             <div className="relative">
                                 <h2 className="text-3xl leading-tight font-semibold tracking-tight text-balance">{headline}</h2>
                                 <ul className="mt-8 space-y-3.5 text-sm text-indigo-50/90">
@@ -64,6 +69,10 @@ export function AuthSplitLayout({ headline, benefits, logoutUrl, children }: Pro
 
                         <section className="relative px-6 pt-14 pb-6 sm:p-11 sm:pt-14">
                             <LockWatermark />
+                            <div className="mb-6 hidden items-center justify-center gap-3 lg:flex">
+                                <FloatingLogo className="static translate-x-0 translate-y-0" />
+                                <span className="text-xl font-semibold tracking-tight">{brand.name}</span>
+                            </div>
                             <div className="mb-4 text-center text-lg font-semibold tracking-tight lg:hidden">{brand.name}</div>
                             {children}
                         </section>
