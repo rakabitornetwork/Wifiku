@@ -1,7 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 
-import { BrandLogo, useBrand } from '@/Components/BrandLogo';
+import { FloatingLogo, useBrand } from '@/Components/BrandLogo';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { Checkbox, Field, Input } from '@/Components/ui/Field';
@@ -22,11 +22,7 @@ export default function Login() {
             <Head title="Masuk" />
             <main className="flex w-full max-w-sm flex-1 flex-col justify-center py-12">
                 <Card className="glass relative px-6 pt-14 pb-6">
-                    <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2">
-                        <div className="flex [&_img]:[filter:drop-shadow(1px_0_0_#fff)_drop-shadow(-1px_0_0_#fff)_drop-shadow(0_1px_0_#fff)_drop-shadow(0_-1px_0_#fff)]">
-                            <BrandLogo size="xl" />
-                        </div>
-                    </div>
+                    <FloatingLogo />
                     <div className="mb-6 text-center">
                         <h1 className="text-xl font-semibold tracking-tight">{brand.name}</h1>
                         <p className="text-sm text-muted-foreground">Masuk ke panel manajemen ISP</p>

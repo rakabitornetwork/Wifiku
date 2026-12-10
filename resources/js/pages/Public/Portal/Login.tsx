@@ -84,7 +84,7 @@ export default function Login({ company, service: initialService, pendingPhone, 
         <AuthSplitLayout headline={services[service].headline} benefits={services[service].benefits}>
             <Head title="Masuk Portal Pelanggan" />
 
-            <div role="tablist" aria-label="Pilih layanan" className="mb-8 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-background">
+            <div role="tablist" aria-label="Pilih layanan" className="mb-4 grid grid-cols-2 sm:mb-8 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-background">
                 {(Object.keys(services) as Service[]).map((key) => (
                     <button
                         key={key}
@@ -104,9 +104,9 @@ export default function Login({ company, service: initialService, pendingPhone, 
 
             {service === 'vpn' ? (
                 <>
-                    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Masuk ke akun VPN Tunnel</h1>
+                    <h1 className="text-xl font-semibold tracking-tight sm:text-3xl">Masuk ke akun VPN Tunnel</h1>
                     <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Kelola akun VPN dan ambil script RouterOS Anda.</p>
-                    <form onSubmit={loginVpn} className="mt-8 space-y-5">
+                    <form onSubmit={loginVpn} className="mt-4 space-y-3 sm:mt-8 sm:space-y-5">
                         <Field label="Email" error={vpnForm.errors.email}>
                             <Input
                                 type="email"
@@ -149,7 +149,7 @@ export default function Login({ company, service: initialService, pendingPhone, 
             ) : (
                 <>
                     <p className="text-xs font-medium text-muted-foreground">Langkah {pendingPhone ? '2' : '1'} dari 2</p>
-                    <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{pendingPhone ? 'Masukkan kode dari WhatsApp' : 'Masuk ke portal pelanggan'}</h1>
+                    <h1 className="mt-2 text-xl font-semibold tracking-tight sm:text-3xl">{pendingPhone ? 'Masukkan kode dari WhatsApp' : 'Masuk ke portal pelanggan'}</h1>
                     <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                         {pendingPhone ? (
                             <>
@@ -161,7 +161,7 @@ export default function Login({ company, service: initialService, pendingPhone, 
                     </p>
 
                     {pendingPhone ? (
-                        <form onSubmit={verify} className="mt-8 space-y-5">
+                        <form onSubmit={verify} className="mt-4 space-y-3 sm:mt-8 sm:space-y-5">
                             <Field label="Kode dari WhatsApp" error={otpForm.errors.otp}>
                                 <Input
                                     value={otpForm.data.otp}
@@ -192,7 +192,7 @@ export default function Login({ company, service: initialService, pendingPhone, 
                             </div>
                         </form>
                     ) : (
-                        <form onSubmit={requestCode} className="mt-8 space-y-5">
+                        <form onSubmit={requestCode} className="mt-4 space-y-3 sm:mt-8 sm:space-y-5">
                             <Field label="Nomor WhatsApp" error={phoneForm.errors.whatsapp} hint="Contoh: 08123456789">
                                 <Input
                                     type="tel"

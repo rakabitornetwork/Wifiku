@@ -39,3 +39,12 @@ export function BrandLogo({ size = 'sm', square = false, icon: Icon = Wifi, clas
         </span>
     );
 }
+
+/** Logo bergaris tepi putih yang menempel di tengah tepi atas kartu; induknya harus `relative`. */
+export function FloatingLogo() {
+    return (
+        <div className="absolute top-0 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 [&_img]:[filter:drop-shadow(1px_0_0_#fff)_drop-shadow(-1px_0_0_#fff)_drop-shadow(0_1px_0_#fff)_drop-shadow(0_-1px_0_#fff)]">
+            <BrandLogo size="xl" />
+        </div>
+    );
+}
