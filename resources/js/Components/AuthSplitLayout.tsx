@@ -3,6 +3,7 @@ import { Check, LogOut, Moon, Sun } from 'lucide-react';
 import { type ReactNode } from 'react';
 
 import { FloatingLogo, useBrand } from '@/Components/BrandLogo';
+import { LockWatermark } from '@/Components/LockWatermark';
 import { Toaster } from '@/Components/Toaster';
 import { useTheme } from '@/Hooks/useTheme';
 
@@ -61,7 +62,8 @@ export function AuthSplitLayout({ headline, benefits, logoutUrl, children }: Pro
                             <p className="relative text-xs text-indigo-200/60">Portal Pelanggan {brand.name}</p>
                         </aside>
 
-                        <section className="px-6 pt-14 pb-6 sm:p-11 sm:pt-14">
+                        <section className="relative px-6 pt-14 pb-6 sm:p-11 sm:pt-14">
+                            <LockWatermark />
                             <div className="mb-4 text-center text-lg font-semibold tracking-tight lg:hidden">{brand.name}</div>
                             {children}
                         </section>

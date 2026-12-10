@@ -2,6 +2,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 
 import { FloatingLogo, useBrand } from '@/Components/BrandLogo';
+import { LockWatermark } from '@/Components/LockWatermark';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { Checkbox, Field, Input } from '@/Components/ui/Field';
@@ -22,6 +23,7 @@ export default function Login() {
             <Head title="Masuk" />
             <main className="flex w-full max-w-sm flex-1 flex-col justify-center py-12">
                 <Card className="glass relative px-6 pt-14 pb-6">
+                    <LockWatermark />
                     <FloatingLogo />
                     <div className="mb-6 text-center">
                         <h1 className="text-xl font-semibold tracking-tight">{brand.name}</h1>
