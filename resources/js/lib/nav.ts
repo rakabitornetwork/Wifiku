@@ -23,6 +23,7 @@ import {
     Wifi,
     WifiOff,
     type LucideIcon,
+    HandCoins,
 } from 'lucide-react';
 
 export type NavItem = {
@@ -73,6 +74,7 @@ export const navigation: NavGroup[] = [
         title: 'Keuangan & Billing',
         items: [
             { label: 'Tagihan & Invoice', href: '/invoices', icon: Receipt, match: '/invoices', permission: 'invoices.view' },
+            { label: 'Laporan Pembayaran', href: '/reports/payments', icon: HandCoins, match: '/reports/payments', permission: 'reports.view' },
             { label: 'Penjualan Voucher', href: '/reports/voucher-sales', icon: ShoppingCart, match: '/reports/voucher-sales', permission: 'reports.view' },
             { label: 'Pengeluaran (OPEX)', href: '/expenses', icon: Wallet, match: '/expenses', permission: 'expenses.manage' },
             { label: 'Laporan Laba Rugi', href: '/reports/profit-loss', icon: TrendingUp, match: '/reports/profit-loss', permission: 'reports.view' },

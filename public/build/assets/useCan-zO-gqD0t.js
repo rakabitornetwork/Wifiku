@@ -1,0 +1,1 @@
+import{h as e}from"./jsx-runtime-_Dthpmz7.js";function t(){let t=e().props.auth?.user.permissions??[];return e=>t.includes(e)}export{t};

@@ -21,6 +21,16 @@ export function formatDate(value: string | null | undefined): string {
     return new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value));
 }
 
+export function formatDateTime(value: string | null | undefined): string {
+    if (!value) {
+        return '-';
+    }
+
+    return new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+}
+
+export const paymentMethodLabels: Record<string, string> = { cash: 'Tunai (kasir)', gateway: 'Online (QRIS/VA)', transfer: 'Transfer' };
+
 /** 1_500_000_000 menjadi "1,4 GB" (basis 1024). */
 export function formatBytes(value: number): string {
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];

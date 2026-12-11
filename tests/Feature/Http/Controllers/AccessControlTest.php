@@ -37,6 +37,7 @@ class AccessControlTest extends TestCase
             'outages' => ['/outages', ['Owner', 'Admin', 'Teknisi']],
             'expenses' => ['/expenses', $staff],
             'profit loss' => ['/reports/profit-loss', $staff],
+            'payment report' => ['/reports/payments', $staff],
             'voucher sales' => ['/reports/voucher-sales', $staff],
             'users' => ['/users', ['Owner']],
             'audit log' => ['/audit-log', ['Owner']],
