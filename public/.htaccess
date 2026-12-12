@@ -23,3 +23,9 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Aset build Vite bernama hash (berubah isi = berubah nama), aman di-cache selamanya.
+<IfModule mod_headers.c>
+    SetEnvIf Request_URI "^/build/assets/" IMMUTABLE_ASSET
+    Header set Cache-Control "public, max-age=31536000, immutable" env=IMMUTABLE_ASSET
+</IfModule>
