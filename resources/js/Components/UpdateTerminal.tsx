@@ -137,19 +137,19 @@ function CommandBlock({ step, canStart, animate, user, host, onFinished }: Block
         }
 
         // Jeda "berpikir" sebelum huruf pertama, ketikan per huruf, lalu jeda sebelum Enter.
-        const delay = shown === 0 ? between(100, 200) : shown < text.length ? keystrokeDelay(text[shown - 1]) * 0.35 : between(80, 150);
+        const delay = shown === 0 ? between(40, 80) : shown < text.length ? keystrokeDelay(text[shown - 1]) * 0.12 : between(30, 60);
         const timer = window.setTimeout(() => (shown < text.length ? setShown(shown + 1) : setEntered(true)), delay);
 
         return () => window.clearTimeout(timer);
     }, [animated, canStart, entered, shown, text]);
 
-    // Keluaran mengalir cepat per beberapa baris; yang panjang tetap selesai sekitar satu detik.
+    // Keluaran mengalir cepat per beberapa baris; yang panjang tetap selesai kurang dari setengah detik.
     useEffect(() => {
         if (!entered || printed >= lines.length) {
             return;
         }
 
-        const timer = window.setTimeout(() => setPrinted(printed + Math.ceil(lines.length / 15)), printed === 0 ? between(60, 150) : between(8, 30));
+        const timer = window.setTimeout(() => setPrinted(printed + Math.ceil(lines.length / 8)), printed === 0 ? between(20, 50) : between(4, 12));
 
         return () => window.clearTimeout(timer);
     }, [entered, printed, lines.length]);
