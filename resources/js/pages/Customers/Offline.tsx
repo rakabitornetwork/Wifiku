@@ -53,7 +53,7 @@ export default function CustomersOffline({ customers, filters, routers, summary 
 
             <Card>
                 <CardHeader tone="red" icon={<WifiOff />} title="Daftar pelanggan terputus" description={`${formatNumber(customers.total)} pelanggan tanpa sesi PPPoE`} />
-                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
                     <SearchInput value={filters.search} placeholder="Cari nama, ID, username, atau WhatsApp..." extra={{ router_id: filters.router_id || undefined }} />
                     <Select className="sm:w-52" value={filters.router_id} onChange={(event) => applyRouter(event.target.value)} aria-label="Filter router">
                         <option value="">Semua router</option>

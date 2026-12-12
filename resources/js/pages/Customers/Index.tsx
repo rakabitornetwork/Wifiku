@@ -133,7 +133,7 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
             />
 
             <Card>
-                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
                     <SearchInput value={filters.search} placeholder="Cari nama, kode, username, WhatsApp..." extra={{ pemilik: filters.pemilik || undefined, status: filters.status || undefined, router_id: filters.router_id || undefined, kontak: filters.kontak || undefined, sort: filters.sort || undefined, direction: filters.sort ? filters.direction : undefined }} />
                     <Select className="sm:w-44" value={filters.status} onChange={(event) => applyFilter('status', event.target.value)} aria-label="Filter status">
                         <option value="">Semua status</option>

@@ -74,7 +74,7 @@ export default function PaymentsReport({ month, payments, summary, routers, filt
             </div>
 
             <Card>
-                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
                     <SearchInput value={filters.search} placeholder="Cari nama, ID pelanggan, atau no. invoice..." extra={{ ...query, search: undefined }} />
                     <Select className="sm:w-44" value={filters.method} onChange={(event) => applyFilter({ method: event.target.value || undefined })} aria-label="Filter metode">
                         <option value="">Semua metode</option>

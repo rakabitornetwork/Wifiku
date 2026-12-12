@@ -117,7 +117,7 @@ export default function ExpensesIndex({ expenses, total, categories, routers, fi
             />
 
             <Card>
-                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
                     <Input type="month" className="sm:w-44" value={filters.month} onChange={(event) => event.target.value && applyFilter({ month: event.target.value })} aria-label="Bulan" />
                     <Select className="sm:w-56" value={filters.category_id} onChange={(event) => applyFilter({ category_id: event.target.value })} aria-label="Filter kategori">
                         <option value="">Semua kategori</option>

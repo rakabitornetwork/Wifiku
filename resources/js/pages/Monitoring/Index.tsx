@@ -129,7 +129,7 @@ export default function MonitoringIndex({ onts, filters, summary, genieacsConfig
             </div>
 
             <Card>
-                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
                     <SearchInput value={filters.search} placeholder="Cari serial, kode atau nama pelanggan..." extra={{ signal: filters.signal || undefined }} />
                     <Select className="sm:w-48" value={filters.signal} onChange={(event) => applyFilter(event.target.value)} aria-label="Filter sinyal">
                         <option value="">Semua sinyal</option>

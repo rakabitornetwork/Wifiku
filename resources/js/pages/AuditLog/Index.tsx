@@ -36,7 +36,7 @@ export default function AuditLogIndex({ activities, logNames, filters }: Props) 
             <PageHeader title="Audit Log Aktivitas" description="Rekaman perubahan data, pembayaran tunai, pengaturan, dan penghapusan. Hanya Owner yang dapat melihat." />
 
             <Card>
-                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
                     <SearchInput value={filters.search} placeholder="Cari deskripsi..." extra={{ log: filters.log || undefined }} />
                     <Select
                         className="sm:w-52"

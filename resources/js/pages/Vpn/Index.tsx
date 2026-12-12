@@ -372,7 +372,7 @@ export default function VpnIndex({ accounts, servers, routers, search, serverId,
             </Card>
 
             <Card>
-                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
                     <SearchInput value={search} placeholder="Cari nama, username, atau IP..." extra={{ server_id: serverId || undefined, member_id: memberFilter ? String(memberFilter.id) : undefined }} />
                     <Select
                         className="sm:w-52"

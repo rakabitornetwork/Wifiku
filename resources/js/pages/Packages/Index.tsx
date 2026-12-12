@@ -123,7 +123,7 @@ export default function PackagesIndex({ packages, routers, search, routerId }: {
             />
 
             <Card>
-                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
                     <SearchInput value={search} placeholder="Cari nama paket..." extra={{ router_id: routerId || undefined }} />
                     <Select
                         className="sm:w-48"

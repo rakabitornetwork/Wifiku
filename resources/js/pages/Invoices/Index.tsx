@@ -276,7 +276,7 @@ export default function InvoicesIndex({
             />
 
             <Card>
-                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
                     <SearchInput
                         value={filters.search}
                         placeholder="Cari no. invoice, nama pelanggan/mitra, atau kode..."

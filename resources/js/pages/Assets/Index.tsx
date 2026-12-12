@@ -126,7 +126,7 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
             />
 
             <Card>
-                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
                     <SearchInput value={filters.search} placeholder="Cari serial, MAC, ID PPPoE, merek, pelanggan..." extra={{ status: filters.status || undefined, type: filters.type || undefined }} />
                     <Select className="sm:w-40" value={filters.type} onChange={(event) => applyFilter('type', event.target.value)} aria-label="Filter jenis">
                         <option value="">Semua jenis</option>
