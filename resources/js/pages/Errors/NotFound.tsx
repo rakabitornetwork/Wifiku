@@ -74,11 +74,11 @@ export default function NotFound() {
             <div
                 className="pointer-events-none absolute inset-0 bg-cover bg-center"
                 style={{
-                    backgroundImage: "url('/images/404-kepunahan-v3.jpg')",
+                    backgroundImage: "url('/images/404-kepunahan-v4.jpg')",
                 }}
                 aria-hidden
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#050816]/45 via-[#0b1026]/30 to-[#050816]/70" aria-hidden />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#050816]/10 via-transparent to-[#050816]/40" aria-hidden />
 
             <div className="relative flex min-h-0 w-full max-w-xl flex-1 flex-col items-center justify-center text-center">
                 <Link href={homeHref} className="inline-flex" aria-label="Ke beranda">
@@ -109,12 +109,26 @@ export default function NotFound() {
 
             <p className="relative shrink-0 px-4 pt-3 text-center text-xs text-slate-200/80 [text-shadow:0_1px_3px_rgb(0_0_0/0.9)]">
                 © {new Date().getFullYear()} {brand.name} · Ilustrasi:{' '}
-                <a href="https://commons.wikimedia.org/wiki/File:Deccan_Traps_volcano.jpg" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
-                    NSF / Zina Deretsky
+                <a
+                    href="https://commons.wikimedia.org/wiki/File:Triceratops_and_Tyrannosaurus_by_Knight.jpg"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-2 hover:text-white"
+                >
+                    Charles R. Knight
+                </a>
+                ,{' '}
+                <a href="https://commons.wikimedia.org/wiki/File:Chicxulub_impact_-_artist_impression.jpg" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
+                    Don Davis / NASA
                 </a>{' '}
                 &amp;{' '}
-                <a href="https://commons.wikimedia.org/wiki/File:KT-impact.jpg" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
-                    Don Davis / NASA
+                <a
+                    href="https://commons.wikimedia.org/wiki/File:%27Eruption%27_by_D._Howard_Hitchcock,_1899.jpg"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-2 hover:text-white"
+                >
+                    D. Howard Hitchcock
                 </a>
             </p>
         </div>
