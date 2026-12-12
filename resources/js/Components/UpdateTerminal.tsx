@@ -137,7 +137,7 @@ function CommandBlock({ step, canStart, animate, user, host, onFinished }: Block
         }
 
         // Jeda "berpikir" sebelum huruf pertama, ketikan per huruf, lalu jeda sebelum Enter.
-        const delay = shown === 0 ? between(250, 450) : shown < text.length ? keystrokeDelay(text[shown - 1]) * 0.7 : between(180, 320);
+        const delay = shown === 0 ? between(100, 200) : shown < text.length ? keystrokeDelay(text[shown - 1]) * 0.35 : between(80, 150);
         const timer = window.setTimeout(() => (shown < text.length ? setShown(shown + 1) : setEntered(true)), delay);
 
         return () => window.clearTimeout(timer);
@@ -149,7 +149,7 @@ function CommandBlock({ step, canStart, animate, user, host, onFinished }: Block
             return;
         }
 
-        const timer = window.setTimeout(() => setPrinted(printed + Math.ceil(lines.length / 30)), printed === 0 ? between(150, 450) : between(15, 60));
+        const timer = window.setTimeout(() => setPrinted(printed + Math.ceil(lines.length / 15)), printed === 0 ? between(60, 150) : between(8, 30));
 
         return () => window.clearTimeout(timer);
     }, [entered, printed, lines.length]);
