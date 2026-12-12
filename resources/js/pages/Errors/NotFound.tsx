@@ -1,6 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, Home } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { BrandLogo, useBrand } from '@/Components/BrandLogo';
 import { buttonClass } from '@/Components/ui/Button';
@@ -48,26 +48,51 @@ export default function NotFound() {
     const brand = useBrand();
     const { auth } = usePage<SharedProps>().props;
     const homeHref = auth ? '/dashboard' : '/';
+
+    // Halaman ini selalu pas satu layar: matikan scroll dan gutter scrollbar global (kolom kosong di tepi kanan HP).
+    useEffect(() => {
+        const root = document.documentElement;
+        const previous = {
+            overflow: root.style.overflow,
+            gutter: root.style.scrollbarGutter,
+        };
+        root.style.overflow = 'hidden';
+        root.style.scrollbarGutter = 'auto';
+
+        return () => {
+            root.style.overflow = previous.overflow;
+            root.style.scrollbarGutter = previous.gutter;
+        };
+    }, []);
+
     const [message] = useState(() => messages[Math.floor(Math.random() * messages.length)]);
 
     return (
-        <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#050816] px-4 py-12 text-white">
+        <div className="relative flex h-dvh flex-col items-center justify-center overflow-hidden bg-[#050816] px-4 py-6 text-white">
             <Head title={`404, kamu nyasar lagi · ${brand.name}`} />
 
-            <div className="pointer-events-none absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url('/images/kepunahan-dinosaurus.jpg')" }} aria-hidden />
+            <div
+                className="pointer-events-none absolute inset-0 bg-cover bg-center"
+                style={{
+                    backgroundImage: "url('/images/kepunahan-dinosaurus.jpg')",
+                }}
+                aria-hidden
+            />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#050816]/45 via-[#0b1026]/30 to-[#050816]/70" aria-hidden />
 
-            <div className="relative w-full max-w-lg text-center">
+            <div className="relative flex min-h-0 w-full max-w-lg flex-1 flex-col items-center justify-center text-center">
                 <Link href={homeHref} className="inline-flex" aria-label="Ke beranda">
                     <BrandLogo size="lg" />
                 </Link>
 
-                <div className="mt-10 rounded-2xl border border-white/15 bg-black/55 p-8 shadow-2xl backdrop-blur-md sm:p-10">
-                    <p className="bg-gradient-to-br from-orange-200 via-amber-300 to-rose-500 bg-clip-text text-7xl font-bold tracking-tight text-transparent tabular-nums sm:text-8xl">404</p>
+                <div className="mt-5 rounded-2xl border border-white/15 bg-black/55 p-6 shadow-2xl backdrop-blur-md sm:mt-10 sm:p-10">
+                    <p className="bg-gradient-to-br from-orange-200 via-amber-300 to-rose-500 bg-clip-text text-6xl font-bold sm:text-8xl tracking-tight text-transparent tabular-nums sm:text-8xl">
+                        404
+                    </p>
                     <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">{message.title}</h1>
                     <p className="mt-3 text-sm leading-relaxed text-pretty text-slate-200/85">{message.body}</p>
 
-                    <div className="mt-8 flex flex-col justify-center gap-2 sm:flex-row">
+                    <div className="mt-6 flex flex-col justify-center gap-2 sm:mt-8 sm:flex-row">
                         <button type="button" onClick={() => window.history.back()} className={buttonClass('close')}>
                             <ArrowLeft className="size-4" /> Mundur (percuma, tapi silakan)
                         </button>
@@ -76,20 +101,22 @@ export default function NotFound() {
                         </Link>
                     </div>
 
-                    <p className="mt-6 text-xs text-slate-300/60">Info penting: menekan tombol di atas 40 kali tidak membuat halamannya muncul. Kami sudah menghitung. Kamu pasti penasaran, kan?</p>
+                    <p className="mt-4 text-xs text-slate-300/60 sm:mt-6">
+                        Info penting: menekan tombol di atas 40 kali tidak membuat halamannya muncul. Kami sudah menghitung. Kamu pasti penasaran, kan?
+                    </p>
                 </div>
-
-                <p className="mt-6 text-xs text-slate-200/80 [text-shadow:0_1px_3px_rgb(0_0_0/0.9)]">
-                    © {new Date().getFullYear()} {brand.name} · Ilustrasi:{' '}
-                    <a href="https://commons.wikimedia.org/wiki/File:Deccan_Traps_volcano.jpg" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
-                        NSF / Zina Deretsky
-                    </a>{' '}
-                    &amp;{' '}
-                    <a href="https://commons.wikimedia.org/wiki/File:KT-impact.jpg" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
-                        Don Davis / NASA
-                    </a>
-                </p>
             </div>
+
+            <p className="relative shrink-0 px-4 pt-3 text-center text-xs text-slate-200/80 [text-shadow:0_1px_3px_rgb(0_0_0/0.9)]">
+                © {new Date().getFullYear()} {brand.name} · Ilustrasi:{' '}
+                <a href="https://commons.wikimedia.org/wiki/File:Deccan_Traps_volcano.jpg" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
+                    NSF / Zina Deretsky
+                </a>{' '}
+                &amp;{' '}
+                <a href="https://commons.wikimedia.org/wiki/File:KT-impact.jpg" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
+                    Don Davis / NASA
+                </a>
+            </p>
         </div>
     );
 }
