@@ -74,13 +74,13 @@ export default function NotFound() {
             <div
                 className="pointer-events-none absolute inset-0 bg-cover bg-center"
                 style={{
-                    backgroundImage: "url('/images/kepunahan-dinosaurus.jpg')",
+                    backgroundImage: "url('/images/404-kepunahan-v2.jpg')",
                 }}
                 aria-hidden
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#050816]/45 via-[#0b1026]/30 to-[#050816]/70" aria-hidden />
 
-            <div className="relative flex min-h-0 w-full max-w-lg flex-1 flex-col items-center justify-center text-center">
+            <div className="relative flex min-h-0 w-full max-w-xl flex-1 flex-col items-center justify-center text-center">
                 <Link href={homeHref} className="inline-flex" aria-label="Ke beranda">
                     <BrandLogo size="lg" />
                 </Link>
@@ -92,7 +92,7 @@ export default function NotFound() {
                     <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">{message.title}</h1>
                     <p className="mt-3 text-sm leading-relaxed text-pretty text-slate-200/85">{message.body}</p>
 
-                    <div className="mt-6 flex flex-col justify-center gap-2 sm:mt-8 sm:flex-row">
+                    <div className="mt-6 flex flex-col justify-center gap-2 sm:mt-8 sm:flex-row sm:flex-wrap">
                         <button type="button" onClick={() => window.history.back()} className={buttonClass('close')}>
                             <ArrowLeft className="size-4" /> Mundur (percuma, tapi silakan)
                         </button>
