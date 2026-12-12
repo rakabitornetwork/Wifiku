@@ -7,7 +7,7 @@ installTooltips();
 
 createInertiaApp({
     layout: (name) => {
-        if (name.startsWith('Auth/') || name.startsWith('Public/') || name.startsWith('Print/') || name.startsWith('Mitra/')) {
+        if (name.startsWith('Auth/') || name.startsWith('Errors/') || name.startsWith('Public/') || name.startsWith('Print/') || name.startsWith('Mitra/')) {
             return null;
         }
 
