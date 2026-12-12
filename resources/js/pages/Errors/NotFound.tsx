@@ -74,7 +74,7 @@ export default function NotFound() {
             <div
                 className="pointer-events-none absolute inset-0 bg-cover bg-center"
                 style={{
-                    backgroundImage: "url('/images/404-kepunahan-v2.jpg')",
+                    backgroundImage: "url('/images/404-kepunahan-v3.jpg')",
                 }}
                 aria-hidden
             />
