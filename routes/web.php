@@ -356,3 +356,6 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
         Route::post('/integrations/whatsapp-test', [IntegrationSettingController::class, 'testWhatsapp'])->name('integrations.whatsapp-test');
     });
 });
+
+// Rute tak dikenal tetap melewati grup middleware web agar halaman 404 mendapat data merek dan sesi.
+Route::fallback(fn () => abort(404));
