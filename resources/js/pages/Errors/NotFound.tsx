@@ -10,28 +10,36 @@ type SharedProps = { auth: { user: { name: string } } | null };
 /** Kalimat error sengaja dibuat nyeleneh dan menyebalkan; satu dipilih acak tiap halaman dibuka. */
 const messages: { title: string; body: string }[] = [
     {
-        title: 'Halaman ini sudah punah.',
-        body: 'Sama seperti dinosaurus, halaman yang kamu cari sudah tidak ada sejak 66 juta tahun lalu. Bedanya, dinosaurus punya alasan yang jelas. Kamu cuma salah ketik.',
+        title: 'Halamannya sudah jadi fosil.',
+        body: 'Dinosaurus saja bisa punah cuma karena satu meteor, masa kamu heran halaman ini hilang cuma karena satu salah ketik? Tolong, introspeksi dulu.',
     },
     {
-        title: 'Wah, nyasar ya?',
-        body: 'Tenang, bukan salah server. Server sudah bekerja keras. Yang kurang bekerja keras itu jarimu waktu mengetik alamatnya.',
+        title: 'Duh, kamu lagi.',
+        body: 'Tersesat lagi? Peta ada, Google ada, menu juga ada di sebelah kiri. Tapi tentu saja kamu memilih jalur ninja yang berujung ke jurang.',
     },
     {
-        title: 'Ada. Cuma tidak untukmu.',
-        body: 'Halamannya mungkin ada, mungkin juga tidak. Yang pasti, kamu tidak akan pernah tahu. Selamat penasaran.',
+        title: 'Gunung meletus. Meteor jatuh. Halamannya pindah alam.',
+        body: 'Kami sudah mencoba mencarinya. Sendirian. Sambil menghindari lava. Hasilnya nihil, dan kami sedikit gosong. Terima kasih sudah bertanya.',
     },
     {
-        title: 'Meteornya kena duluan.',
-        body: 'Halaman ini sedang bersantai di dasar kawah Chicxulub. Jangan diganggu. Dia sudah tenang di sana.',
+        title: 'Tadinya ada, lho.',
+        body: 'Sumpah. Tapi begitu kamu datang, dia langsung menghilang. Entah kenapa. Mungkin firasat.',
     },
     {
-        title: '404. Iya, sekali lagi.',
-        body: 'Kamu sudah baca angka di atas, kan? Jadi tidak perlu refresh sambil berharap hasilnya berubah. Itu namanya bukan optimis, itu namanya ngeyel.',
+        title: 'Iya, memang 404. Sengaja.',
+        body: 'Kami sengaja menghapusnya demi melihat seberapa lama kamu bakal menatap layar ini sambil berharap. Lumayan lama. Terima kasih atas waktunya.',
     },
     {
-        title: 'Coba tebak, salah siapa?',
-        body: 'Bukan salah kami. Bukan salah router. Bukan salah PPPoE. Silakan tebak sendiri sampai capek.',
+        title: 'T-Rex pun tahu halaman ini tidak ada.',
+        body: 'Lihat dinosaurus di belakang itu. Tergeletak. Pasrah. Dia mencoba memuat halamanmu dari tadi. Sekarang dia sudah menyerah. Kamu kapan?',
+    },
+    {
+        title: 'Kabar baik dan kabar buruk.',
+        body: 'Kabar baiknya, internetmu lancar. Kabar buruknya, halamannya yang tidak ada. Kabar terburuknya, kamu tetap harus baca tulisan ini sampai habis.',
+    },
+    {
+        title: 'Halaman ini sedang tidak ingin ditemukan.',
+        body: 'Dia sedang butuh waktu sendiri. Tolong hormati privasinya. Dan tolong berhenti menekan Enter berkali-kali, dia bisa dengar.',
     },
 ];
 
@@ -44,36 +52,40 @@ export default function NotFound() {
 
     return (
         <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#050816] px-4 py-12 text-white">
-            <Head title={`404, kamu nyasar · ${brand.name}`} />
+            <Head title={`404, kamu nyasar lagi · ${brand.name}`} />
 
             <div className="pointer-events-none absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url('/images/kepunahan-dinosaurus.jpg')" }} aria-hidden />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#050816]/80 via-[#0b1026]/75 to-[#050816]/95" aria-hidden />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#050816]/45 via-[#0b1026]/30 to-[#050816]/70" aria-hidden />
 
             <div className="relative w-full max-w-lg text-center">
                 <Link href={homeHref} className="inline-flex" aria-label="Ke beranda">
                     <BrandLogo size="lg" />
                 </Link>
 
-                <div className="mt-10 rounded-2xl border border-white/15 bg-black/35 p-8 shadow-2xl backdrop-blur-md sm:p-10">
+                <div className="mt-10 rounded-2xl border border-white/15 bg-black/55 p-8 shadow-2xl backdrop-blur-md sm:p-10">
                     <p className="bg-gradient-to-br from-orange-200 via-amber-300 to-rose-500 bg-clip-text text-7xl font-bold tracking-tight text-transparent tabular-nums sm:text-8xl">404</p>
                     <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">{message.title}</h1>
                     <p className="mt-3 text-sm leading-relaxed text-pretty text-slate-200/85">{message.body}</p>
 
                     <div className="mt-8 flex flex-col justify-center gap-2 sm:flex-row">
                         <button type="button" onClick={() => window.history.back()} className={buttonClass('close')}>
-                            <ArrowLeft className="size-4" /> Mundur (percuma)
+                            <ArrowLeft className="size-4" /> Mundur (percuma, tapi silakan)
                         </button>
                         <Link href={homeHref} className={buttonClass('add')}>
-                            <Home className="size-4" /> {auth ? 'Pulang ke Dashboard' : 'Pulang ke Beranda'}
+                            <Home className="size-4" /> {auth ? 'Pulang ke Dashboard (dasar nyasar)' : 'Pulang ke Beranda (dasar nyasar)'}
                         </Link>
                     </div>
 
-                    <p className="mt-6 text-xs text-slate-300/60">Info penting: menekan tombol di atas berkali-kali tidak membuat halamannya muncul.</p>
+                    <p className="mt-6 text-xs text-slate-300/60">Info penting: menekan tombol di atas 40 kali tidak membuat halamannya muncul. Kami sudah menghitung. Kamu pasti penasaran, kan?</p>
                 </div>
 
-                <p className="mt-6 text-xs text-slate-300/50">
+                <p className="mt-6 text-xs text-slate-200/80 [text-shadow:0_1px_3px_rgb(0_0_0/0.9)]">
                     © {new Date().getFullYear()} {brand.name} · Ilustrasi:{' '}
-                    <a href="https://commons.wikimedia.org/wiki/File:Chicxulub_impact_-_artist_impression.jpg" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
+                    <a href="https://commons.wikimedia.org/wiki/File:Deccan_Traps_volcano.jpg" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
+                        NSF / Zina Deretsky
+                    </a>{' '}
+                    &amp;{' '}
+                    <a href="https://commons.wikimedia.org/wiki/File:KT-impact.jpg" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
                         Don Davis / NASA
                     </a>
                 </p>
