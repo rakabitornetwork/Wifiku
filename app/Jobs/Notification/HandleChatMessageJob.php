@@ -12,7 +12,7 @@ use Illuminate\Foundation\Queue\Queueable;
 
 /**
  * Memproses satu pesan masuk bot pelanggan di antrean, sehingga webhook bisa langsung dijawab 200
- * walau membaca status ONU dari GenieACS bisa memakan beberapa detik.
+ * walau membaca status ONU dari RACS bisa memakan beberapa detik.
  */
 class HandleChatMessageJob implements ShouldQueue
 {

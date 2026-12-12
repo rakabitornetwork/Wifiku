@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Asset\ImportGenieAcsDevices;
+use App\Actions\Asset\ImportRacsDevices;
 use App\Enums\AssetStatus;
 use App\Enums\AssetType;
 use App\Enums\WifiUpdateResult;
 use App\Models\Asset;
-use App\Services\GenieAcs\GenieAcsException;
-use App\Services\GenieAcs\GenieAcsService;
+use App\Services\Racs\RacsException;
+use App\Services\Racs\RacsService;
 use App\Support\Toast;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -20,19 +20,19 @@ use Illuminate\Http\Request;
 class AssetDeviceController extends Controller
 {
     /**
-     * Impor ONT dari GenieACS ke inventaris (sinkron: satu permintaan berhalaman dengan timeout singkat).
+     * Impor ONT dari RACS ke inventaris (sinkron: satu permintaan berhalaman dengan timeout singkat).
      */
-    public function import(ImportGenieAcsDevices $importDevices, GenieAcsService $genieAcs): RedirectResponse
+    public function import(ImportRacsDevices $importDevices, RacsService $racs): RedirectResponse
     {
-        if (! $genieAcs->isConfigured()) {
-            Toast::error('GenieACS belum dikonfigurasi di Pengaturan.');
+        if (! $racs->isConfigured()) {
+            Toast::error('RACS belum dikonfigurasi di Pengaturan.');
 
             return back();
         }
 
         try {
             $result = $importDevices->handle();
-        } catch (GenieAcsException $exception) {
+        } catch (RacsException $exception) {
             Toast::error($exception->getMessage());
 
             return back();
@@ -43,13 +43,13 @@ class AssetDeviceController extends Controller
         return back();
     }
 
-    public function rxPower(Asset $asset, GenieAcsService $genieAcs): RedirectResponse
+    public function rxPower(Asset $asset, RacsService $racs): RedirectResponse
     {
         $this->ensureOnt($asset);
 
         try {
-            $status = $genieAcs->readStatus($asset);
-        } catch (GenieAcsException $exception) {
+            $status = $racs->readStatus($asset);
+        } catch (RacsException $exception) {
             Toast::error($exception->getMessage());
 
             return back();
@@ -65,22 +65,22 @@ class AssetDeviceController extends Controller
     }
 
     /**
-     * SSID, password Wi-Fi, dan perangkat terhubung milik ONT (dibaca langsung dari GenieACS).
+     * SSID, password Wi-Fi, dan perangkat terhubung milik ONT (dibaca langsung dari RACS).
      */
-    public function wifiDetails(Asset $asset, GenieAcsService $genieAcs): JsonResponse
+    public function wifiDetails(Asset $asset, RacsService $racs): JsonResponse
     {
         $this->ensureOnt($asset);
 
         try {
-            $details = $genieAcs->readWifiDetails($asset);
-        } catch (GenieAcsException $exception) {
+            $details = $racs->readWifiDetails($asset);
+        } catch (RacsException $exception) {
             return response()->json(['error' => $exception->getMessage()], 422);
         }
 
         return response()->json($details)->header('Cache-Control', 'no-store');
     }
 
-    public function wifi(Request $request, Asset $asset, GenieAcsService $genieAcs): RedirectResponse
+    public function wifi(Request $request, Asset $asset, RacsService $racs): RedirectResponse
     {
         $this->ensureOnt($asset);
 
@@ -99,8 +99,8 @@ class AssetDeviceController extends Controller
         };
 
         try {
-            $result = $genieAcs->updateWifi($asset, $validated['ssid'] ?? null, $validated['password'] ?? null);
-        } catch (GenieAcsException $exception) {
+            $result = $racs->updateWifi($asset, $validated['ssid'] ?? null, $validated['password'] ?? null);
+        } catch (RacsException $exception) {
             Toast::error($exception->getMessage());
 
             return back();
@@ -109,7 +109,7 @@ class AssetDeviceController extends Controller
         Toast::success(match ($result) {
             WifiUpdateResult::Applied => "{$changed} berhasil diubah.",
             WifiUpdateResult::Queued => 'ONT sedang offline; perubahan Wi-Fi akan diterapkan saat ONT terhubung kembali.',
-            WifiUpdateResult::Unconfirmed => 'Perintah sudah dikirim ke GenieACS, tetapi ONT belum mengonfirmasi karena sesi TR-069 sedang sibuk. Perubahan biasanya terterapkan dalam 1-2 menit; cek lagi lewat detail Wi-Fi.',
+            WifiUpdateResult::Unconfirmed => 'Perintah sudah dikirim ke RACS, tetapi ONT belum mengonfirmasi karena sesi TR-069 sedang sibuk. Perubahan biasanya terterapkan dalam 1-2 menit; cek lagi lewat detail Wi-Fi.',
         });
 
         return back();

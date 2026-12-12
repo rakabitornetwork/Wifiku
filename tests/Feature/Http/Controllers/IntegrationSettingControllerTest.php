@@ -72,11 +72,11 @@ class IntegrationSettingControllerTest extends TestCase
 
     public function test_blank_secret_keeps_the_stored_value(): void
     {
-        (new SettingService)->set('genieacs', 'password', 'lama', encrypted: true);
+        (new SettingService)->set('racs', 'password', 'lama', encrypted: true);
 
-        $this->actingAs($this->owner())->put('/settings/integrations', $this->payload(['genieacs' => ['password' => '']]));
+        $this->actingAs($this->owner())->put('/settings/integrations', $this->payload(['racs' => ['password' => '']]));
 
-        $this->assertSame('lama', (new SettingService)->get('genieacs', 'password'));
+        $this->assertSame('lama', (new SettingService)->get('racs', 'password'));
     }
 
     public function test_validates_urls_and_numbers(): void

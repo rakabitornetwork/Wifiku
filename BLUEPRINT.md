@@ -5,7 +5,7 @@ Bertindaklah sebagai Senior Full-Stack Laravel Architect, UI/UX Engineer, & Netw
 ### Panduan Model AI & Strategi Kuota (Wajib Diikuti Per Fase)
 - **Fase 1 (Fondasi, Skema DB, Arsitektur Service & Enkripsi):** Gunakan **Opus 5.5 (Effort: High)**. Fokus pada ketepatan relasi database, keamanan enkripsi, dan pola desain (*design pattern*).
 - **Fase 2 (UI/UX Layout & Modul CRUD Standar):** Turunkan ke **Sonnet 5.5 (Effort: Medium)**. Fokus pada kecepatan eksekusi komponen frontend dan CRUD rutin.
-- **Fase 3 (Integrasi Hardware, Webhook Gateway & Queue Automation):** Naikkan kembali ke **Opus 5.5 (Effort: High)** saat menulis logika API MikroTik, signature Payment Gateway, dan GenieACS untuk mencegah bug/race condition.
+- **Fase 3 (Integrasi Hardware, Webhook Gateway & Queue Automation):** Naikkan kembali ke **Opus 5.5 (Effort: High)** saat menulis logika API MikroTik, signature Payment Gateway, dan RACS untuk mencegah bug/race condition.
 - **Fase 4 (GIS Peta, Laporan Keuangan & Audit Log):** Turunkan ke **Sonnet 5.5 (Effort: Medium)** untuk penyusunan tampilan peta, tabel laporan, dan logging.
 
 ---
@@ -67,15 +67,15 @@ Bertindaklah sebagai Senior Full-Stack Laravel Architect, UI/UX Engineer, & Netw
 - Modul pencatatan pengeluaran operasional (OPEX: bandwidth, peralatan, operasional lapangan) untuk menghitung laporan laba bersih **[Sonnet 5.5]**.
 - Service webhook keluar (`WhatsappNotificationService.php`) ke REST API WhatsApp Gateway lokal (Node.js/Baileys) untuk invoice, pengingat H-3, bukti bayar, dan notifikasi gangguan.
 
-#### [FASE 3 - Model: Opus 5.5] 7. Monitoring OLT / TR-069 (GenieACS API)
-- Service untuk menarik data redaman optik (RX Power ONT) dan mengubah SSID/Password Wi-Fi pelanggan via API GenieACS.
+#### [FASE 3 - Model: Opus 5.5] 7. Monitoring OLT / TR-069 (RACS API)
+- Service untuk menarik data redaman optik (RX Power ONT) dan mengubah SSID/Password Wi-Fi pelanggan via API RACS.
 
 #### [FASE 4 - Model: Sonnet 5.5] 8. RBAC & Audit Log Keamanan
 - Menggunakan `spatie/laravel-permission` (`Owner`, `Admin/Kasir`, `Teknisi`) dan `spatie/laravel-activitylog` untuk merekam setiap perubahan transaksi tunai, perubahan pengaturan API key gateway, penghapusan data, dan perubahan paket.
 
 ### 5. Aturan Penulisan Kode
 - Gunakan **Action / Service Pattern** agar Controller tetap tipis dan bersih.
-- Semua komunikasi ke perangkat eksternal (MikroTik, GenieACS, WA Gateway, API Duitku/Tripay/Midtrans) wajib dibungkus `try-catch`, memiliki *timeout* singkat (maksimal 5–10 detik), dan dieksekusi melalui Queue Job untuk proses massal agar UI tidak pernah *freeze* atau *timeout*.
+- Semua komunikasi ke perangkat eksternal (MikroTik, RACS, WA Gateway, API Duitku/Tripay/Midtrans) wajib dibungkus `try-catch`, memiliki *timeout* singkat (maksimal 5–10 detik), dan dieksekusi melalui Queue Job untuk proses massal agar UI tidak pernah *freeze* atau *timeout*.
 - Terapkan Eager Loading (`with()`) untuk mencegah N+1 Query Problem.
 
 ---
@@ -92,7 +92,7 @@ Bertindaklah sebagai Senior Full-Stack Laravel Architect, UI/UX Engineer, & Netw
   - *Stop setelah modul CRUD & UI dasar selesai, lalu naikkan model ke Opus 5.5.*
 
 - **[x] FASE 3 — Gunakan Model: `Opus 5.5` (Effort: `High`)**
-  - Mengimplementasikan logika inti `MikrotikService.php`, `PaymentGatewayManager` (Duitku, Tripay, Midtrans + verifikasi signature webhook), `WhatsappNotificationService.php`, `GenieAcsService.php`, serta Queue Job untuk Auto-Isolir, Auto-Open, dan Scheduler Invoice Prorata.
+  - Mengimplementasikan logika inti `MikrotikService.php`, `PaymentGatewayManager` (Duitku, Tripay, Midtrans + verifikasi signature webhook), `WhatsappNotificationService.php`, `RacsService.php`, serta Queue Job untuk Auto-Isolir, Auto-Open, dan Scheduler Invoice Prorata.
   - *Stop setelah integrasi hardware & webhook berjalan stabil, lalu turunkan model ke Sonnet 5.5.*
 
 - **[x] FASE 4 — Gunakan Model: `Sonnet 5.5` (Effort: `Medium`)**

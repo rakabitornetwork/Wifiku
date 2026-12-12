@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Hasil perintah ubah SSID/password Wi-Fi ke ONT lewat GenieACS.
+ * Hasil perintah ubah SSID/password Wi-Fi ke ONT lewat RACS.
  */
 enum WifiUpdateResult
 {
@@ -13,6 +13,6 @@ enum WifiUpdateResult
     /** ONT tidak terjangkau; task diantrekan dan diterapkan saat ONT inform berikutnya. */
     case Queued;
 
-    /** Task sudah dikirim ke GenieACS tetapi balasannya habis waktu; mungkin sudah atau akan segera diterapkan. */
+    /** Task sudah dikirim ke RACS tetapi balasannya habis waktu; mungkin sudah atau akan segera diterapkan. */
     case Unconfirmed;
 }

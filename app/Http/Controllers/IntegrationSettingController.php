@@ -32,7 +32,7 @@ class IntegrationSettingController extends Controller
         'whatsapp' => 'WhatsApp Gateway',
         'telegram' => 'Telegram',
         'notify' => 'Pesan otomatis ke pelanggan',
-        'genieacs' => 'GenieACS (TR-069)',
+        'racs' => 'RACS (TR-069)',
         'hotspot' => 'Hotspot',
         'vpn' => 'VPN Tunnel (pendaftaran member)',
         'gemini' => 'Gemini (ilustrasi AI)',

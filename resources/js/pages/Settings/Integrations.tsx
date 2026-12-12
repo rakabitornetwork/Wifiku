@@ -22,7 +22,7 @@ type Group = { group: string; title: string; fields: SettingField[] };
 
 type FormShape = { settings: Record<string, Record<string, string>> };
 
-const multiline = new Set(['isolir.message', 'genieacs.rx_power_paths', 'company.bank_accounts']);
+const multiline = new Set(['isolir.message', 'racs.rx_power_paths', 'company.bank_accounts']);
 
 export default function Integrations({ groups, logo }: { groups: Group[]; logo: string | null }) {
     const initial: FormShape = { settings: {} };
@@ -64,7 +64,7 @@ export default function Integrations({ groups, logo }: { groups: Group[]; logo: 
         <>
             <PageHeader
                 title="Pengaturan"
-                description="Logo dan data perusahaan, template isolir, penagihan, GenieACS, hotspot, dan VPN. WhatsApp dan Telegram ada di menu Notifikasi & Webhook. Nilai rahasia disimpan terenkripsi."
+                description="Logo dan data perusahaan, template isolir, penagihan, RACS, hotspot, dan VPN. WhatsApp dan Telegram ada di menu Notifikasi & Webhook. Nilai rahasia disimpan terenkripsi."
             />
 
             <LogoCard logo={logo} />

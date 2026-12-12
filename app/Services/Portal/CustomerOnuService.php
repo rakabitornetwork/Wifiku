@@ -6,19 +6,19 @@ use App\Enums\AssetStatus;
 use App\Enums\AssetType;
 use App\Models\Asset;
 use App\Models\Customer;
-use App\Services\GenieAcs\GenieAcsException;
-use App\Services\GenieAcs\GenieAcsService;
+use App\Services\Racs\RacsException;
+use App\Services\Racs\RacsService;
 
 /**
- * Data ONU untuk portal pelanggan: perangkat milik pelanggan itu sendiri, dibaca langsung dari GenieACS.
+ * Data ONU untuk portal pelanggan: perangkat milik pelanggan itu sendiri, dibaca langsung dari RACS.
  * Password Wi-Fi saat ini ikut dikirim (hanya ke pemilik akun yang sudah login OTP); respons tidak boleh disimpan cache.
  */
 class CustomerOnuService
 {
-    /** ONT dianggap online bila terakhir melapor ke GenieACS dalam rentang ini. */
+    /** ONT dianggap online bila terakhir melapor ke RACS dalam rentang ini. */
     public const ONLINE_WINDOW_MINUTES = 30;
 
-    public function __construct(private readonly GenieAcsService $genieAcs) {}
+    public function __construct(private readonly RacsService $racs) {}
 
     public function assetFor(Customer $customer): ?Asset
     {
@@ -31,7 +31,7 @@ class CustomerOnuService
 
     public function canChangeWifi(Customer $customer): bool
     {
-        return $this->genieAcs->isConfigured() && $this->assetFor($customer) !== null;
+        return $this->racs->isConfigured() && $this->assetFor($customer) !== null;
     }
 
     /**
@@ -46,14 +46,14 @@ class CustomerOnuService
             return [...$empty, 'message' => 'Belum ada ONU yang tercatat untuk akun Anda. Hubungi CS bila ini keliru.'];
         }
 
-        if (! $this->genieAcs->isConfigured()) {
+        if (! $this->racs->isConfigured()) {
             return [...$empty, 'message' => 'Pemantauan ONU belum diaktifkan.'];
         }
 
         try {
-            $status = $this->genieAcs->readStatus($asset);
-            $wifi = $this->genieAcs->readWifiDetails($asset);
-        } catch (GenieAcsException) {
+            $status = $this->racs->readStatus($asset);
+            $wifi = $this->racs->readWifiDetails($asset);
+        } catch (RacsException) {
             return [...$empty, 'message' => 'Status ONU belum dapat dibaca saat ini. Coba lagi beberapa saat lagi.'];
         }
 

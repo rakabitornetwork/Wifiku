@@ -12,10 +12,10 @@ use App\Models\Customer;
 use App\Models\CustomerUsage;
 use App\Models\Invoice;
 use App\Models\PaymentGateway;
-use App\Services\GenieAcs\GenieAcsException;
-use App\Services\GenieAcs\GenieAcsService;
 use App\Services\Portal\CustomerLoginService;
 use App\Services\Portal\CustomerOnuService;
+use App\Services\Racs\RacsException;
+use App\Services\Racs\RacsService;
 use App\Services\Settings\SettingService;
 use App\Support\CompanyBranding;
 use App\Support\PaymentChannelCatalog;
@@ -115,14 +115,14 @@ class CustomerPortalController extends Controller
     }
 
     /**
-     * Status ONU langsung dari GenieACS, dimuat terpisah setelah halaman tampil agar dashboard tidak menunggu perangkat.
+     * Status ONU langsung dari RACS, dimuat terpisah setelah halaman tampil agar dashboard tidak menunggu perangkat.
      */
     public function onu(Request $request, CustomerOnuService $onu): JsonResponse
     {
         return response()->json($onu->live($this->customer($request)), headers: ['Cache-Control' => 'no-store, private']);
     }
 
-    public function updateWifi(Request $request, CustomerOnuService $onu, GenieAcsService $genieAcs): RedirectResponse
+    public function updateWifi(Request $request, CustomerOnuService $onu, RacsService $racs): RedirectResponse
     {
         $customer = $this->customer($request);
 
@@ -146,15 +146,15 @@ class CustomerPortalController extends Controller
 
         $asset = $onu->assetFor($customer);
 
-        if ($asset === null || ! $genieAcs->isConfigured()) {
+        if ($asset === null || ! $racs->isConfigured()) {
             Toast::error('ONU Anda belum bisa diatur dari portal. Hubungi CS.');
 
             return back();
         }
 
         try {
-            $result = $genieAcs->updateWifi($asset, $data['ssid'] ?? null, $data['password'] ?? null);
-        } catch (GenieAcsException $exception) {
+            $result = $racs->updateWifi($asset, $data['ssid'] ?? null, $data['password'] ?? null);
+        } catch (RacsException $exception) {
             Log::warning('Pelanggan gagal mengganti WiFi lewat portal.', ['customer_id' => $customer->id, 'error' => $exception->getMessage()]);
             Toast::error('Pengaturan WiFi belum bisa dikirim ke ONU. Coba lagi beberapa saat lagi atau hubungi CS.');
 

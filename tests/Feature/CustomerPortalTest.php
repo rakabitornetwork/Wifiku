@@ -53,15 +53,15 @@ class CustomerPortalTest extends TestCase
         $this->post('/portal/verifikasi', ['otp' => $this->lastOtp()])->assertRedirect('/pelanggan');
     }
 
-    private function configureGenieAcs(): void
+    private function configureRacs(): void
     {
         $settings = new SettingService;
-        $settings->set('genieacs', 'base_url', 'http://acs.local:7557');
+        $settings->set('racs', 'base_url', 'http://acs.local:7557');
     }
 
     private function ont(Customer $customer): Asset
     {
-        return Asset::factory()->create(['customer_id' => $customer->id, 'status' => AssetStatus::Installed, 'genieacs_device_id' => 'dev-1']);
+        return Asset::factory()->create(['customer_id' => $customer->id, 'status' => AssetStatus::Installed, 'racs_device_id' => 'dev-1']);
     }
 
     public function test_otp_login_sends_a_six_digit_code_to_the_whatsapp_number_and_opens_the_portal(): void
@@ -261,12 +261,12 @@ class CustomerPortalTest extends TestCase
         $this->post('/pelanggan/bayar', ['invoice_number' => $other->invoice_number, 'channel' => 'QRIS'])->assertNotFound();
     }
 
-    public function test_onu_status_comes_from_genieacs_including_the_current_wifi_password_but_never_cached(): void
+    public function test_onu_status_comes_from_racs_including_the_current_wifi_password_but_never_cached(): void
     {
-        $this->configureGenieAcs();
+        $this->configureRacs();
         $customer = $this->customer();
         $this->ont($customer);
-        Asset::factory()->create(['customer_id' => null, 'status' => AssetStatus::Installed, 'genieacs_device_id' => 'dev-other']);
+        Asset::factory()->create(['customer_id' => null, 'status' => AssetStatus::Installed, 'racs_device_id' => 'dev-other']);
         Http::fake(['acs.local:7557/devices*' => Http::response([[
             '_id' => 'dev-1',
             '_lastInform' => now()->subMinutes(2)->toIso8601String(),
@@ -287,9 +287,9 @@ class CustomerPortalTest extends TestCase
         Http::assertNotSent(fn (Request $request) => str_contains(urldecode($request->url()), 'dev-other'));
     }
 
-    public function test_onu_status_degrades_gracefully_when_genieacs_is_down_or_there_is_no_ont(): void
+    public function test_onu_status_degrades_gracefully_when_racs_is_down_or_there_is_no_ont(): void
     {
-        $this->configureGenieAcs();
+        $this->configureRacs();
         $customer = $this->customer();
         $this->login($customer);
 
@@ -303,10 +303,10 @@ class CustomerPortalTest extends TestCase
 
     public function test_customer_can_change_wifi_on_their_own_ont_only(): void
     {
-        $this->configureGenieAcs();
+        $this->configureRacs();
         $customer = $this->customer();
         $this->ont($customer);
-        Asset::factory()->create(['customer_id' => null, 'status' => AssetStatus::Installed, 'genieacs_device_id' => 'dev-other']);
+        Asset::factory()->create(['customer_id' => null, 'status' => AssetStatus::Installed, 'racs_device_id' => 'dev-other']);
         Http::fake(['*' => Http::response([], 200)]);
         $this->login($customer);
 
@@ -324,7 +324,7 @@ class CustomerPortalTest extends TestCase
 
     public function test_customer_can_change_only_the_ssid_or_only_the_password(): void
     {
-        $this->configureGenieAcs();
+        $this->configureRacs();
         $customer = $this->customer();
         $this->ont($customer);
         Http::fake(['*' => Http::response([], 200)]);
@@ -343,7 +343,7 @@ class CustomerPortalTest extends TestCase
 
     public function test_wifi_form_is_validated_and_blocked_for_isolated_customers(): void
     {
-        $this->configureGenieAcs();
+        $this->configureRacs();
         $customer = $this->customer();
         $this->ont($customer);
         Http::fake(['*' => Http::response([], 200)]);

@@ -8,10 +8,10 @@ use App\Enums\WifiUpdateResult;
 use App\Models\ChatSession;
 use App\Models\Customer;
 use App\Models\Invoice;
-use App\Services\GenieAcs\GenieAcsException;
-use App\Services\GenieAcs\GenieAcsService;
 use App\Services\Portal\CustomerLoginService;
 use App\Services\Portal\CustomerOnuService;
+use App\Services\Racs\RacsException;
+use App\Services\Racs\RacsService;
 use App\Services\Settings\SettingService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -37,7 +37,7 @@ class ChatBot
     public function __construct(
         private readonly CustomerLoginService $login,
         private readonly CustomerOnuService $onu,
-        private readonly GenieAcsService $genieAcs,
+        private readonly RacsService $racs,
         private readonly SettingService $settings,
     ) {}
 
@@ -436,7 +436,7 @@ class ChatBot
      */
     private function wifiEntry(ChatSession $session, Customer $customer): array
     {
-        if ($this->onu->assetFor($customer) === null || ! $this->genieAcs->isConfigured()) {
+        if ($this->onu->assetFor($customer) === null || ! $this->racs->isConfigured()) {
             return [new ChatReply('🔑 ONU Anda belum bisa diatur dari chat. Hubungi CS untuk bantuan.', $this->supportButtons())];
         }
 
@@ -593,7 +593,7 @@ class ChatBot
 
         $asset = $this->onu->assetFor($customer);
 
-        if ($customer->status !== CustomerStatus::Active || $asset === null || ! $this->genieAcs->isConfigured()) {
+        if ($customer->status !== CustomerStatus::Active || $asset === null || ! $this->racs->isConfigured()) {
             return [new ChatReply('⚠️ WiFi tidak bisa diubah saat ini. Pastikan layanan aktif atau hubungi CS.', $this->supportButtons())];
         }
 
@@ -602,8 +602,8 @@ class ChatBot
         }
 
         try {
-            $result = $this->genieAcs->updateWifi($asset, $ssid, $password);
-        } catch (GenieAcsException $exception) {
+            $result = $this->racs->updateWifi($asset, $ssid, $password);
+        } catch (RacsException $exception) {
             Log::warning('Pelanggan gagal mengganti WiFi lewat chat.', ['customer_id' => $customer->id, 'error' => $exception->getMessage()]);
 
             return [new ChatReply('⚠️ Pengaturan WiFi belum bisa dikirim ke ONU. Coba lagi beberapa saat lagi atau hubungi CS.', $this->supportButtons())];
@@ -629,7 +629,7 @@ class ChatBot
 
     /**
      * Balasan bot untuk tiap pilihan menu dengan data contoh, memakai pembangun balasan yang sama dengan percakapan sungguhan
-     * (tanpa menyentuh database, GenieACS, atau kanal chat) sehingga admin melihat persis apa yang tampil di HP pelanggan.
+     * (tanpa menyentuh database, RACS, atau kanal chat) sehingga admin melihat persis apa yang tampil di HP pelanggan.
      *
      * @return list<array{trigger: string, title: string, replies: list<ChatReply>}>
      */

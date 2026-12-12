@@ -9,11 +9,11 @@ use App\Jobs\Billing\GenerateVpnInvoicesJob;
 use App\Jobs\Billing\SendDueDateRemindersJob;
 use App\Jobs\Billing\SendInvoiceRemindersJob;
 use App\Jobs\Billing\SendPromiseRemindersJob;
-use App\Jobs\GenieAcs\FetchOntRxPowerJob;
 use App\Jobs\Network\CheckRouterStatusJob;
 use App\Jobs\Network\ProcessOverdueCustomersJob;
 use App\Jobs\Network\SyncIsolationStatusJob;
 use App\Jobs\Network\SyncPppoeSessionsJob;
+use App\Jobs\Racs\FetchOntRxPowerJob;
 use App\Jobs\Voucher\ExpireVouchersJob;
 use App\Jobs\Vpn\DeleteLapsedVpnAccountsJob;
 use App\Jobs\Vpn\ExpirePendingVpnAccountsJob;
@@ -23,7 +23,7 @@ use App\Models\Asset;
 use App\Models\CustomerDailyUsage;
 use App\Models\CustomerUsage;
 use App\Models\Router;
-use App\Services\GenieAcs\GenieAcsService;
+use App\Services\Racs\RacsService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -63,13 +63,13 @@ Schedule::call(function (): void {
 
 Schedule::job(new ExpireVouchersJob)->everyFiveMinutes()->name('expire-vouchers')->onOneServer();
 
-// TR-069: redaman optik ONT terpasang, hanya bila GenieACS sudah dikonfigurasi.
+// TR-069: redaman optik ONT terpasang, hanya bila RACS sudah dikonfigurasi.
 Schedule::call(function (): void {
     Asset::query()
         ->where('type', AssetType::Ont)
         ->where('status', AssetStatus::Installed)
         ->each(fn (Asset $asset) => FetchOntRxPowerJob::dispatch($asset));
-})->hourly()->name('fetch-ont-rx-power')->onOneServer()->when(fn (): bool => app(GenieAcsService::class)->isConfigured());
+})->hourly()->name('fetch-ont-rx-power')->onOneServer()->when(fn (): bool => app(RacsService::class)->isConfigured());
 
 // VPN Tunnel: tagihan perpanjangan terbit menjelang masa berlaku habis (sebelum pengecekan kedaluwarsa).
 Schedule::job(new GenerateVpnInvoicesJob)->dailyAt('08:05')->name('generate-vpn-invoices')->onOneServer()->withoutOverlapping(60);

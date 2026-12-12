@@ -6,13 +6,13 @@ use App\Enums\AssetStatus;
 use App\Enums\AssetType;
 use App\Models\Asset;
 use App\Models\Customer;
-use App\Services\GenieAcs\GenieAcsService;
+use App\Services\Racs\RacsService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Monitoring ONT terpasang (redaman optik & status TR-069 via GenieACS).
+ * Monitoring ONT terpasang (redaman optik & status TR-069 via RACS).
  */
 class MonitoringController extends Controller
 {
@@ -20,7 +20,7 @@ class MonitoringController extends Controller
 
     private const CRITICAL_DBM = -27;
 
-    public function index(Request $request, GenieAcsService $genieAcs): Response
+    public function index(Request $request, RacsService $racs): Response
     {
         $search = trim((string) $request->query('search'));
         $signal = in_array($request->query('signal'), ['good', 'warning', 'critical', 'unknown'], true) ? $request->query('signal') : '';
@@ -53,7 +53,7 @@ class MonitoringController extends Controller
                 'critical' => $installedOnts()->where('last_rx_power', '<', self::CRITICAL_DBM)->count(),
                 'unknown' => $installedOnts()->whereNull('last_rx_power')->count(),
             ],
-            'genieacsConfigured' => $genieAcs->isConfigured(),
+            'racsConfigured' => $racs->isConfigured(),
         ]);
     }
 

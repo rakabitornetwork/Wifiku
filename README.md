@@ -1,6 +1,6 @@
 # Wifi Teslatech — Manajemen ISP / RT RW Net
 
-Aplikasi manajemen ISP skala kecamatan: billing otomatis, multi-router MikroTik, voucher Hotspot, monitoring ONT (GenieACS), peta topologi ODP, tiket gangguan, dan layanan VPN Tunnel.
+Aplikasi manajemen ISP skala kecamatan: billing otomatis, multi-router MikroTik, voucher Hotspot, monitoring ONT (RACS), peta topologi ODP, tiket gangguan, dan layanan VPN Tunnel.
 
 **Stack:** Laravel 13 (PHP 8.4), Inertia.js + React + TypeScript + Tailwind CSS, SQLite/MariaDB, Laravel Queue.
 
@@ -11,7 +11,7 @@ Aplikasi manajemen ISP skala kecamatan: billing otomatis, multi-router MikroTik,
 - **Payment gateway** — Duitku, Tripay, Midtrans (QRIS/VA), kredensial dikelola dari panel admin (terenkripsi, bukan `.env`).
 - **Hotspot voucher** — generator massal, cetak A4/thermal dengan QR, webhook login pertama.
 - **WhatsApp & Telegram** — notifikasi invoice, pengingat jatuh tempo, bot pelanggan (tagihan, status ONU, ganti WiFi).
-- **Monitoring ONT** — redaman optik dan ganti SSID/password via GenieACS.
+- **Monitoring ONT** — redaman optik dan ganti SSID/password via RACS.
 - **Peta ODP (Leaflet)** — topologi, kabel, broadcast gangguan massal.
 - **Keuangan** — OPEX dan laporan laba rugi.
 - **RBAC & audit log** — Owner, Admin/Kasir, Teknisi.

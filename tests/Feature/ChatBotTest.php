@@ -43,7 +43,7 @@ class ChatBotTest extends TestCase
         $settings = new SettingService;
         $settings->set('company', 'name', 'Teslatech Net');
         $settings->set('company', 'cs_whatsapp', '6287778888820');
-        $settings->set('genieacs', 'base_url', 'http://acs.local:7557');
+        $settings->set('racs', 'base_url', 'http://acs.local:7557');
         $settings->set('whatsapp', 'bot_enabled', '1');
         $settings->set('telegram', 'bot_enabled', '1');
         $settings->set('telegram', 'bot_token', '123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ', encrypted: true);
@@ -56,7 +56,7 @@ class ChatBotTest extends TestCase
 
     private function ont(Customer $customer): Asset
     {
-        return Asset::factory()->create(['customer_id' => $customer->id, 'status' => AssetStatus::Installed, 'genieacs_device_id' => 'dev-1']);
+        return Asset::factory()->create(['customer_id' => $customer->id, 'status' => AssetStatus::Installed, 'racs_device_id' => 'dev-1']);
     }
 
     private function fakeAcs(): void

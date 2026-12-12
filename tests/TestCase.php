@@ -15,7 +15,7 @@ abstract class TestCase extends BaseTestCase
 
         $this->withoutVite();
 
-        // Tidak ada test yang boleh menyentuh router, payment gateway, WA gateway, atau GenieACS sungguhan.
+        // Tidak ada test yang boleh menyentuh router, payment gateway, WA gateway, atau RACS sungguhan.
         $this->app->instance(RouterOsClientFactory::class, new FakeRouterOsClientFactory);
         Http::preventStrayRequests();
     }

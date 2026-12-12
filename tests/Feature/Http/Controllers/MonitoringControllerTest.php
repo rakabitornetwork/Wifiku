@@ -28,7 +28,7 @@ class MonitoringControllerTest extends TestCase
             fn (Assert $page) => $page->component('Monitoring/Index')
                 ->has('onts.data', 4)
                 ->where('summary', ['total' => 4, 'good' => 1, 'warning' => 1, 'critical' => 1, 'unknown' => 1])
-                ->where('genieacsConfigured', false),
+                ->where('racsConfigured', false),
         );
     }
 

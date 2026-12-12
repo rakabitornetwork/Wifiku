@@ -38,12 +38,12 @@ type Props = {
     onts: Paginated<OntRow>;
     filters: { search: string; signal: string };
     summary: Summary;
-    genieacsConfigured: boolean;
+    racsConfigured: boolean;
 };
 
 const rxTone = (value: number) => (value >= -25 ? 'text-emerald-600 dark:text-emerald-400' : value >= -27 ? 'text-amber-600 dark:text-amber-400' : 'text-destructive');
 
-export default function MonitoringIndex({ onts, filters, summary, genieacsConfigured }: Props) {
+export default function MonitoringIndex({ onts, filters, summary, racsConfigured }: Props) {
     const sort = useServerSort();
     const can = useCan();
     const [wifiOnt, setWifiOnt] = useState<OntRow | null>(null);
@@ -70,7 +70,7 @@ export default function MonitoringIndex({ onts, filters, summary, genieacsConfig
                 const body = await response.json();
 
                 if (!response.ok) {
-                    throw new Error(body.error ?? 'Gagal membaca data dari GenieACS.');
+                    throw new Error(body.error ?? 'Gagal membaca data dari RACS.');
                 }
 
                 setDetails(body);
@@ -79,7 +79,7 @@ export default function MonitoringIndex({ onts, filters, summary, genieacsConfig
             .finally(() => setDetailLoading(false));
     };
 
-    const importDevices = () => router.post('/assets/import-genieacs', {}, { preserveScroll: true, onStart: () => setImporting(true), onFinish: () => setImporting(false) });
+    const importDevices = () => router.post('/assets/import-racs', {}, { preserveScroll: true, onStart: () => setImporting(true), onFinish: () => setImporting(false) });
 
     const submitWifi = (event: FormEvent) => {
         event.preventDefault();
@@ -95,21 +95,21 @@ export default function MonitoringIndex({ onts, filters, summary, genieacsConfig
         <>
             <PageHeader
                 title="Monitoring OLT & TR-069"
-                description="Redaman optik (RX Power) dan status ONT terpasang dari GenieACS."
+                description="Redaman optik (RX Power) dan status ONT terpasang dari RACS."
                 actions={
-                    genieacsConfigured && (
+                    racsConfigured && (
                         <Button variant="outline" onClick={importDevices} disabled={importing}>
-                            <Download className="size-4" /> {importing ? 'Mengimpor...' : 'Impor dari GenieACS'}
+                            <Download className="size-4" /> {importing ? 'Mengimpor...' : 'Impor dari RACS'}
                         </Button>
                     )
                 }
             />
 
-            {!genieacsConfigured && (
+            {!racsConfigured && (
                 <Card className="mb-4 flex items-start gap-3 border-amber-500/40 p-4 text-sm">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" />
                     <p>
-                        GenieACS belum dikonfigurasi, sehingga RX Power tidak bisa dibaca.{' '}
+                        RACS belum dikonfigurasi, sehingga RX Power tidak bisa dibaca.{' '}
                         {can('settings.manage') ? (
                             <Link href="/settings/integrations" className="font-medium text-primary hover:underline">
                                 Atur di Pengaturan
@@ -178,7 +178,7 @@ export default function MonitoringIndex({ onts, filters, summary, genieacsConfig
                                         <Td className="num text-muted-foreground">{ont.last_seen_at ? formatDate(ont.last_seen_at) : '-'}</Td>
                                         <Td>
                                             <div className="flex justify-end gap-1">
-                                                <Button variant="success" size="icon" onClick={() => readRx(ont)} disabled={reading === ont.id} aria-label="Baca RX Power" title="Baca RX Power (GenieACS)">
+                                                <Button variant="success" size="icon" onClick={() => readRx(ont)} disabled={reading === ont.id} aria-label="Baca RX Power" title="Baca RX Power (RACS)">
                                                     <Activity className={reading === ont.id ? 'size-4 animate-pulse' : 'size-4'} />
                                                 </Button>
                                                 <Button variant="outline" size="icon" onClick={() => openDetails(ont)} aria-label="Detail Wi-Fi" title="SSID, sandi, dan perangkat terhubung">
@@ -212,14 +212,14 @@ export default function MonitoringIndex({ onts, filters, summary, genieacsConfig
                 open={detailOnt !== null}
                 onClose={() => setDetailOnt(null)}
                 title="Detail Wi-Fi & Perangkat Terhubung"
-                description={detailOnt ? `${detailOnt.serial_number}${detailOnt.customer ? ` · ${detailOnt.customer.name}` : ''} — data terakhir dari GenieACS.` : undefined}
+                description={detailOnt ? `${detailOnt.serial_number}${detailOnt.customer ? ` · ${detailOnt.customer.name}` : ''} — data terakhir dari RACS.` : undefined}
                 footer={
                     <Button variant="close" onClick={() => setDetailOnt(null)}>
                         Tutup
                     </Button>
                 }
             >
-                {detailLoading && <p className="text-sm text-muted-foreground">Membaca data dari GenieACS...</p>}
+                {detailLoading && <p className="text-sm text-muted-foreground">Membaca data dari RACS...</p>}
                 {detailError && <p className="text-sm text-destructive">{detailError}</p>}
                 {details && (
                     <div className="grid gap-4 text-sm">
@@ -271,7 +271,7 @@ export default function MonitoringIndex({ onts, filters, summary, genieacsConfig
                 open={wifiOnt !== null}
                 onClose={() => setWifiOnt(null)}
                 title="Ubah Wi-Fi Pelanggan"
-                description={wifiOnt ? `${wifiOnt.serial_number}${wifiOnt.customer ? ` · ${wifiOnt.customer.name}` : ''} — dikirim via GenieACS (TR-069).` : undefined}
+                description={wifiOnt ? `${wifiOnt.serial_number}${wifiOnt.customer ? ` · ${wifiOnt.customer.name}` : ''} — dikirim via RACS (TR-069).` : undefined}
                 footer={
                     <>
                         <Button variant="close" onClick={() => setWifiOnt(null)}>

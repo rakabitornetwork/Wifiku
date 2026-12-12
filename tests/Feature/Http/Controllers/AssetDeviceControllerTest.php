@@ -20,9 +20,9 @@ class AssetDeviceControllerTest extends TestCase
 
     private function installedOnt(): Asset
     {
-        (new SettingService)->set('genieacs', 'base_url', 'http://acs.local:7557');
+        (new SettingService)->set('racs', 'base_url', 'http://acs.local:7557');
 
-        return Asset::factory()->for(Customer::factory())->create(['type' => AssetType::Ont, 'status' => AssetStatus::Installed, 'genieacs_device_id' => 'dev-1']);
+        return Asset::factory()->for(Customer::factory())->create(['type' => AssetType::Ont, 'status' => AssetStatus::Installed, 'racs_device_id' => 'dev-1']);
     }
 
     public function test_refresh_rx_power_stores_latest_reading(): void
@@ -102,8 +102,8 @@ class AssetDeviceControllerTest extends TestCase
 
     public function test_import_creates_stock_onts_and_enriches_existing_ones(): void
     {
-        (new SettingService)->set('genieacs', 'base_url', 'http://acs.local:7557');
-        $existing = Asset::factory()->create(['serial_number' => 'ZTEG0001', 'brand' => null, 'genieacs_device_id' => null]);
+        (new SettingService)->set('racs', 'base_url', 'http://acs.local:7557');
+        $existing = Asset::factory()->create(['serial_number' => 'ZTEG0001', 'brand' => null, 'racs_device_id' => null]);
         Http::fake(['*' => Http::response([
             ['_id' => 'dev-1', '_deviceId' => ['_SerialNumber' => 'ZTEG0001', '_Manufacturer' => 'ZTE', '_ProductClass' => 'F660'], '_lastInform' => now()->toIso8601String(),
                 'InternetGatewayDevice' => ['WANDevice' => ['1' => ['WANConnectionDevice' => ['1' => ['WANPPPConnection' => ['1' => ['Username' => ['_value' => 'budi@teslatech']]]]]]]]],
@@ -113,11 +113,11 @@ class AssetDeviceControllerTest extends TestCase
             ['_id' => 'dev-5', '_deviceId' => ['_SerialNumber' => 'POC1297294418', '_Manufacturer' => 'PoC', '_ProductClass' => 'PoCLab']],
         ])]);
 
-        $this->actingAs($this->admin())->post('/assets/import-genieacs')->assertRedirect();
-        $this->actingAs($this->admin())->post('/assets/import-genieacs')->assertRedirect();
+        $this->actingAs($this->admin())->post('/assets/import-racs')->assertRedirect();
+        $this->actingAs($this->admin())->post('/assets/import-racs')->assertRedirect();
 
         $this->assertSame(2, Asset::count());
-        $this->assertSame('dev-1', $existing->fresh()->genieacs_device_id);
+        $this->assertSame('dev-1', $existing->fresh()->racs_device_id);
         $this->assertSame('ZTE', $existing->fresh()->brand);
         $this->assertSame(AssetStatus::InStock, Asset::where('serial_number', 'ZTEG0002')->first()->status);
         $this->assertSame('budi@teslatech', $existing->fresh()->pppoe_username);
@@ -126,10 +126,10 @@ class AssetDeviceControllerTest extends TestCase
 
     public function test_import_reports_acs_failure_without_crashing(): void
     {
-        (new SettingService)->set('genieacs', 'base_url', 'http://acs.local:7557');
+        (new SettingService)->set('racs', 'base_url', 'http://acs.local:7557');
         Http::fake(['*' => Http::response('down', 502)]);
 
-        $this->actingAs($this->admin())->post('/assets/import-genieacs')->assertRedirect();
+        $this->actingAs($this->admin())->post('/assets/import-racs')->assertRedirect();
 
         $this->assertSame(0, Asset::count());
     }

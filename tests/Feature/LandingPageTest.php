@@ -100,12 +100,12 @@ class LandingPageTest extends TestCase
     {
         $this->setting('whatsapp.api_key', 'RAHASIA-API-KEY-WA');
         app(SettingService::class)->set('whatsapp', 'api_key', 'RAHASIA-API-KEY-WA', encrypted: true);
-        $this->setting('genieacs.password', 'RAHASIA-GENIEACS');
+        $this->setting('racs.password', 'RAHASIA-RACS');
         $this->setting('whatsapp.base_url', 'https://rahasia-gateway.test');
 
         $html = $this->get('/')->getContent();
 
-        foreach (['RAHASIA-API-KEY-WA', 'RAHASIA-GENIEACS', 'rahasia-gateway.test', 'api_key', 'private_key', 'merchant_code'] as $secret) {
+        foreach (['RAHASIA-API-KEY-WA', 'RAHASIA-RACS', 'rahasia-gateway.test', 'api_key', 'private_key', 'merchant_code'] as $secret) {
             $this->assertStringNotContainsString($secret, $html);
         }
     }

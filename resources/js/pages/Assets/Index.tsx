@@ -197,7 +197,7 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                                             <div className="flex justify-end gap-1">
                                                 {isManagedOnt(asset) && (
                                                     <>
-                                                        <Button variant="success" size="icon" onClick={() => readRx(asset)} disabled={reading === asset.id} aria-label="Baca RX Power" title="Baca RX Power (GenieACS)">
+                                                        <Button variant="success" size="icon" onClick={() => readRx(asset)} disabled={reading === asset.id} aria-label="Baca RX Power" title="Baca RX Power (RACS)">
                                                             <Activity className={reading === asset.id ? 'size-4 animate-pulse' : 'size-4'} />
                                                         </Button>
                                                         <Button
@@ -253,7 +253,7 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                     <Field label="MAC address" error={form.errors.mac_address}>
                         <Input value={form.data.mac_address} onChange={(event) => form.setData('mac_address', event.target.value)} placeholder="AA:BB:CC:DD:EE:FF" />
                     </Field>
-                    <Field label="ID PPPoE" error={form.errors.pppoe_username} hint="Terisi otomatis saat Impor dari GenieACS.">
+                    <Field label="ID PPPoE" error={form.errors.pppoe_username} hint="Terisi otomatis saat Impor dari RACS.">
                         <Input value={form.data.pppoe_username} onChange={(event) => form.setData('pppoe_username', event.target.value)} placeholder="username@isp" />
                     </Field>
                     <Field label="Jenis" error={form.errors.type}>
@@ -303,7 +303,7 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                 open={wifiAsset !== null}
                 onClose={() => setWifiAsset(null)}
                 title="Ubah Wi-Fi Pelanggan"
-                description={wifiAsset ? `${wifiAsset.serial_number}${wifiAsset.customer ? ` · ${wifiAsset.customer.name}` : ''} — dikirim via GenieACS (TR-069).` : undefined}
+                description={wifiAsset ? `${wifiAsset.serial_number}${wifiAsset.customer ? ` · ${wifiAsset.customer.name}` : ''} — dikirim via RACS (TR-069).` : undefined}
                 footer={
                     <>
                         <Button variant="close" onClick={() => setWifiAsset(null)}>
