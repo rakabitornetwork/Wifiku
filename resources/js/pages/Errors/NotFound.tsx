@@ -74,7 +74,7 @@ export default function NotFound() {
             <div
                 className="pointer-events-none absolute inset-0 bg-cover bg-center"
                 style={{
-                    backgroundImage: "url('/images/404-kepunahan-v4.jpg')",
+                    backgroundImage: "url('/images/404-kepunahan-v5.jpg')",
                 }}
                 aria-hidden
             />
@@ -108,27 +108,9 @@ export default function NotFound() {
             </div>
 
             <p className="relative shrink-0 px-4 pt-3 text-center text-xs text-slate-200/80 [text-shadow:0_1px_3px_rgb(0_0_0/0.9)]">
-                © {new Date().getFullYear()} {brand.name} · Ilustrasi:{' '}
-                <a
-                    href="https://commons.wikimedia.org/wiki/File:Triceratops_and_Tyrannosaurus_by_Knight.jpg"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline underline-offset-2 hover:text-white"
-                >
-                    Charles R. Knight
-                </a>
-                ,{' '}
-                <a href="https://commons.wikimedia.org/wiki/File:Chicxulub_impact_-_artist_impression.jpg" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
+                © {new Date().getFullYear()} {brand.name} · Ilustrasi: T. rex dari Pixabay &amp;{' '}
+                <a href="https://commons.wikimedia.org/wiki/File:KT-impact.jpg" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
                     Don Davis / NASA
-                </a>{' '}
-                &amp;{' '}
-                <a
-                    href="https://commons.wikimedia.org/wiki/File:%27Eruption%27_by_D._Howard_Hitchcock,_1899.jpg"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline underline-offset-2 hover:text-white"
-                >
-                    D. Howard Hitchcock
                 </a>
             </p>
         </div>
