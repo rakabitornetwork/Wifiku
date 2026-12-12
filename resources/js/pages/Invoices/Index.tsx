@@ -309,7 +309,7 @@ export default function InvoicesIndex({
                     </Select>
                 </div>
                 {canCollect && (
-                    <div className="flex flex-col gap-2 border-b bg-muted/30 px-4 py-3 text-sm sm:flex-row sm:items-center">
+                    <div className="flex flex-col gap-2 border-b bg-muted/30 px-4 py-3 text-sm sm:flex-row sm:flex-wrap sm:items-center">
                         <div className="num flex-1">
                             {selectedList.length > 0 ? (
                                 <>

@@ -22,7 +22,7 @@ export function LogoCard({ logo }: { logo: string | null }) {
     };
 
     return (
-        <Card className="mb-4 flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
+        <Card className="mb-4 flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-center">
             <div className="flex h-24 w-full items-center justify-center rounded-lg border bg-[repeating-conic-gradient(var(--muted)_0%_25%,transparent_0%_50%)] bg-[length:16px_16px] sm:w-56">
                 {logo ? <img src={logo} alt="Logo perusahaan" className="max-h-20 max-w-[85%] object-contain" /> : <span className="px-3 text-center text-xs text-muted-foreground">Belum ada logo; memakai ikon bawaan.</span>}
             </div>
