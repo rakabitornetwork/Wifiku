@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { Download, KeyRound, ShieldCheck } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
+import FloatingActions from '@/Components/FloatingActions';
 import { PageHeader } from '@/Components/PageHeader';
 import { Badge } from '@/Components/ui/Badge';
 import { Button } from '@/Components/ui/Button';
@@ -172,9 +173,11 @@ function GatewayCard({ gateway, mask, feeBearers, callbackUrl }: { gateway: Gate
                         <Checkbox label="Aktifkan gateway" checked={form.data.is_active} onChange={(checked) => form.setData('is_active', checked)} />
                         <Checkbox label="Mode sandbox (uji coba)" checked={form.data.is_sandbox} onChange={(checked) => form.setData('is_sandbox', checked)} />
                     </div>
-                    <Button variant="save" type="submit" disabled={form.processing}>
-                        {form.processing ? 'Menyimpan...' : 'Simpan'}
-                    </Button>
+                    <FloatingActions>
+                        <Button variant="save" type="submit" disabled={form.processing}>
+                            {form.processing ? 'Menyimpan...' : 'Simpan'}
+                        </Button>
+                    </FloatingActions>
                 </div>
             </form>
         </Card>

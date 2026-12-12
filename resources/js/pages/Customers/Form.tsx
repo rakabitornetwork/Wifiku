@@ -2,6 +2,7 @@ import { Link, useForm } from '@inertiajs/react';
 import { AlertTriangle, MapPin } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 
+import FloatingActions from '@/Components/FloatingActions';
 import { LocationPickerModal, type PickedLocation } from '@/Components/LocationPickerModal';
 import { PageHeader } from '@/Components/PageHeader';
 import { Button, buttonClass } from '@/Components/ui/Button';
@@ -358,14 +359,14 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
                     </div>
                 </Card>
 
-                <div className="flex justify-end gap-2">
+                <FloatingActions>
                     <Link href="/customers" className={buttonClass('close')}>
                         Batal
                     </Link>
                     <Button variant="save" type="submit" disabled={form.processing}>
                         {form.processing ? 'Menyimpan...' : 'Simpan pelanggan'}
                     </Button>
-                </div>
+                </FloatingActions>
             </form>
 
             <LocationPickerModal open={picking} initial={currentPosition} addressFilled={form.data.address.trim() !== ''} onClose={() => setPicking(false)} onConfirm={applyLocation} />

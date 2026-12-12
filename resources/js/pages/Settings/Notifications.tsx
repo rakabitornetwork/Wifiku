@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { AlertTriangle, BellRing, Bot, Check, Copy, KeyRound, MessageCircle, QrCode, Send, Webhook, Wifi } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
+import FloatingActions from '@/Components/FloatingActions';
 import { MessagingShell } from '@/Components/MessagingShell';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
@@ -490,11 +491,11 @@ export default function Notifications({
                     </div>
                 </Card>
 
-                <div className="flex justify-end">
+                <FloatingActions>
                     <Button variant="save" type="submit" disabled={form.processing}>
                         {form.processing ? 'Menyimpan...' : 'Simpan pengaturan'}
                     </Button>
-                </div>
+                </FloatingActions>
             </form>
         </MessagingShell>
     );

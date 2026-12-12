@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
 import { type FormEvent } from 'react';
 
+import FloatingActions from '@/Components/FloatingActions';
 import { LogoCard } from '@/Components/LogoCard';
 import { PageHeader } from '@/Components/PageHeader';
 import { Button } from '@/Components/ui/Button';
@@ -113,11 +114,11 @@ export default function Integrations({ groups, logo }: { groups: Group[]; logo: 
                     </Card>
                 ))}
 
-                <div className="flex justify-end">
+                <FloatingActions>
                     <Button variant="save" type="submit" disabled={form.processing}>
                         {form.processing ? 'Menyimpan...' : 'Simpan pengaturan'}
                     </Button>
-                </div>
+                </FloatingActions>
             </form>
         </>
     );
