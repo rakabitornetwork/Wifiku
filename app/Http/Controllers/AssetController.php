@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Asset\MatchAssetsToCustomers;
 use App\Enums\AssetStatus;
 use App\Enums\AssetType;
 use App\Http\Requests\AssetRequest;
@@ -96,6 +97,20 @@ class AssetController extends Controller
         activity('Aset')->causedBy($request->user())->withProperties(['count' => $updated, 'status' => $status->value, 'randomize_installed_at' => $randomize])->log("Ubah status massal {$updated} perangkat");
 
         Toast::success("{$updated} perangkat diubah.".($skipped > 0 ? " {$skipped} dilewati karena belum punya pelanggan (status Terpasang wajib punya pelanggan)." : ''));
+
+        return back();
+    }
+
+    /**
+     * Pasangkan perangkat tanpa pelanggan ke pelanggan dengan username PPPoE yang sama; duplikat dilewati.
+     */
+    public function matchCustomers(Request $request, MatchAssetsToCustomers $matchAssets): RedirectResponse
+    {
+        $result = $matchAssets->handle();
+
+        activity('Aset')->causedBy($request->user())->withProperties($result)->log("Pasangkan {$result['matched']} perangkat ke pelanggan berdasarkan ID PPPoE");
+
+        Toast::success("{$result['matched']} perangkat dipasangkan ke pelanggan. {$result['duplicate']} dilewati karena username PPPoE dipakai lebih dari satu pelanggan, {$result['not_found']} tidak ada pelanggan yang cocok.");
 
         return back();
     }

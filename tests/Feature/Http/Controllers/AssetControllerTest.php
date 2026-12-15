@@ -5,6 +5,7 @@ namespace Tests\Feature\Http\Controllers;
 use App\Enums\AssetStatus;
 use App\Models\Asset;
 use App\Models\Customer;
+use App\Models\Router;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CreatesUsers;
@@ -140,5 +141,30 @@ class AssetControllerTest extends TestCase
 
         $this->assertSame(AssetStatus::Installed, $match->fresh()->status);
         $this->assertSame(AssetStatus::InStock, $other->fresh()->status);
+    }
+
+    public function test_match_customers_pairs_by_pppoe_username_and_skips_duplicates(): void
+    {
+        $router = Router::factory()->create();
+        $otherRouter = Router::factory()->create();
+        $budi = Customer::factory()->create(['router_id' => $router->id, 'pppoe_username' => 'Budi@isp']);
+        Customer::factory()->create(['router_id' => $router->id, 'pppoe_username' => 'sari@isp']);
+        Customer::factory()->create(['router_id' => $otherRouter->id, 'pppoe_username' => 'sari@isp']);
+
+        $matching = Asset::factory()->create(['pppoe_username' => 'budi@ISP', 'status' => AssetStatus::InStock]);
+        $duplicate = Asset::factory()->create(['pppoe_username' => 'sari@isp', 'status' => AssetStatus::InStock]);
+        $unknown = Asset::factory()->create(['pppoe_username' => 'zzz@isp', 'status' => AssetStatus::InStock]);
+        $noPppoe = Asset::factory()->create(['pppoe_username' => null, 'status' => AssetStatus::InStock]);
+        $alreadyOwned = Asset::factory()->for(Customer::factory())->create(['pppoe_username' => 'budi@isp', 'status' => AssetStatus::Installed]);
+        $ownedBefore = $alreadyOwned->customer_id;
+
+        $this->actingAs($this->admin())->post('/assets/match-customers')->assertRedirect();
+
+        $this->assertSame($budi->id, $matching->fresh()->customer_id);
+        $this->assertSame(AssetStatus::Installed, $matching->fresh()->status);
+        $this->assertNull($duplicate->fresh()->customer_id);
+        $this->assertNull($unknown->fresh()->customer_id);
+        $this->assertNull($noPppoe->fresh()->customer_id);
+        $this->assertSame($ownedBefore, $alreadyOwned->fresh()->customer_id);
     }
 }

@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { Activity, ArrowRightLeft, Pencil, Plus, Wifi } from 'lucide-react';
+import { Activity, ArrowRightLeft, Link2, Pencil, Plus, Wifi } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 
 import { ConfirmDelete } from '@/Components/ConfirmDelete';
@@ -54,6 +54,8 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
     const [bulkStatus, setBulkStatus] = useState('installed');
     const [randomizeDate, setRandomizeDate] = useState(true);
     const [bulkProcessing, setBulkProcessing] = useState(false);
+    const [matching, setMatching] = useState(false);
+    const matchCustomers = () => router.post('/assets/match-customers', {}, { preserveScroll: true, onStart: () => setMatching(true), onFinish: () => setMatching(false) });
     const form = useForm({ ...emptyForm, customer_id: '' });
 
     // Pilihan hanya berlaku untuk halaman dan filter yang sedang dilihat.
@@ -166,9 +168,14 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                 title="Inventaris ONT & Aset"
                 description="Perangkat ONT dan aset lain, termasuk kepemilikan dan pelanggan pemakainya."
                 actions={
-                    <Button variant="add" onClick={openCreate}>
-                        <Plus className="size-4" /> Tambah Perangkat
-                    </Button>
+                    <>
+                        <Button variant="secondary" onClick={matchCustomers} disabled={matching} title="Pasangkan perangkat tanpa pelanggan ke pelanggan dengan username PPPoE yang sama (duplikat dilewati)">
+                            <Link2 className="size-4" /> {matching ? 'Memasangkan...' : 'Pasangkan ke Pelanggan'}
+                        </Button>
+                        <Button variant="add" onClick={openCreate}>
+                            <Plus className="size-4" /> Tambah Perangkat
+                        </Button>
+                    </>
                 }
             />
 
