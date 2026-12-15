@@ -254,6 +254,7 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
     Route::middleware('can:assets.manage')->group(function () {
         Route::get('/monitoring', [MonitoringController::class, 'index'])->name('monitoring.index');
         Route::resource('assets', AssetController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::post('/assets/bulk-status', [AssetController::class, 'updateStatusMany'])->name('assets.bulk-status');
         Route::post('/assets/import-racs', [AssetDeviceController::class, 'import'])->name('assets.import-racs');
         Route::post('/assets/{asset}/rx-power', [AssetDeviceController::class, 'rxPower'])->name('assets.rx-power');
         Route::get('/assets/{asset}/wifi-details', [AssetDeviceController::class, 'wifiDetails'])->name('assets.wifi-details');

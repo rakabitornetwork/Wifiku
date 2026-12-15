@@ -96,4 +96,49 @@ class AssetControllerTest extends TestCase
 
         $this->assertModelMissing($asset);
     }
+
+    public function test_bulk_status_only_changes_assets_with_pppoe_and_randomizes_install_date(): void
+    {
+        $customer = Customer::factory()->create();
+        $withPppoe = Asset::factory()->for($customer)->count(3)->create(['pppoe_username' => 'user@isp', 'status' => AssetStatus::InStock, 'installed_at' => null]);
+        $withoutPppoe = Asset::factory()->for($customer)->create(['pppoe_username' => null, 'status' => AssetStatus::InStock]);
+
+        $this->actingAs($this->admin())->post('/assets/bulk-status', [
+            'ids' => [...$withPppoe->pluck('id'), $withoutPppoe->id],
+            'status' => 'installed',
+            'randomize_installed_at' => true,
+        ])->assertRedirect();
+
+        foreach ($withPppoe->fresh() as $asset) {
+            $this->assertSame(AssetStatus::Installed, $asset->status);
+            $this->assertTrue($asset->installed_at->between(now()->subYears(2)->startOfDay(), now()->endOfDay()));
+        }
+
+        $this->assertSame(AssetStatus::InStock, $withoutPppoe->fresh()->status);
+    }
+
+    public function test_bulk_installed_skips_assets_without_customer_and_in_stock_releases_customer(): void
+    {
+        $orphan = Asset::factory()->create(['pppoe_username' => 'a@isp', 'status' => AssetStatus::InStock]);
+        $owned = Asset::factory()->for(Customer::factory())->create(['pppoe_username' => 'b@isp', 'status' => AssetStatus::Installed, 'installed_at' => '2026-01-01']);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post('/assets/bulk-status', ['ids' => [$orphan->id], 'status' => 'installed'])->assertRedirect();
+        $this->assertSame(AssetStatus::InStock, $orphan->fresh()->status);
+
+        $this->actingAs($admin)->post('/assets/bulk-status', ['ids' => [$owned->id], 'status' => 'in_stock'])->assertRedirect();
+        $this->assertNull($owned->fresh()->customer_id);
+        $this->assertSame('2026-01-01', $owned->fresh()->installed_at->toDateString());
+    }
+
+    public function test_bulk_status_select_all_follows_filters(): void
+    {
+        $match = Asset::factory()->for(Customer::factory())->create(['pppoe_username' => 'x@isp', 'status' => AssetStatus::Broken]);
+        $other = Asset::factory()->for(Customer::factory())->create(['pppoe_username' => 'y@isp', 'status' => AssetStatus::InStock]);
+
+        $this->actingAs($this->admin())->post('/assets/bulk-status', ['select_all' => true, 'filter_status' => 'broken', 'status' => 'installed'])->assertRedirect();
+
+        $this->assertSame(AssetStatus::Installed, $match->fresh()->status);
+        $this->assertSame(AssetStatus::InStock, $other->fresh()->status);
+    }
 }

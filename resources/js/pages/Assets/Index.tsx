@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
-import { Activity, Pencil, Plus, Wifi } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { Activity, ArrowRightLeft, Pencil, Plus, Wifi } from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
 
 import { ConfirmDelete } from '@/Components/ConfirmDelete';
 import { type CustomerOption, CustomerPicker } from '@/Components/CustomerPicker';
@@ -48,7 +48,54 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
     const [customer, setCustomer] = useState<CustomerOption | null>(null);
     const [wifiAsset, setWifiAsset] = useState<AssetRow | null>(null);
     const [reading, setReading] = useState<number | null>(null);
+    const [selected, setSelected] = useState<number[]>([]);
+    const [selectAll, setSelectAll] = useState(false);
+    const [bulkOpen, setBulkOpen] = useState(false);
+    const [bulkStatus, setBulkStatus] = useState('installed');
+    const [randomizeDate, setRandomizeDate] = useState(true);
+    const [bulkProcessing, setBulkProcessing] = useState(false);
     const form = useForm({ ...emptyForm, customer_id: '' });
+
+    // Pilihan hanya berlaku untuk halaman dan filter yang sedang dilihat.
+    useEffect(() => {
+        setSelected([]);
+        setSelectAll(false);
+    }, [assets.current_page, filters.search, filters.status, filters.type]);
+
+    // Aksi massal hanya untuk perangkat yang sudah punya ID PPPoE.
+    const pageIds = assets.data.filter((asset) => asset.pppoe_username).map((asset) => asset.id);
+    const pageSelected = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
+
+    const togglePage = (checked: boolean) => {
+        setSelected(checked ? pageIds : []);
+        setSelectAll(false);
+    };
+
+    const toggleOne = (id: number, checked: boolean) => {
+        setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)));
+        setSelectAll(false);
+    };
+
+    const submitBulk = () =>
+        router.post(
+            '/assets/bulk-status',
+            {
+                ...(selectAll ? { select_all: true, search: filters.search || undefined, filter_status: filters.status || undefined, type: filters.type || undefined } : { ids: selected }),
+                status: bulkStatus,
+                randomize_installed_at: randomizeDate,
+            },
+            {
+                preserveScroll: true,
+                onStart: () => setBulkProcessing(true),
+                onFinish: () => setBulkProcessing(false),
+                onSuccess: () => {
+                    setBulkOpen(false);
+                    setSelected([]);
+                    setSelectAll(false);
+                },
+            },
+        );
+
     const wifiForm = useForm({ ssid: '', password: '' });
 
     const isManagedOnt = (asset: AssetRow) => asset.type === 'ont' && asset.status === 'installed';
@@ -144,6 +191,37 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                         <option value="returned">Dikembalikan</option>
                     </Select>
                 </div>
+                {(selected.length > 0 || selectAll) && (
+                    <div className="flex flex-col gap-2 border-b bg-accent/40 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            {selectAll ? (
+                                <>
+                                    Semua hasil filter yang punya ID PPPoE dipilih
+                                    <button type="button" className="ml-2 font-medium text-primary hover:underline" onClick={() => togglePage(true)}>
+                                        Hanya halaman ini
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <span className="num font-medium">{selected.length}</span> perangkat dipilih
+                                    {pageSelected && assets.total > pageIds.length && (
+                                        <button type="button" className="ml-2 font-medium text-primary hover:underline" onClick={() => setSelectAll(true)}>
+                                            Pilih semua hasil filter
+                                        </button>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                        <div className="flex gap-2">
+                            <Button variant="outline" size="sm" onClick={() => togglePage(false)}>
+                                Batal pilih
+                            </Button>
+                            <Button variant="secondary" size="sm" onClick={() => setBulkOpen(true)}>
+                                <ArrowRightLeft className="size-3.5" /> Ubah status
+                            </Button>
+                        </div>
+                    </div>
+                )}
                 {assets.data.length === 0 ? (
                     <EmptyState title="Belum ada perangkat" description="Catat serial number atau MAC ONT agar perangkat di rumah pelanggan terlacak." />
                 ) : (
@@ -151,6 +229,9 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                         <Table>
                             <thead>
                                 <tr>
+                                    <Th className="w-10">
+                                        <input type="checkbox" checked={pageSelected} disabled={pageIds.length === 0} onChange={(event) => togglePage(event.target.checked)} aria-label="Pilih semua di halaman ini" className="size-4 rounded border-input accent-[var(--primary)]" />
+                                    </Th>
                                     <SortTh column="serial_number" state={sort}>Serial number</SortTh>
                                     <SortTh column="type" state={sort}>Jenis / model</SortTh>
                                     <SortTh column="mac_address" state={sort}>MAC</SortTh>
@@ -165,6 +246,17 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                             <tbody>
                                 {assets.data.map((asset) => (
                                     <tr key={asset.id} className="hover:bg-muted/40">
+                                        <Td>
+                                            <input
+                                                type="checkbox"
+                                                checked={selectAll ? Boolean(asset.pppoe_username) : selected.includes(asset.id)}
+                                                disabled={selectAll || !asset.pppoe_username}
+                                                onChange={(event) => toggleOne(asset.id, event.target.checked)}
+                                                title={asset.pppoe_username ? undefined : 'Belum punya ID PPPoE'}
+                                                aria-label={`Pilih ${asset.serial_number}`}
+                                                className="size-4 rounded border-input accent-[var(--primary)] disabled:opacity-40"
+                                            />
+                                        </Td>
                                         <Td className="num font-medium">{asset.serial_number}</Td>
                                         <Td>
                                             {typeLabels[asset.type]}
@@ -297,6 +389,43 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                         <Textarea value={form.data.notes} onChange={(event) => form.setData('notes', event.target.value)} />
                     </Field>
                 </form>
+            </Modal>
+
+            <Modal
+                open={bulkOpen}
+                onClose={() => setBulkOpen(false)}
+                title="Ubah status massal"
+                description="Hanya perangkat yang sudah punya ID PPPoE yang diubah."
+                footer={
+                    <>
+                        <Button variant="close" onClick={() => setBulkOpen(false)}>
+                            Batal
+                        </Button>
+                        <Button onClick={submitBulk} disabled={bulkProcessing}>
+                            {bulkProcessing ? 'Memproses...' : 'Terapkan'}
+                        </Button>
+                    </>
+                }
+            >
+                <div className="space-y-4">
+                    <Field label="Status baru">
+                        <Select value={bulkStatus} onChange={(event) => setBulkStatus(event.target.value)}>
+                            <option value="installed">Terpasang</option>
+                            <option value="in_stock">Di gudang</option>
+                            <option value="broken">Rusak</option>
+                            <option value="returned">Dikembalikan</option>
+                        </Select>
+                    </Field>
+                    <label className="flex items-start gap-2 text-sm">
+                        <input type="checkbox" checked={randomizeDate} onChange={(event) => setRandomizeDate(event.target.checked)} className="mt-0.5 size-4 rounded border-input accent-[var(--primary)]" />
+                        <span>
+                            Acak tanggal pasang
+                            <span className="block text-xs text-muted-foreground">Tiap perangkat mendapat tanggal acak maksimal 2 tahun ke belakang dari hari ini; tanggal pasang yang lama ditimpa.</span>
+                        </span>
+                    </label>
+                    {bulkStatus === 'installed' && <p className="text-xs text-muted-foreground">Perangkat tanpa pelanggan dilewati karena status Terpasang wajib punya pelanggan.</p>}
+                    {bulkStatus === 'in_stock' && <p className="text-xs text-muted-foreground">Status Di gudang melepas perangkat dari pelanggannya.</p>}
+                </div>
             </Modal>
 
             <Modal
