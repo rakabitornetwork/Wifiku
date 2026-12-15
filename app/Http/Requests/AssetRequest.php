@@ -28,6 +28,8 @@ class AssetRequest extends FormRequest
         $mac = preg_replace('/[^0-9A-Fa-f]/', '', (string) $this->input('mac_address'));
 
         $this->merge([
+            // Perangkat di gudang tidak punya pelanggan: dilepas otomatis saat status diubah ke Di gudang.
+            'customer_id' => $this->input('status') === AssetStatus::InStock->value ? null : $this->input('customer_id'),
             'serial_number' => strtoupper(trim((string) $this->input('serial_number'))),
             'pppoe_username' => filled(trim((string) $this->input('pppoe_username'))) ? trim((string) $this->input('pppoe_username')) : null,
             'mac_address' => $mac === '' ? null : strtoupper(implode(':', str_split($mac, 2))),
@@ -56,7 +58,6 @@ class AssetRequest extends FormRequest
             'customer_id' => [
                 'nullable', 'integer', 'exists:customers,id,deleted_at,NULL',
                 Rule::requiredIf($this->input('status') === AssetStatus::Installed->value),
-                Rule::prohibitedIf($this->input('status') === AssetStatus::InStock->value),
             ],
             'installed_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],

@@ -63,11 +63,13 @@ class AssetControllerTest extends TestCase
         $this->actingAs($this->admin())->post('/assets', $this->validPayload(['status' => 'installed']))->assertSessionHasErrors('customer_id');
     }
 
-    public function test_asset_in_stock_cannot_belong_to_a_customer(): void
+    public function test_asset_in_stock_never_keeps_a_customer(): void
     {
         $customer = Customer::factory()->create();
 
-        $this->actingAs($this->admin())->post('/assets', $this->validPayload(['customer_id' => $customer->id]))->assertSessionHasErrors('customer_id');
+        $this->actingAs($this->admin())->post('/assets', $this->validPayload(['customer_id' => $customer->id]))->assertSessionHasNoErrors();
+
+        $this->assertNull(Asset::firstOrFail()->customer_id);
     }
 
     public function test_assigns_asset_to_customer_when_installed(): void
@@ -166,5 +168,20 @@ class AssetControllerTest extends TestCase
         $this->assertNull($unknown->fresh()->customer_id);
         $this->assertNull($noPppoe->fresh()->customer_id);
         $this->assertSame($ownedBefore, $alreadyOwned->fresh()->customer_id);
+    }
+
+    public function test_changing_status_to_in_stock_releases_the_customer(): void
+    {
+        $asset = Asset::factory()->for(Customer::factory())->create(['status' => AssetStatus::Installed]);
+
+        $this->actingAs($this->admin())->put("/assets/{$asset->id}", $this->validPayload([
+            'serial_number' => $asset->serial_number,
+            'mac_address' => $asset->mac_address,
+            'status' => 'in_stock',
+            'customer_id' => $asset->customer_id,
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame(AssetStatus::InStock, $asset->fresh()->status);
+        $this->assertNull($asset->fresh()->customer_id);
     }
 }

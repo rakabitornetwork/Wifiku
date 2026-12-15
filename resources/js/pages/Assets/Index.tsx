@@ -377,7 +377,16 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                         <Input value={form.data.model} onChange={(event) => form.setData('model', event.target.value)} />
                     </Field>
                     <Field label="Status" error={form.errors.status}>
-                        <Select value={form.data.status} onChange={(event) => form.setData('status', event.target.value)}>
+                        <Select
+                            value={form.data.status}
+                            onChange={(event) => {
+                                form.setData('status', event.target.value);
+
+                                if (event.target.value === 'in_stock') {
+                                    pickCustomer(null);
+                                }
+                            }}
+                        >
                             <option value="in_stock">Di gudang</option>
                             <option value="installed">Terpasang</option>
                             <option value="broken">Rusak</option>
@@ -388,7 +397,7 @@ export default function AssetsIndex({ assets, filters }: { assets: Paginated<Ass
                         <Input type="date" value={form.data.installed_at} onChange={(event) => form.setData('installed_at', event.target.value)} />
                     </Field>
                     <div className="sm:col-span-2">
-                        <Field label="Pelanggan pemakai" error={form.errors.customer_id} hint="Wajib untuk status Terpasang; kosongkan untuk perangkat di gudang.">
+                        <Field label="Pelanggan pemakai" error={form.errors.customer_id} hint="Wajib untuk status Terpasang; otomatis dilepas bila status diubah ke Di gudang.">
                             <CustomerPicker value={customer} onChange={pickCustomer} />
                         </Field>
                     </div>
