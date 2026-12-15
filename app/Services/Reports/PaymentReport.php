@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 class PaymentReport
 {
     /**
-     * @param  array{method: ?PaymentMethod, router: int, search: string}  $filters
+     * @param  array{method: ?PaymentMethod, router: int, receiver: int, search: string}  $filters
      * @return Builder<Payment>
      */
     public function query(CarbonImmutable $month, array $filters): Builder
@@ -27,6 +27,7 @@ class PaymentReport
             ->whereBetween('paid_at', [$month->startOfMonth(), $month->endOfMonth()])
             ->when($filters['method'], fn ($query, PaymentMethod $method) => $query->where('method', $method))
             ->when($filters['router'] > 0, fn ($query) => $query->whereHas('invoice.customer', fn ($query) => $query->where('router_id', $filters['router'])))
+            ->when($filters['receiver'] > 0, fn ($query) => $query->where('received_by', $filters['receiver']))
             ->when($search !== '', fn ($query) => $query->whereHas('invoice', fn ($query) => $query->where(fn ($query) => $query
                 ->where('invoice_number', 'like', "%{$search}%")
                 ->orWhereHas('customer', fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('customer_code', 'like', "%{$search}%"))

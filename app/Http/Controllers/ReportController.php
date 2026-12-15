@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\PaymentMethod;
 use App\Models\Payment;
 use App\Models\Router;
+use App\Models\User;
 use App\Services\Reports\PaymentReport;
 use App\Services\Reports\ProfitLossReport;
 use App\Services\Reports\VoucherSalesReport;
@@ -68,9 +69,11 @@ class ReportController extends Controller
             'payments' => $payments,
             'summary' => $summary,
             'routers' => Router::orderBy('name')->get(['id', 'name']),
+            'receivers' => User::whereIn('id', Payment::whereNotNull('received_by')->select('received_by'))->orderBy('name')->get(['id', 'name']),
             'filters' => [
                 'method' => $filters['method']?->value ?? '',
                 'router' => $filters['router'] > 0 ? (string) $filters['router'] : '',
+                'receiver' => $filters['receiver'] > 0 ? (string) $filters['receiver'] : '',
                 'search' => $filters['search'],
             ],
         ]);
@@ -94,13 +97,14 @@ class ReportController extends Controller
     }
 
     /**
-     * @return array{method: ?PaymentMethod, router: int, search: string}
+     * @return array{method: ?PaymentMethod, router: int, receiver: int, search: string}
      */
     private function paymentFilters(Request $request): array
     {
         return [
             'method' => PaymentMethod::tryFrom((string) $request->query('method')),
             'router' => (int) $request->query('router'),
+            'receiver' => (int) $request->query('receiver'),
             'search' => trim((string) $request->query('search')),
         ];
     }

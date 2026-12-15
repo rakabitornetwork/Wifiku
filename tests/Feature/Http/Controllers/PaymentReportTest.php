@@ -52,6 +52,22 @@ class PaymentReportTest extends TestCase
         }
     }
 
+    public function test_filters_by_receiving_admin_and_lists_receivers(): void
+    {
+        $admin = $this->admin();
+        $cashier = $this->admin();
+        $budi = $this->payment('Budi', ['paid_at' => '2026-03-05', 'received_by' => $cashier->id]);
+        $this->payment('Sari', ['paid_at' => '2026-03-06', 'received_by' => $admin->id]);
+
+        $this->actingAs($admin)->get('/reports/payments?month=2026-03&receiver='.$cashier->id)->assertInertia(
+            fn (Assert $page) => $page->has('payments.data', 1)
+                ->where('payments.data.0.payer', 'Budi')
+                ->where('summary.total', $budi->amount)
+                ->has('receivers', 2)
+                ->where('filters.receiver', (string) $cashier->id),
+        );
+    }
+
     public function test_same_customer_paying_twice_counts_once(): void
     {
         $first = $this->payment('Budi', ['paid_at' => '2026-03-05', 'amount' => 50000]);

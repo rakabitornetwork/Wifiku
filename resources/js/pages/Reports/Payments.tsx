@@ -26,19 +26,20 @@ export type PaymentReportRow = {
 
 export type PaymentSummary = { total: number; count: number; payers: number; mitra_cash: number; by_method: Record<string, number> };
 
-type Filters = { method: string; router: string; search: string };
+type Filters = { method: string; router: string; receiver: string; search: string };
 
 type Props = {
     month: string;
     payments: Paginated<PaymentReportRow>;
     summary: PaymentSummary;
     routers: { id: number; name: string }[];
+    receivers: { id: number; name: string }[];
     filters: Filters;
 };
 
-export default function PaymentsReport({ month, payments, summary, routers, filters }: Props) {
+export default function PaymentsReport({ month, payments, summary, routers, receivers, filters }: Props) {
     const sort = useServerSort();
-    const query = { month, method: filters.method || undefined, router: filters.router || undefined, search: filters.search || undefined };
+    const query = { month, method: filters.method || undefined, router: filters.router || undefined, receiver: filters.receiver || undefined, search: filters.search || undefined };
     const printUrl = `/reports/payments/print?${new URLSearchParams(Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1])))}`;
     const applyFilter = (changes: Partial<typeof query>) => router.get('/reports/payments', { ...query, ...changes }, { preserveState: true, replace: true });
 
@@ -87,6 +88,14 @@ export default function PaymentsReport({ month, payments, summary, routers, filt
                     <Select className="sm:w-52" value={filters.router} onChange={(event) => applyFilter({ router: event.target.value || undefined })} aria-label="Filter router">
                         <option value="">Semua router</option>
                         {routers.map((item) => (
+                            <option key={item.id} value={item.id}>
+                                {item.name}
+                            </option>
+                        ))}
+                    </Select>
+                    <Select className="sm:w-52" value={filters.receiver} onChange={(event) => applyFilter({ receiver: event.target.value || undefined })} aria-label="Filter admin/kasir">
+                        <option value="">Semua admin/kasir</option>
+                        {receivers.map((item) => (
                             <option key={item.id} value={item.id}>
                                 {item.name}
                             </option>
