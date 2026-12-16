@@ -230,6 +230,18 @@ export default function IsolirGeneratorIndex({ defaults }: { defaults: Defaults 
                         <div className="space-y-5 p-4">
                             <div className="space-y-2.5">
                                 <div className="text-xs font-semibold text-foreground/85">Gambar utama</div>
+                                <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                                    {config.heroShape === 'banner' ? (
+                                        <>
+                                            <span className="font-semibold text-foreground">Ideal 1200 × 460 px</span> (rasio sekitar 2,6 : 1). Taruh objek utama di separuh atas, karena bagian bawah memudar dan tertutup logo.
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className="font-semibold text-foreground">Ideal 600 × 600 px</span> (persegi 1 : 1). Objek di tengah dengan ruang kosong di tepi, karena sudut terpotong lingkaran.
+                                        </>
+                                    )}{' '}
+                                    Target 40–100 KB.
+                                </p>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <Button variant="outline" size="sm" onClick={() => heroInput.current?.click()}>
                                         <ImagePlus className="size-4" /> {config.heroDataUrl ? 'Ganti gambar' : 'Pilih gambar'}
@@ -264,6 +276,9 @@ export default function IsolirGeneratorIndex({ defaults }: { defaults: Defaults 
 
                             <div className="space-y-2.5">
                                 <div className="text-xs font-semibold text-foreground/85">Gambar latar</div>
+                                <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                                    <span className="font-semibold text-foreground">Ideal 1920 × 1080 px</span> (landscape 16 : 9). Di HP gambar dipotong dari tengah, jadi detail penting taruh di tengah. Pilih gambar gelap atau lembut tanpa teks. Target 100–250 KB.
+                                </p>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <Button variant="outline" size="sm" onClick={() => bgInput.current?.click()}>
                                         <ImagePlus className="size-4" /> {config.bgDataUrl ? 'Ganti gambar' : 'Pilih gambar'}
