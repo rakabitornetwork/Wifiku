@@ -2,6 +2,7 @@ import {
     Activity,
     Bell,
     Boxes,
+    FileCode2,
     CloudDownload,
     Images,
     Sparkles,
@@ -92,6 +93,7 @@ export const navigation: NavGroup[] = [
         items: [
             { label: 'Pengaturan', href: '/settings/integrations', icon: Settings, match: '/settings/integrations', permission: 'settings.manage' },
             { label: 'Payment Gateway', href: '/settings/payment-gateways', icon: CreditCard, match: '/settings/payment-gateways', permission: 'settings.manage' },
+            { label: 'Generator Halaman Isolir', href: '/settings/isolir-generator', icon: FileCode2, match: '/settings/isolir-generator', permission: 'settings.manage' },
             { label: 'Teknisi & RBAC', href: '/users', icon: UserCog, match: '/users', permission: 'users.manage' },
             { label: 'Audit Log', href: '/audit-log', icon: ScrollText, match: '/audit-log', permission: 'audit.view' },
             { label: 'Pembaruan Aplikasi', href: '/settings/update', icon: CloudDownload, match: '/settings/update', permission: 'system.update' },

@@ -28,6 +28,7 @@ use App\Http\Controllers\IntegrationSettingController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoicePaymentController;
 use App\Http\Controllers\IsolirController;
+use App\Http\Controllers\IsolirGeneratorController;
 use App\Http\Controllers\IsolirPaymentController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LandingImageController;
@@ -333,6 +334,7 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
         Route::get('/payment-gateways', [PaymentGatewayController::class, 'index'])->name('payment-gateways.index');
         Route::put('/payment-gateways/{paymentGateway}', [PaymentGatewayController::class, 'update'])->name('payment-gateways.update');
         Route::get('/payment-gateways/{paymentGateway}/channels', [PaymentGatewayController::class, 'channels'])->name('payment-gateways.channels');
+        Route::get('/isolir-generator', [IsolirGeneratorController::class, 'index'])->name('isolir-generator.index');
         Route::get('/integrations', [IntegrationSettingController::class, 'index'])->name('integrations.index');
         Route::get('/notifications', [IntegrationSettingController::class, 'notifications'])->name('notifications.index');
         Route::get('/bot-replies', [BotReplyController::class, 'index'])->name('bot-replies.index');
