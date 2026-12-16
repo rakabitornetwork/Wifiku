@@ -1,5 +1,5 @@
-import { Check, Copy, Download, Monitor, RotateCcw, Smartphone } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Check, Copy, Download, ImagePlus, Monitor, RotateCcw, Smartphone, Trash2, TriangleAlert } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 
 import { PageHeader } from '@/Components/PageHeader';
 import { Button } from '@/Components/ui/Button';
@@ -27,6 +27,23 @@ const readLogo = async (url: string): Promise<string | null> => {
     }
 };
 
+/**
+ * Gambar dikecilkan dan diubah ke WebP di browser sebelum ditanam ke file HTML, supaya file tetap ringan.
+ */
+const compressImage = async (file: File, maxWidth: number, quality: number): Promise<string> => {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxWidth / bitmap.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+
+    return canvas.toDataURL('image/webp', quality);
+};
+
+const formatSize = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`);
+
 const loadSaved = (): Partial<IsolirConfig> => {
     try {
         return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<IsolirConfig>;
@@ -42,6 +59,11 @@ export default function IsolirGeneratorIndex({ defaults }: { defaults: Defaults 
             accent: isolirThemes.aurora.accent,
             company: defaults.company,
             logoDataUrl: null,
+            heroDataUrl: null,
+            heroShape: 'banner',
+            bgDataUrl: null,
+            bgDim: 55,
+            bgBlur: 4,
             title: defaults.title,
             message: defaults.message,
             inputLabel: 'ID Pelanggan',
@@ -59,7 +81,7 @@ export default function IsolirGeneratorIndex({ defaults }: { defaults: Defaults 
 
     useEffect(() => {
         const saved = loadSaved();
-        setConfig((current) => ({ ...current, ...saved, logoDataUrl: null }));
+        setConfig((current) => ({ ...current, ...saved, logoDataUrl: null, heroDataUrl: null, bgDataUrl: null }));
 
         if (defaults.logoUrl) {
             void readLogo(defaults.logoUrl).then((logoDataUrl) => setConfig((current) => ({ ...current, logoDataUrl })));
@@ -68,7 +90,7 @@ export default function IsolirGeneratorIndex({ defaults }: { defaults: Defaults 
 
     useEffect(() => {
         try {
-            const { logoDataUrl: _logo, ...rest } = config;
+            const { logoDataUrl: _logo, heroDataUrl: _hero, bgDataUrl: _bg, ...rest } = config;
             localStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
         } catch {
             // Penyimpanan browser tidak tersedia; pengaturan tetap berjalan tanpa diingat.
@@ -77,6 +99,32 @@ export default function IsolirGeneratorIndex({ defaults }: { defaults: Defaults 
 
     const set = <K extends keyof IsolirConfig>(key: K, value: IsolirConfig[K]) => setConfig((current) => ({ ...current, [key]: value }));
     const html = useMemo(() => buildIsolirHtml(config), [config]);
+    const fileSize = useMemo(() => new Blob([html]).size, [html]);
+    const [imageError, setImageError] = useState<string | null>(null);
+    const heroInput = useRef<HTMLInputElement>(null);
+    const bgInput = useRef<HTMLInputElement>(null);
+
+    const pickImage = async (event: ChangeEvent<HTMLInputElement>, key: 'heroDataUrl' | 'bgDataUrl', maxWidth: number, quality: number) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+
+        if (!file) {
+            return;
+        }
+
+        if (!file.type.startsWith('image/')) {
+            setImageError('File harus berupa gambar (JPG, PNG, atau WebP).');
+
+            return;
+        }
+
+        try {
+            setImageError(null);
+            set(key, await compressImage(file, maxWidth, quality));
+        } catch {
+            setImageError('Gambar tidak dapat dibaca. Coba file lain.');
+        }
+    };
 
     const pickTheme = (theme: IsolirThemeKey) => setConfig((current) => ({ ...current, theme, accent: isolirThemes[theme].accent }));
 
@@ -178,6 +226,73 @@ export default function IsolirGeneratorIndex({ defaults }: { defaults: Defaults 
                     </Card>
 
                     <Card>
+                        <CardHeader title="Gambar" description="Dikecilkan otomatis dan ditanam di dalam file HTML" />
+                        <div className="space-y-5 p-4">
+                            <div className="space-y-2.5">
+                                <div className="text-xs font-semibold text-foreground/85">Gambar utama</div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button variant="outline" size="sm" onClick={() => heroInput.current?.click()}>
+                                        <ImagePlus className="size-4" /> {config.heroDataUrl ? 'Ganti gambar' : 'Pilih gambar'}
+                                    </Button>
+                                    {config.heroDataUrl && (
+                                        <Button variant="remove" size="sm" onClick={() => set('heroDataUrl', null)}>
+                                            <Trash2 className="size-4" /> Hapus
+                                        </Button>
+                                    )}
+                                    <input ref={heroInput} type="file" accept="image/*" hidden onChange={(event) => void pickImage(event, 'heroDataUrl', 900, 0.8)} />
+                                </div>
+                                {config.heroDataUrl && (
+                                    <div className="grid grid-cols-2 gap-2">
+                                        {(
+                                            [
+                                                ['banner', 'Banner lebar'],
+                                                ['round', 'Bulat di tengah'],
+                                            ] as const
+                                        ).map(([key, label]) => (
+                                            <button
+                                                key={key}
+                                                type="button"
+                                                onClick={() => set('heroShape', key)}
+                                                className={cn('rounded-lg border px-3 py-2 text-xs font-semibold transition', config.heroShape === key ? 'border-primary bg-primary/5 text-primary' : 'border-input text-muted-foreground')}
+                                            >
+                                                {label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="space-y-2.5">
+                                <div className="text-xs font-semibold text-foreground/85">Gambar latar</div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button variant="outline" size="sm" onClick={() => bgInput.current?.click()}>
+                                        <ImagePlus className="size-4" /> {config.bgDataUrl ? 'Ganti gambar' : 'Pilih gambar'}
+                                    </Button>
+                                    {config.bgDataUrl && (
+                                        <Button variant="remove" size="sm" onClick={() => set('bgDataUrl', null)}>
+                                            <Trash2 className="size-4" /> Hapus
+                                        </Button>
+                                    )}
+                                    <input ref={bgInput} type="file" accept="image/*" hidden onChange={(event) => void pickImage(event, 'bgDataUrl', 1600, 0.72)} />
+                                </div>
+                                {config.bgDataUrl && (
+                                    <div className="space-y-3">
+                                        <Field label={`Gelapkan latar: ${config.bgDim}%`}>
+                                            <input type="range" min={0} max={90} value={config.bgDim} onChange={(event) => set('bgDim', Number(event.target.value))} className="accent-[var(--primary)]" />
+                                        </Field>
+                                        <Field label={`Blur latar: ${config.bgBlur}px`}>
+                                            <input type="range" min={0} max={24} value={config.bgBlur} onChange={(event) => set('bgBlur', Number(event.target.value))} className="accent-[var(--primary)]" />
+                                        </Field>
+                                    </div>
+                                )}
+                            </div>
+
+                            {imageError && <p className="text-xs text-destructive">{imageError}</p>}
+                            <p className="text-xs text-muted-foreground">Gambar hanya diproses di browser dan tidak diunggah ke server. Setelah halaman ditutup, gambar perlu dipilih lagi.</p>
+                        </div>
+                    </Card>
+
+                    <Card>
                         <CardHeader title="Tujuan & kontak" />
                         <div className="space-y-4 p-4">
                             <Field label="Alamat halaman tagihan" hint="Kode pelanggan ditambahkan di belakang alamat ini, misalnya /IDP0001.">
@@ -197,6 +312,7 @@ export default function IsolirGeneratorIndex({ defaults }: { defaults: Defaults 
                     <Card>
                         <CardHeader
                             title="Preview langsung"
+                            description={`Ukuran file: ${formatSize(fileSize)}`}
                             action={
                                 <div className="flex rounded-lg border p-0.5">
                                     {(
@@ -226,6 +342,13 @@ export default function IsolirGeneratorIndex({ defaults }: { defaults: Defaults 
                             />
                         </div>
                     </Card>
+
+                    {fileSize > 500 * 1024 && (
+                        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
+                            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                            <span>File sudah {formatSize(fileSize)}. Halaman bisa lambat dimuat di koneksi lemah; coba gambar yang lebih sederhana atau naikkan blur latar.</span>
+                        </div>
+                    )}
 
                     <Card>
                         <CardHeader title="Cara pakai" />

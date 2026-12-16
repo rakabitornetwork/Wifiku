@@ -5,6 +5,11 @@ export type IsolirConfig = {
     accent: string;
     company: string;
     logoDataUrl: string | null;
+    heroDataUrl: string | null;
+    heroShape: 'banner' | 'round';
+    bgDataUrl: string | null;
+    bgDim: number;
+    bgBlur: number;
     title: string;
     message: string;
     inputLabel: string;
@@ -25,6 +30,10 @@ export const isolirThemes: Record<IsolirThemeKey, { label: string; description: 
 const escapeHtml = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 const safeColor = (value: string): string => (/^#[0-9a-fA-F]{6}$/.test(value) ? value : '#8b5cf6');
+
+const safeImage = (value: string | null): string | null => (value && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(value) ? value : null);
+
+const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
 
 const safeUrl = (value: string): string => (/^https?:\/\//i.test(value) ? value : '');
 
@@ -59,7 +68,13 @@ export function buildIsolirHtml(config: IsolirConfig): string {
     const waLink = whatsapp ? `https://wa.me/${whatsapp}${config.whatsappText ? `?text=${encodeURIComponent(config.whatsappText)}` : ''}` : '';
     const company = escapeHtml(config.company || 'Layanan Internet');
     const initial = escapeHtml((config.company || 'W').trim().charAt(0).toUpperCase());
-    const logo = config.logoDataUrl ? `<img class="logo" src="${config.logoDataUrl}" alt="${company}">` : `<div class="logo mono">${initial}</div>`;
+    const hero = safeImage(config.heroDataUrl);
+    const bg = safeImage(config.bgDataUrl);
+    const dim = clamp(config.bgDim, 0, 90) / 100;
+    const blur = clamp(config.bgBlur, 0, 24);
+    const dimBase = p.scheme === 'light' ? '255,255,255' : '0,0,0';
+    const logoMarkup = config.logoDataUrl ? `<img class="logo" src="${config.logoDataUrl}" alt="${company}">` : `<div class="logo mono">${initial}</div>`;
+    const logo = hero ? (config.heroShape === 'banner' ? `<div class="hero"><img src="${hero}" alt=""></div>${logoMarkup.replace('class="logo"', 'class="logo over"')}` : `<img class="logo round" src="${hero}" alt="${company}">`) : logoMarkup;
 
     return `<!DOCTYPE html>
 <html lang="id">
@@ -76,6 +91,14 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"
 body::before,body::after{content:"";position:fixed;border-radius:50%;filter:blur(90px);opacity:${config.theme === 'clean' ? '.75' : '.55'};pointer-events:none;z-index:0}
 body::before{width:46vmax;height:46vmax;background:var(--g1);top:-18vmax;left:-14vmax;animation:drift 18s ease-in-out infinite alternate}
 body::after{width:40vmax;height:40vmax;background:var(--g2);bottom:-16vmax;right:-12vmax;animation:drift 22s ease-in-out infinite alternate-reverse}
+.hasbg::before,.hasbg::after{display:none}
+.bgimg{position:fixed;inset:-${blur * 2}px;z-index:0;pointer-events:none;background:url(${bg ?? ''}) center/cover no-repeat;filter:blur(${blur}px)}
+.bgdim{position:fixed;inset:0;z-index:0;pointer-events:none;background:rgba(${dimBase},${dim})}
+.hero{margin:-36px -30px 0;height:176px;border-radius:28px 28px 0 0;overflow:hidden;position:relative}
+.hero img{width:100%;height:100%;object-fit:cover;display:block}
+.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:70%;background:linear-gradient(to top,${p.scheme === 'light' ? '#fff' : 'rgba(10,10,20,.92)'},transparent)}
+.logo.over{margin:-34px auto 16px;position:relative;z-index:1;background:var(--bg);box-shadow:0 8px 22px -8px rgba(0,0,0,.5)}
+.logo.round{width:112px;height:112px;border-radius:50%;padding:0;object-fit:cover;border:2px solid color-mix(in srgb,var(--accent) 55%,transparent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 14%,transparent)}
 .grid{position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%)}
 @keyframes drift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(6vmax,4vmax,0) scale(1.15)}}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
@@ -111,7 +134,8 @@ svg{width:18px;height:18px;flex:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
-<body>
+<body${bg ? ' class="hasbg"' : ''}>
+${bg ? '<div class="bgimg"></div><div class="bgdim"></div>' : ''}
 <div class="grid"></div>
 <main>
 ${logo}
