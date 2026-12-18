@@ -154,14 +154,14 @@ export default function HotspotProfiles({ profiles, routers }: { profiles: Pagin
                 title="Voucher Hotspot"
                 description="Profil harga dan masa aktif voucher per router."
                 actions={
-                    <div className="flex gap-2">
+                    <>
                         <Button variant="outline" onClick={() => setImportOpen(true)}>
                             <Download className="size-4" /> Impor dari Router
                         </Button>
                         <Button variant="add" onClick={openCreate}>
                             <Plus className="size-4" /> Tambah Profil
                         </Button>
-                    </div>
+                    </>
                 }
             />
             <HotspotTabs />

@@ -190,7 +190,7 @@ export default function AppUpdate({ info: initialInfo, state: initialState }: { 
                 title="Pembaruan Aplikasi"
                 description="Tarik perubahan terbaru dari git dan pasang dengan satu klik: kode, dependensi, migrasi database, cache, dan queue worker."
                 actions={
-                    <div className="flex flex-wrap gap-2">
+                    <>
                         {state.status !== 'idle' && (
                             <Button variant="outline" onClick={() => setTerminalOpen(true)}>
                                 <SquareTerminal className="size-4" /> Lihat terminal
@@ -199,7 +199,7 @@ export default function AppUpdate({ info: initialInfo, state: initialState }: { 
                         <Button variant="outline" onClick={check} disabled={checking || running}>
                             <RefreshCw className={cn('size-4', checking && 'animate-spin')} /> {checking ? 'Memeriksa...' : 'Periksa pembaruan'}
                         </Button>
-                    </div>
+                    </>
                 }
             />
 

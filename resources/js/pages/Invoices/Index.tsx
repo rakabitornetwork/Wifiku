@@ -254,13 +254,13 @@ export default function InvoicesIndex({
                 title="Tagihan & Invoice"
                 description="Invoice terbit otomatis setiap hari pukul 00:10 sesuai tanggal tagihan pelanggan, termasuk prorata bulan pertama."
                 actions={
-                    <div className="grid w-full grid-cols-1 gap-2 min-[480px]:grid-cols-2 sm:flex sm:w-auto sm:shrink-0 sm:flex-nowrap">
+                    <>
                         {invoices.data.length > 0 && (
                             <a
                                 href={`/invoices/print?layout=half&${invoices.data.map((invoice) => `ids[]=${invoice.id}`).join("&")}`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className={buttonClass("info", "md") + " w-full justify-center whitespace-nowrap sm:w-auto"}
+                                className={buttonClass("info", "md")}
                                 title="Cetak semua invoice di halaman ini, dua per lembar A4"
                             >
                                 <Printer className="size-4" /> Cetak halaman ini<span className="hidden xl:inline"> (2 per A4)</span>
@@ -269,7 +269,6 @@ export default function InvoicesIndex({
                         {canCollect && (
                             <Button
                                 variant="add"
-                                className="w-full justify-center whitespace-nowrap sm:w-auto"
                                 onClick={() =>
                                     router.post(
                                         "/invoices/generate",
@@ -281,7 +280,7 @@ export default function InvoicesIndex({
                                 <RefreshCw className="size-4" /> Generate sekarang
                             </Button>
                         )}
-                    </div>
+                    </>
                 }
             />
 
