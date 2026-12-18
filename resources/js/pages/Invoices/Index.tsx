@@ -1,5 +1,5 @@
 import { router, useForm, usePage } from "@inertiajs/react";
-import { Banknote, ExternalLink, ListChecks, MessageCircle, Printer, Receipt, RefreshCw, Undo2, X } from "lucide-react";
+import { Banknote, CircleCheck, ExternalLink, FileText, Hourglass, ListChecks, MessageCircle, Printer, Receipt, RefreshCw, Undo2, X } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { ConfirmDelete } from "@/Components/ConfirmDelete";
@@ -10,7 +10,7 @@ import { PageHeader } from "@/Components/PageHeader";
 import { SearchInput } from "@/Components/SearchInput";
 import { Badge, StatusBadge } from "@/Components/ui/Badge";
 import { Button, buttonClass } from "@/Components/ui/Button";
-import { Card } from "@/Components/ui/Card";
+import { Card, StatCard } from "@/Components/ui/Card";
 import { Field, Input, Select } from "@/Components/ui/Field";
 import { Modal } from "@/Components/ui/Modal";
 import { Pagination } from "@/Components/ui/Pagination";
@@ -68,10 +68,19 @@ const remainingAfterDiscount = (invoice: InvoiceRow, type: string, value: string
 
 export default function InvoicesIndex({
     invoices,
+    summary,
     routers,
     filters,
 }: {
     invoices: Paginated<InvoiceRow>;
+    summary: {
+        total_count: number;
+        total_amount: number;
+        unpaid_count: number;
+        unpaid_remaining: number;
+        paid_count: number;
+        paid_amount: number;
+    };
     routers: { id: number; name: string }[];
     filters: Filters;
 }) {
@@ -274,6 +283,12 @@ export default function InvoicesIndex({
                     </div>
                 }
             />
+
+            <div className="mb-4 grid gap-4 sm:grid-cols-3">
+                <StatCard tone="blue" label="Total tagihan" value={formatRupiah(summary.total_amount)} hint={`${summary.total_count.toLocaleString("id-ID")} invoice`} icon={<FileText className="size-4" />} />
+                <StatCard tone="amber" label="Belum dibayar" value={formatRupiah(summary.unpaid_remaining)} hint={`${summary.unpaid_count.toLocaleString("id-ID")} invoice`} icon={<Hourglass className="size-4" />} />
+                <StatCard tone="green" label="Sudah dibayar" value={formatRupiah(summary.paid_amount)} hint={`${summary.paid_count.toLocaleString("id-ID")} invoice lunas`} icon={<CircleCheck className="size-4" />} />
+            </div>
 
             <Card>
                 <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">

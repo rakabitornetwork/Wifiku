@@ -38,6 +38,7 @@ class InvoiceController extends Controller
 
         return Inertia::render('Invoices/Index', [
             'invoices' => $invoices,
+            'summary' => $this->summary($request),
             'routers' => Router::orderBy('name')->get(['id', 'name']),
             'filters' => [
                 'search' => trim((string) $request->query('search')),
@@ -45,6 +46,34 @@ class InvoiceController extends Controller
                 'router' => $request->query('router') ? (string) (int) $request->query('router') : '',
             ],
         ]);
+    }
+
+    /**
+     * Ringkasan kartu atas daftar: jumlah dan nilai tagihan per status pada pencarian/router aktif (filter status sengaja diabaikan
+     * agar kartu tetap menampilkan seluruh sebaran). Tagihan batal tidak dihitung.
+     *
+     * @return array{total_count: int, total_amount: int, unpaid_count: int, unpaid_remaining: int, paid_count: int, paid_amount: int}
+     */
+    private function summary(Request $request): array
+    {
+        $row = $this->filteredQuery($request, false)
+            ->where('status', '!=', InvoiceStatus::Cancelled)
+            ->toBase()
+            ->selectRaw('count(*) as total_count, coalesce(sum(total), 0) as total_amount')
+            ->selectRaw('coalesce(sum(case when status in (?, ?) then 1 else 0 end), 0) as unpaid_count', [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value])
+            ->selectRaw('coalesce(sum(case when status in (?, ?) then total - amount_paid else 0 end), 0) as unpaid_remaining', [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value])
+            ->selectRaw('coalesce(sum(case when status = ? then 1 else 0 end), 0) as paid_count', [InvoiceStatus::Paid->value])
+            ->selectRaw('coalesce(sum(amount_paid), 0) as paid_amount')
+            ->first();
+
+        return [
+            'total_count' => (int) $row->total_count,
+            'total_amount' => (int) $row->total_amount,
+            'unpaid_count' => (int) $row->unpaid_count,
+            'unpaid_remaining' => (int) $row->unpaid_remaining,
+            'paid_count' => (int) $row->paid_count,
+            'paid_amount' => (int) $row->paid_amount,
+        ];
     }
 
     /**
@@ -76,7 +105,7 @@ class InvoiceController extends Controller
      *
      * @return Builder<Invoice>
      */
-    private function filteredQuery(Request $request): Builder
+    private function filteredQuery(Request $request, bool $withStatus = true): Builder
     {
         $search = trim((string) $request->query('search'));
         $status = InvoiceStatus::tryFrom((string) $request->query('status'));
@@ -89,7 +118,7 @@ class InvoiceController extends Controller
                     ->orWhereHas('mitra', fn ($query) => $query->where('name', 'like', "%{$search}%"))
                     ->orWhereHas('vpnAccount', fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('username', 'like', "%{$search}%"));
             }))
-            ->when($status, fn ($query) => $query->where('status', $status))
+            ->when($withStatus && $status, fn ($query) => $query->where('status', $status))
             ->when($routerId > 0, fn ($query) => $query->whereHas('customer', fn ($query) => $query->where('router_id', $routerId)));
     }
 
