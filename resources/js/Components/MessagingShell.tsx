@@ -21,7 +21,8 @@ export function MessagingShell({ active, description, children }: { active: Mess
     return (
         <>
             <PageHeader title={`Pesan & Notifikasi · ${current.label}`} description={description} />
-            <nav aria-label="Bagian pesan" className="mb-6 flex gap-1 overflow-x-auto rounded-xl border bg-card p-1">
+            <div className="mb-4 overflow-x-auto pb-2.5">
+                <nav aria-label="Bagian pesan" className="flex w-max min-w-full gap-1 rounded-xl border bg-card p-1">
                 {tabs.map((tab) => (
                     <Link
                         key={tab.key}
@@ -35,7 +36,8 @@ export function MessagingShell({ active, description, children }: { active: Mess
                         <tab.icon className="size-4" /> {tab.label}
                     </Link>
                 ))}
-            </nav>
+                </nav>
+            </div>
             {children}
         </>
     );
