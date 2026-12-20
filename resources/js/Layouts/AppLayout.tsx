@@ -88,7 +88,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
         const offStart = router.on('start', (event) => {
             const visit = event.detail.visit;
 
-            if (visit.method === 'get' && visit.preserveState !== true) {
+            // Prefetch (hover pada Link) berjalan di latar belakang dan tidak boleh mengganti halaman dengan skeleton.
+            if (visit.method === 'get' && visit.preserveState !== true && !visit.prefetch) {
                 timer = window.setTimeout(() => setNavigating(true), 150);
             }
         });
