@@ -3,8 +3,11 @@
 namespace Tests\Feature\Jobs\Network;
 
 use App\Enums\CustomerStatus;
+use App\Enums\InvoiceStatus;
+use App\Jobs\Network\ReopenCustomerJob;
 use App\Jobs\Network\SyncIsolationStatusJob;
 use App\Models\Customer;
+use App\Models\Invoice;
 use App\Models\Router;
 use App\Models\WhatsappMessage;
 use App\Services\Mikrotik\MikrotikConnectionException;
@@ -75,6 +78,7 @@ class SyncIsolationStatusJobTest extends TestCase
 
     public function test_isolated_customers_back_in_a_normal_profile_become_active(): void
     {
+        Queue::fake();
         $this->secretsOnRouter(['budi' => '10M', 'siti' => 'ISOLIR', 'rina' => '20M']);
         $budi = $this->customer('budi', CustomerStatus::Isolated);
         $siti = $this->customer('siti', CustomerStatus::Isolated);
@@ -91,6 +95,7 @@ class SyncIsolationStatusJobTest extends TestCase
 
     public function test_isolir_profile_name_is_matched_ignoring_case(): void
     {
+        Queue::fake();
         $this->secretsOnRouter(['budi' => 'isolir', 'siti' => 'Isolir']);
         $budi = $this->customer('budi', CustomerStatus::Active);
         $siti = $this->customer('siti', CustomerStatus::Isolated);
@@ -103,6 +108,7 @@ class SyncIsolationStatusJobTest extends TestCase
 
     public function test_customers_missing_from_the_router_are_left_alone(): void
     {
+        Queue::fake();
         $this->secretsOnRouter(['lain' => 'ISOLIR']);
         $active = $this->customer('budi', CustomerStatus::Active);
         $isolated = $this->customer('siti', CustomerStatus::Isolated);
@@ -115,6 +121,7 @@ class SyncIsolationStatusJobTest extends TestCase
 
     public function test_recently_changed_customers_are_skipped_so_pending_form_changes_are_not_undone(): void
     {
+        Queue::fake();
         $this->secretsOnRouter(['budi' => '10M', 'siti' => 'ISOLIR']);
         $reopenedInForm = $this->customer('budi', CustomerStatus::Active);
         $isolatedInForm = $this->customer('siti', CustomerStatus::Isolated);
@@ -146,5 +153,19 @@ class SyncIsolationStatusJobTest extends TestCase
         }
 
         $this->assertSame(CustomerStatus::Active, $customer->fresh()->status);
+    }
+
+    public function test_isolated_customers_still_in_isolir_profile_are_reopened_only_when_they_owe_nothing(): void
+    {
+        Queue::fake();
+        $this->secretsOnRouter(['lunas' => 'ISOLIR', 'menunggak' => 'ISOLIR']);
+        $paid = $this->customer('lunas', CustomerStatus::Isolated);
+        $owing = $this->customer('menunggak', CustomerStatus::Isolated);
+        Invoice::factory()->for($owing)->create(['status' => InvoiceStatus::Unpaid, 'due_date' => now()->subDays(5)]);
+
+        (new SyncIsolationStatusJob($this->router))->handle();
+
+        Queue::assertPushed(ReopenCustomerJob::class, 1);
+        Queue::assertPushed(ReopenCustomerJob::class, fn (ReopenCustomerJob $job) => $job->customer->is($paid));
     }
 }

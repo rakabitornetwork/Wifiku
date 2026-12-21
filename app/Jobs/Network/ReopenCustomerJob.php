@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Services\Network\IsolationService;
 use App\Services\Telegram\TelegramNotifier;
 use DateTime;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
@@ -13,7 +14,7 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
 /**
  * Mengembalikan profile PPPoE pelanggan ke paket normal setelah tagihan lunas atau Janji Bayar dibuat.
  */
-class ReopenCustomerJob implements ShouldQueue
+class ReopenCustomerJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
@@ -37,6 +38,14 @@ class ReopenCustomerJob implements ShouldQueue
      * Create a new job instance.
      */
     public function __construct(public Customer $customer) {}
+
+    /**
+     * Satu pelanggan hanya punya satu pembukaan isolir yang mengantre, termasuk dari sinkronisasi berkala.
+     */
+    public function uniqueId(): string
+    {
+        return (string) $this->customer->id;
+    }
 
     /**
      * Satu router hanya menerima satu perintah API pada satu waktu.

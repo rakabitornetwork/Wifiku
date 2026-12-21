@@ -6,6 +6,7 @@ use App\Enums\CustomerStatus;
 use App\Models\Customer;
 use App\Models\Router;
 use App\Services\Mikrotik\MikrotikService;
+use App\Services\Network\IsolationService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -16,6 +17,8 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
  * profile isolir → Terisolir, dan profile normal → Aktif (untuk pelanggan yang diisolir/dibuka langsung di router).
  * Tidak mengirim WhatsApp karena perubahannya bukan dari aplikasi ini. Pelanggan yang baru saja diubah
  * dilewati agar perubahan dari form yang masih mengantre ke router tidak dibatalkan.
+ * Pelanggan yang masih di profil isolir padahal sudah lunas atau Janji Bayar (misalnya ReopenCustomerJob gagal
+ * karena router sempat mati) dibuka kembali lewat ReopenCustomerJob.
  */
 class SyncIsolationStatusJob implements ShouldBeUnique, ShouldQueue
 {
@@ -61,12 +64,13 @@ class SyncIsolationStatusJob implements ShouldBeUnique, ShouldQueue
     public function handle(): void
     {
         $profiles = MikrotikService::forRouter($this->router)->secretProfiles();
+        $isolation = app(IsolationService::class);
 
         Customer::query()
             ->where('router_id', $this->router->id)
             ->whereIn('status', [CustomerStatus::Active, CustomerStatus::Isolated])
             ->where('updated_at', '<=', now()->subMinutes(self::SETTLE_MINUTES))
-            ->chunkById(200, function ($customers) use ($profiles): void {
+            ->chunkById(200, function ($customers) use ($profiles, $isolation): void {
                 foreach ($customers as $customer) {
                     if (! isset($profiles[$customer->pppoe_username])) {
                         continue;
@@ -76,6 +80,8 @@ class SyncIsolationStatusJob implements ShouldBeUnique, ShouldQueue
 
                     if ($inIsolirProfile && $customer->status === CustomerStatus::Active) {
                         $customer->update(['status' => CustomerStatus::Isolated, 'isolated_at' => now()]);
+                    } elseif ($inIsolirProfile && $customer->status === CustomerStatus::Isolated && $isolation->canReopen($customer)) {
+                        ReopenCustomerJob::dispatch($customer);
                     } elseif (! $inIsolirProfile && $customer->status === CustomerStatus::Isolated) {
                         $customer->update(['status' => CustomerStatus::Active, 'isolated_at' => null]);
                     }
