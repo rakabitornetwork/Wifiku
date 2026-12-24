@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, CheckCircle2, ChevronRight, Activity, BarChart3, BellRing, Megaphone, MessageSquareWarning, SignalLow, TrendingUp, Wallet, PhoneOff, Radio, Ticket, UserPlus, WifiOff, type LucideIcon } from 'lucide-react';
 
 import { Card, CardHeader } from '@/Components/ui/Card';
+import { type RevenueBySource, revenueSources } from '@/lib/revenue';
 import { cn, formatBytes, formatRupiah } from '@/lib/utils';
 
 export type UsageRow = { name: string; code: string | null; router: string | null; download: number; upload: number; total: number };
 
 export type Widgets = {
-    finance?: { trend: { month: string; revenue: number; expenses: number; net_profit: number }[]; current: { revenue: number; expenses: number; net_profit: number }; revenue_change: number | null };
+    finance?: { trend: (RevenueBySource & { month: string; revenue: number; expenses: number; net_profit: number })[]; current: RevenueBySource & { revenue: number; expenses: number; net_profit: number }; revenue_change: number | null };
     collection?: { billed: number; collected: number; invoices: number; paid_invoices: number; percent: number };
     overdue?: { count: number; total: number; items: { invoice_number: string; customer: string; customer_code: string; outstanding: number; days_late: number; mitra: string | null }[] };
     upcoming?: { count: number; total: number; items: { invoice_number: string; customer: string; outstanding: number; due_in_days: number; mitra: string | null }[] };
@@ -151,6 +152,17 @@ export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> 
                         )}
                     </div>
                     {change !== null && <div className="mt-0.5 text-xs text-muted-foreground">dibanding bulan lalu</div>}
+                    <ul className="mt-2 space-y-0.5 text-xs">
+                        {revenueSources
+                            .filter((source) => source.key === 'pppoe' || source.key === 'vouchers' || data.current[source.key] > 0)
+                            .map((source) => (
+                                <li key={source.key} className="flex items-center gap-1.5">
+                                    <span className="size-2 shrink-0 rounded-sm" style={{ background: source.color }} />
+                                    <span className="text-muted-foreground">{source.label}</span>
+                                    <span className="num ml-auto font-semibold">{formatRupiah(data.current[source.key])}</span>
+                                </li>
+                            ))}
+                    </ul>
                 </div>
                 <div>
                     <div className="text-xs text-muted-foreground">Pengeluaran bulan ini</div>
@@ -177,9 +189,16 @@ export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> 
 
                         return (
                             <g key={row.month}>
-                                <rect x={x - barWidth - 2} y={y(row.revenue)} width={barWidth} height={Math.max(0, top + plot - y(row.revenue))} rx={5} className="animate-bar-grow fill-indigo-500" style={{ animationDelay: `${index * 90}ms` }}>
-                                    <title>{`${monthLabel(row.month)}: pendapatan ${formatRupiah(row.revenue)}`}</title>
-                                </rect>
+                                {revenueSources.map((source, order) => {
+                                    // Tumpukan dari bawah: tiap sumber berdiri di atas jumlah sumber sebelumnya.
+                                    const below = revenueSources.slice(0, order).reduce((sum, item) => sum + row[item.key], 0);
+
+                                    return (
+                                        <rect key={source.key} x={x - barWidth - 2} y={y(below + row[source.key])} width={barWidth} height={Math.max(0, y(below) - y(below + row[source.key]))} rx={3} fill={source.color} className="animate-bar-grow" style={{ animationDelay: `${index * 90}ms` }}>
+                                            <title>{`${monthLabel(row.month)}: ${source.label} ${formatRupiah(row[source.key])}`}</title>
+                                        </rect>
+                                    );
+                                })}
                                 <rect x={x + 2} y={y(row.expenses)} width={barWidth} height={Math.max(0, top + plot - y(row.expenses))} rx={5} className="animate-bar-grow fill-rose-400" style={{ animationDelay: `${index * 90 + 60}ms` }}>
                                     <title>{`${monthLabel(row.month)}: pengeluaran ${formatRupiah(row.expenses)}`}</title>
                                 </rect>
@@ -195,10 +214,12 @@ export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> 
                         </text>
                     )}
                 </svg>
-                <div className="mt-2 flex justify-center gap-5 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-sm bg-indigo-500" /> Pendapatan
-                    </span>
+                <div className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
+                    {revenueSources.map((source) => (
+                        <span key={source.key} className="flex items-center gap-1.5">
+                            <span className="size-2.5 rounded-sm" style={{ background: source.color }} /> {source.label}
+                        </span>
+                    ))}
                     <span className="flex items-center gap-1.5">
                         <span className="size-2.5 rounded-sm bg-rose-400" /> Pengeluaran
                     </span>

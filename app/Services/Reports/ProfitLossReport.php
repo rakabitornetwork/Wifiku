@@ -11,28 +11,33 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Laporan laba rugi bulanan: pendapatan (tagihan lunas + voucher terjual) dikurangi pengeluaran OPEX.
+ * Laporan laba rugi bulanan: pendapatan (PPPoE, voucher, VPN, biaya akses mitra) dikurangi pengeluaran OPEX gabungan.
  * Pendapatan dicatat saat uang diterima (paid_at) dan voucher saat login pertama (terjual/terpakai).
  */
 class ProfitLossReport
 {
     /**
-     * @return array{month: string, revenue: array{billing: int, billing_by_method: array<string, int>, vouchers: int, total: int}, mitra_cash: int, expenses: array{total: int, by_category: list<array{name: string, type: string, amount: int}>}, net_profit: int, margin: float|null}
+     * @return array{month: string, revenue: array{pppoe: int, pppoe_by_method: array<string, int>, vouchers: int, vpn: int, mitra_fee: int, total: int}, mitra_cash: int, expenses: array{total: int, by_category: list<array{name: string, type: string, amount: int}>}, net_profit: int, margin: float|null}
      */
     public function forMonth(CarbonImmutable $month): array
     {
         $start = $month->startOfMonth();
         $end = $month->endOfMonth();
 
-        $byMethod = Payment::query()
-            ->where('status', PaymentStatus::Paid)
-            ->whereBetween('paid_at', [$start, $end])
-            ->whereNull('mitra_id')
-            ->selectRaw('method, sum(amount) as total')
-            ->groupBy('method')
-            ->pluck('total', 'method')
-            ->map(fn (mixed $total): int => (int) $total)
-            ->all();
+        // Sumber ditentukan dari invoicenya; join biasa agar pembayaran atas invoice yang sudah dihapus tetap terhitung.
+        $payments = Payment::query()
+            ->join('invoices', 'invoices.id', '=', 'payments.invoice_id')
+            ->where('payments.status', PaymentStatus::Paid)
+            ->whereBetween('payments.paid_at', [$start, $end])
+            ->whereNull('payments.mitra_id')
+            ->selectRaw("case when invoices.vpn_account_id is not null then 'vpn' when invoices.customer_id is not null then 'pppoe' else 'mitra_fee' end as source")
+            ->selectRaw('payments.method as method, sum(payments.amount) as total')
+            ->groupBy('source', 'payments.method')
+            ->toBase()
+            ->get();
+
+        $bySource = fn (string $source): int => (int) $payments->where('source', $source)->sum('total');
+        $pppoeByMethod = $payments->where('source', 'pppoe')->mapWithKeys(fn (object $row): array => [$row->method => (int) $row->total])->all();
 
         $mitraCash = (int) Payment::query()
             ->where('status', PaymentStatus::Paid)
@@ -40,7 +45,6 @@ class ProfitLossReport
             ->whereNotNull('mitra_id')
             ->sum('amount');
 
-        $billing = array_sum($byMethod);
         $vouchers = (int) Voucher::query()
             ->whereIn('status', [VoucherStatus::Active, VoucherStatus::Expired])
             ->whereBetween('first_login_at', [$start, $end])
@@ -57,11 +61,14 @@ class ProfitLossReport
             ->all();
 
         $expenseTotal = array_sum(array_column($categories, 'amount'));
-        $revenue = $billing + $vouchers;
+        $pppoe = $bySource('pppoe');
+        $vpn = $bySource('vpn');
+        $mitraFee = $bySource('mitra_fee');
+        $revenue = $pppoe + $vouchers + $vpn + $mitraFee;
 
         return [
             'month' => $start->format('Y-m'),
-            'revenue' => ['billing' => $billing, 'billing_by_method' => $byMethod, 'vouchers' => $vouchers, 'total' => $revenue],
+            'revenue' => ['pppoe' => $pppoe, 'pppoe_by_method' => $pppoeByMethod, 'vouchers' => $vouchers, 'vpn' => $vpn, 'mitra_fee' => $mitraFee, 'total' => $revenue],
             'mitra_cash' => $mitraCash,
             'expenses' => ['total' => $expenseTotal, 'by_category' => $categories],
             'net_profit' => $revenue - $expenseTotal,
@@ -72,7 +79,7 @@ class ProfitLossReport
     /**
      * Ringkasan beberapa bulan terakhir (terlama lebih dulu) untuk grafik tren.
      *
-     * @return list<array{month: string, revenue: int, expenses: int, net_profit: int}>
+     * @return list<array{month: string, pppoe: int, vouchers: int, vpn: int, mitra_fee: int, revenue: int, expenses: int, net_profit: int}>
      */
     public function trend(CarbonImmutable $upTo, int $months = 6): array
     {
@@ -80,7 +87,7 @@ class ProfitLossReport
 
         for ($i = $months - 1; $i >= 0; $i--) {
             $report = $this->forMonth($upTo->startOfMonth()->subMonthsNoOverflow($i));
-            $rows[] = ['month' => $report['month'], 'revenue' => $report['revenue']['total'], 'expenses' => $report['expenses']['total'], 'net_profit' => $report['net_profit']];
+            $rows[] = ['month' => $report['month'], 'pppoe' => $report['revenue']['pppoe'], 'vouchers' => $report['revenue']['vouchers'], 'vpn' => $report['revenue']['vpn'], 'mitra_fee' => $report['revenue']['mitra_fee'], 'revenue' => $report['revenue']['total'], 'expenses' => $report['expenses']['total'], 'net_profit' => $report['net_profit']];
         }
 
         return $rows;

@@ -62,7 +62,9 @@ class MitraReportTest extends TestCase
 
         $report = app(ProfitLossReport::class)->forMonth(CarbonImmutable::now());
 
-        $this->assertSame(150000, $report['revenue']['billing']);
+        $this->assertSame(100000, $report['revenue']['pppoe']);
+        $this->assertSame(50000, $report['revenue']['mitra_fee']);
+        $this->assertSame(150000, $report['revenue']['total']);
         $this->assertSame(150000, $report['mitra_cash']);
     }
 
@@ -77,7 +79,7 @@ class MitraReportTest extends TestCase
 
         $report = app(ProfitLossReport::class)->forMonth(CarbonImmutable::now());
 
-        $this->assertSame(0, $report['revenue']['billing']);
+        $this->assertSame(0, $report['revenue']['pppoe']);
         $this->assertSame(0, $report['mitra_cash']);
     }
 }

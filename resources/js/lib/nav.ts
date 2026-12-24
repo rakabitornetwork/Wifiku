@@ -59,7 +59,13 @@ export const navigation: NavGroup[] = [
             { label: 'Data Pelanggan', href: '/customers', icon: Users, match: '/customers', exclude: ['/customers/offline'], permission: 'customers.view' },
             { label: 'Pelanggan Terputus', href: '/customers/offline', icon: WifiOff, match: '/customers/offline', permission: 'customers.view' },
             { label: 'Paket Bandwidth', href: '/packages', icon: Package, match: '/packages', permission: 'packages.manage' },
+        ],
+    },
+    {
+        title: 'Hotspot',
+        items: [
             { label: 'Voucher Hotspot', href: '/hotspot/batches', icon: Wifi, match: '/hotspot', permission: 'vouchers.manage' },
+            { label: 'Penjualan Voucher', href: '/reports/voucher-sales', icon: ShoppingCart, match: '/reports/voucher-sales', permission: 'reports.view' },
         ],
     },
     {
@@ -76,7 +82,6 @@ export const navigation: NavGroup[] = [
         items: [
             { label: 'Tagihan & Invoice', href: '/invoices', icon: Receipt, match: '/invoices', permission: 'invoices.view' },
             { label: 'Laporan Pembayaran', href: '/reports/payments', icon: HandCoins, match: '/reports/payments', permission: 'reports.view' },
-            { label: 'Penjualan Voucher', href: '/reports/voucher-sales', icon: ShoppingCart, match: '/reports/voucher-sales', permission: 'reports.view' },
             { label: 'Pengeluaran (OPEX)', href: '/expenses', icon: Wallet, match: '/expenses', permission: 'expenses.manage' },
             { label: 'Laporan Laba Rugi', href: '/reports/profit-loss', icon: TrendingUp, match: '/reports/profit-loss', permission: 'reports.view' },
         ],

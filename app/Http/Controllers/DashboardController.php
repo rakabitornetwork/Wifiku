@@ -24,7 +24,9 @@ class DashboardController extends Controller
             ->groupBy('status')
             ->pluck('total', 'status');
 
+        // Hanya tagihan pelanggan PPPoE; tagihan VPN dan biaya akses mitra bukan bagian kartu ini.
         $unpaid = Invoice::query()
+            ->whereNotNull('customer_id')
             ->whereIn('status', [InvoiceStatus::Unpaid, InvoiceStatus::Partial])
             ->selectRaw('count(*) as total, coalesce(sum(total - amount_paid), 0) as outstanding')
             ->first();
@@ -39,6 +41,7 @@ class DashboardController extends Controller
                 'invoices_unpaid' => (int) $unpaid->total,
                 'outstanding' => (int) $unpaid->outstanding,
                 'vouchers_unused' => Voucher::where('status', VoucherStatus::Unused)->count(),
+                'vouchers_active' => Voucher::where('status', VoucherStatus::Active)->count(),
             ],
             'widgets' => $widgets->for($request->user()),
             'routers' => Router::query()->orderBy('name')->get(['id', 'name', 'host', 'status', 'last_checked_at']),

@@ -90,7 +90,7 @@ class DashboardWidgets
     /**
      * Pendapatan dan pengeluaran 6 bulan terakhir beserta perbandingan laba bulan ini dengan bulan lalu.
      *
-     * @return array{trend: list<array{month: string, revenue: int, expenses: int, net_profit: int}>, current: array{revenue: int, expenses: int, net_profit: int}, revenue_change: float|null}
+     * @return array{trend: list<array{month: string, pppoe: int, vouchers: int, vpn: int, mitra_fee: int, revenue: int, expenses: int, net_profit: int}>, current: array{pppoe: int, vouchers: int, vpn: int, mitra_fee: int, revenue: int, expenses: int, net_profit: int}, revenue_change: float|null}
      */
     private function finance(CarbonImmutable $now): array
     {
@@ -100,7 +100,7 @@ class DashboardWidgets
 
         return [
             'trend' => $trend,
-            'current' => ['revenue' => $current['revenue'], 'expenses' => $current['expenses'], 'net_profit' => $current['net_profit']],
+            'current' => ['pppoe' => $current['pppoe'], 'vouchers' => $current['vouchers'], 'vpn' => $current['vpn'], 'mitra_fee' => $current['mitra_fee'], 'revenue' => $current['revenue'], 'expenses' => $current['expenses'], 'net_profit' => $current['net_profit']],
             'revenue_change' => $previous !== null && $previous['revenue'] > 0 ? round(($current['revenue'] - $previous['revenue']) / $previous['revenue'] * 100, 1) : null,
         ];
     }

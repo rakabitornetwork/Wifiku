@@ -1,4 +1,5 @@
-import { AlertTriangle, Receipt, Router, Ticket, UserCheck, Users } from 'lucide-react';
+import { AlertTriangle, Receipt, Router, Ticket, TicketCheck, UserCheck, Users, Wifi } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { ActivityWidget, AttentionWidget, CollectionWidget, FinanceWidget, OverdueWidget, PppoeOfflineWidget, UsageRankingWidget, UpcomingWidget, VoucherTodayWidget, WeakSignalWidget, type Widgets } from '@/Components/dashboard/Widgets';
 import { PageHeader } from '@/Components/PageHeader';
@@ -18,6 +19,7 @@ type Props = {
         invoices_unpaid: number;
         outstanding: number;
         vouchers_unused: number;
+        vouchers_active: number;
     };
     widgets: Widgets;
     routers: { id: number; name: string; host: string; status: string; last_checked_at: string | null }[];
@@ -29,43 +31,54 @@ export default function Dashboard({ stats, widgets, routers }: Props) {
         <>
             <PageHeader title="Dashboard" description="Ringkasan operasional jaringan dan pelanggan." />
 
-            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-                <StatCard tone="blue" label="Total pelanggan" value={formatNumber(stats.customers_active + stats.customers_isolated + stats.customers_inactive)} hint={`${formatNumber(stats.customers_inactive)} nonaktif`} icon={<Users className="size-4" />} />
-                <StatCard tone="green" label="Pelanggan aktif" value={formatNumber(stats.customers_active)} hint="Layanan berjalan normal" icon={<UserCheck className="size-4" />} />
-                <StatCard tone="red" label="Pelanggan isolir" value={formatNumber(stats.customers_isolated)} hint="Menunggu pelunasan" icon={<AlertTriangle className="size-4" />} />
-                <StatCard tone="cyan" label="Router online" value={`${stats.routers_online}/${stats.routers_total}`} hint="Status koneksi API" icon={<Router className="size-4" />} />
-                <StatCard tone="amber" label="Tagihan tertunggak" value={formatRupiah(stats.outstanding)} hint={`${formatNumber(stats.invoices_unpaid)} invoice`} icon={<Receipt className="size-4" />} />
-                <StatCard tone="violet" label="Voucher belum dipakai" value={formatNumber(stats.vouchers_unused)} hint="Stok voucher hotspot" icon={<Ticket className="size-4" />} />
-            </div>
-
-            {(widgets.finance || widgets.collection) && (
-                <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {(widgets.finance || widgets.attention) && (
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                     {widgets.finance && <FinanceWidget data={widgets.finance} />}
-                    {widgets.collection && <CollectionWidget data={widgets.collection} />}
-                </div>
-            )}
-
-            {(widgets.pppoe_offline || widgets.upcoming || widgets.voucher_today) && (
-                <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-                    {widgets.pppoe_offline && <PppoeOfflineWidget data={widgets.pppoe_offline} />}
-                    {widgets.upcoming && <UpcomingWidget data={widgets.upcoming} />}
-                    {widgets.voucher_today && <VoucherTodayWidget data={widgets.voucher_today} />}
-                </div>
-            )}
-
-            {widgets.usage_ranking && (
-                <div className="mt-4">
-                    <UsageRankingWidget data={widgets.usage_ranking} />
-                </div>
-            )}
-
-            {(widgets.overdue || widgets.weak_signal || widgets.attention) && (
-                <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-                    {widgets.overdue && <OverdueWidget data={widgets.overdue} />}
-                    {widgets.weak_signal && <WeakSignalWidget data={widgets.weak_signal} />}
                     {widgets.attention && <AttentionWidget items={widgets.attention} />}
                 </div>
             )}
+
+            <Section title="PPPoE" icon={<Wifi className="size-4" />}>
+                <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+                    <StatCard tone="blue" label="Total pelanggan" value={formatNumber(stats.customers_active + stats.customers_isolated + stats.customers_inactive)} hint={`${formatNumber(stats.customers_inactive)} nonaktif`} icon={<Users className="size-4" />} />
+                    <StatCard tone="green" label="Pelanggan aktif" value={formatNumber(stats.customers_active)} hint="Layanan berjalan normal" icon={<UserCheck className="size-4" />} />
+                    <StatCard tone="red" label="Pelanggan isolir" value={formatNumber(stats.customers_isolated)} hint="Menunggu pelunasan" icon={<AlertTriangle className="size-4" />} />
+                    <StatCard tone="amber" label="Tagihan tertunggak" value={formatRupiah(stats.outstanding)} hint={`${formatNumber(stats.invoices_unpaid)} invoice`} icon={<Receipt className="size-4" />} />
+                </div>
+
+                {/* flex-wrap: baris terakhir melebar sendiri, sehingga tidak ada kolom kosong bila widget disembunyikan permission. */}
+                <div className="mt-4 flex flex-wrap gap-4 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:basis-full md:[&>*]:basis-80">
+                    {widgets.collection && <CollectionWidget data={widgets.collection} />}
+                    {widgets.upcoming && <UpcomingWidget data={widgets.upcoming} />}
+                    {widgets.overdue && <OverdueWidget data={widgets.overdue} />}
+                    {widgets.pppoe_offline && <PppoeOfflineWidget data={widgets.pppoe_offline} />}
+                    {widgets.weak_signal && <WeakSignalWidget data={widgets.weak_signal} />}
+                </div>
+
+                {widgets.usage_ranking && (
+                    <div className="mt-4">
+                        <UsageRankingWidget data={widgets.usage_ranking} />
+                    </div>
+                )}
+            </Section>
+
+            <Section title="Voucher Hotspot" icon={<Ticket className="size-4" />}>
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                    <div className={widgets.voucher_today ? 'grid content-start gap-4' : 'grid gap-4 sm:grid-cols-2 lg:col-span-3'}>
+                        <StatCard tone="violet" label="Voucher belum dipakai" value={formatNumber(stats.vouchers_unused)} hint="Stok voucher hotspot" icon={<Ticket className="size-4" />} />
+                        <StatCard tone="green" label="Voucher aktif" value={formatNumber(stats.vouchers_active)} hint="Sedang dalam masa berlaku" icon={<TicketCheck className="size-4" />} />
+                    </div>
+                    {widgets.voucher_today && (
+                        <div className="grid min-w-0 lg:col-span-2">
+                            <VoucherTodayWidget data={widgets.voucher_today} />
+                        </div>
+                    )}
+                </div>
+            </Section>
+
+            <div className="mt-8 mb-3">
+                <StatCard tone="cyan" label="Router online" value={`${stats.routers_online}/${stats.routers_total}`} hint="Status koneksi API" icon={<Router className="size-4" />} />
+            </div>
 
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <Card className={widgets.activity ? 'lg:col-span-2' : 'lg:col-span-3'}>
@@ -102,5 +115,18 @@ export default function Dashboard({ stats, widgets, routers }: Props) {
                 {widgets.activity && <ActivityWidget items={widgets.activity} />}
             </div>
         </>
+    );
+}
+
+function Section({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
+    return (
+        <section className="mt-8">
+            <h2 className="mb-3 flex items-center gap-2 text-base font-semibold tracking-tight">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">{icon}</span>
+                {title}
+                <span className="h-px flex-1 bg-border" />
+            </h2>
+            {children}
+        </section>
     );
 }

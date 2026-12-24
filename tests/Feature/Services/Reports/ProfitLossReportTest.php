@@ -8,8 +8,11 @@ use App\Enums\PaymentStatus;
 use App\Enums\VoucherStatus;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\User;
 use App\Models\Voucher;
+use App\Models\VpnAccount;
 use App\Services\Reports\ProfitLossReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,7 +32,7 @@ class ProfitLossReportTest extends TestCase
         return Payment::factory()->create(['method' => $method, 'amount' => $amount, 'status' => $status, 'paid_at' => $paidAt]);
     }
 
-    public function test_net_profit_is_billing_plus_vouchers_minus_expenses(): void
+    public function test_net_profit_is_pppoe_plus_vouchers_minus_expenses(): void
     {
         $this->payment('2026-11-05 10:00', 300000);
         $this->payment('2026-11-20 10:00', 200000, PaymentMethod::Gateway);
@@ -38,13 +41,29 @@ class ProfitLossReportTest extends TestCase
 
         $report = $this->report();
 
-        $this->assertSame(500000, $report['revenue']['billing']);
-        $this->assertSame(['cash' => 300000, 'gateway' => 200000], $report['revenue']['billing_by_method']);
+        $this->assertSame(500000, $report['revenue']['pppoe']);
+        $this->assertSame(['cash' => 300000, 'gateway' => 200000], $report['revenue']['pppoe_by_method']);
         $this->assertSame(5000, $report['revenue']['vouchers']);
         $this->assertSame(505000, $report['revenue']['total']);
         $this->assertSame(150000, $report['expenses']['total']);
         $this->assertSame(355000, $report['net_profit']);
         $this->assertSame(70.3, $report['margin']);
+    }
+
+    public function test_vpn_and_mitra_fee_payments_are_not_counted_as_pppoe(): void
+    {
+        $vpn = Invoice::factory()->create(['customer_id' => null, 'vpn_account_id' => VpnAccount::factory()]);
+        $fee = Invoice::factory()->create(['customer_id' => null, 'mitra_id' => User::factory()]);
+        $this->payment('2026-11-05 10:00', 100000);
+        Payment::factory()->create(['invoice_id' => $vpn->id, 'customer_id' => null, 'status' => PaymentStatus::Paid, 'amount' => 30000, 'paid_at' => '2026-11-06 10:00']);
+        Payment::factory()->create(['invoice_id' => $fee->id, 'customer_id' => null, 'status' => PaymentStatus::Paid, 'amount' => 20000, 'paid_at' => '2026-11-07 10:00']);
+
+        $revenue = $this->report()['revenue'];
+
+        $this->assertSame(100000, $revenue['pppoe']);
+        $this->assertSame(30000, $revenue['vpn']);
+        $this->assertSame(20000, $revenue['mitra_fee']);
+        $this->assertSame(150000, $revenue['total']);
     }
 
     public function test_only_paid_payments_inside_the_month_count_including_boundaries(): void
@@ -56,7 +75,7 @@ class ProfitLossReportTest extends TestCase
         $this->payment('2026-11-10 10:00', 999999, status: PaymentStatus::Pending);
         $this->payment('2026-11-10 10:00', 999999, status: PaymentStatus::Failed);
 
-        $this->assertSame(200000, $this->report()['revenue']['billing']);
+        $this->assertSame(200000, $this->report()['revenue']['pppoe']);
     }
 
     public function test_unused_and_disabled_vouchers_are_not_sales(): void

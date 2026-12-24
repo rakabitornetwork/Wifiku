@@ -24,6 +24,7 @@ function readCollapsed(): boolean {
 const activeIconTone: Record<string, string> = {
     Main: 'text-blue-600 dark:text-blue-300',
     Pelanggan: 'text-emerald-600 dark:text-emerald-300',
+    Hotspot: 'text-violet-600 dark:text-violet-300',
     Network: 'text-cyan-600 dark:text-cyan-300',
     'Keuangan & Billing': 'text-amber-600 dark:text-amber-300',
     'Landing Page': 'text-pink-600 dark:text-pink-300',

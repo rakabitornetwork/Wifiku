@@ -6,7 +6,7 @@ import { formatRupiah } from '@/lib/utils';
 
 type Report = {
     month: string;
-    revenue: { billing: number; billing_by_method: Record<string, number>; vouchers: number; total: number };
+    revenue: { pppoe: number; pppoe_by_method: Record<string, number>; vouchers: number; vpn: number; mitra_fee: number; total: number };
     mitra_cash: number;
     expenses: { total: number; by_category: { name: string; type: string; amount: number }[] };
     net_profit: number;
@@ -122,10 +122,12 @@ export default function PrintProfitLoss({ report, trend, company, printedBy }: {
                         <SectionTitle>Pendapatan</SectionTitle>
                         <table className="w-full border-collapse border-t border-slate-200">
                             <tbody>
-                                {Object.entries(report.revenue.billing_by_method).map(([method, amount]) => (
-                                    <Row key={method} label={`Tagihan internet — ${methodLabels[method] ?? method}`} value={formatRupiah(amount)} />
+                                {Object.entries(report.revenue.pppoe_by_method).map(([method, amount]) => (
+                                    <Row key={method} label={`PPPoE — ${methodLabels[method] ?? method}`} value={formatRupiah(amount)} />
                                 ))}
                                 <Row label="Penjualan voucher hotspot" value={formatRupiah(report.revenue.vouchers)} />
+                                {report.revenue.vpn > 0 && <Row label="VPN Tunnel" value={formatRupiah(report.revenue.vpn)} />}
+                                {report.revenue.mitra_fee > 0 && <Row label="Biaya akses mitra" value={formatRupiah(report.revenue.mitra_fee)} />}
                                 <Row strong label="Total pendapatan" value={formatRupiah(report.revenue.total)} />
                             </tbody>
                         </table>
