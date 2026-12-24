@@ -117,14 +117,14 @@ export function ImportPppModal({ router, onClose }: Props) {
 
                                         return (
                                             <tr key={profile.name}>
-                                                <Td className="align-top">
+                                                <Td className="align-top whitespace-normal wrap-anywhere">
                                                     <span className="num font-medium">{profile.name}</span>
-                                                    {profile.rate_limit && <span className="num ml-2 text-xs text-muted-foreground">{profile.rate_limit}</span>}
+                                                    {profile.rate_limit && <span className="num block text-xs text-muted-foreground">{profile.rate_limit}</span>}
                                                     {profile.is_isolir && <Badge tone="amber">Profile isolir</Badge>}
                                                 </Td>
                                                 <Td className="num align-top">{profile.count}</Td>
-                                                <Td className="space-y-2 whitespace-normal">
-                                                    <Select value={mapping.package} onChange={(event) => setMapping(profile.name, { package: event.target.value })} aria-label={`Paket untuk ${profile.name}`}>
+                                                <Td className="w-1/2 space-y-2 whitespace-normal">
+                                                    <Select className="min-w-56" value={mapping.package} onChange={(event) => setMapping(profile.name, { package: event.target.value })} aria-label={`Paket untuk ${profile.name}`}>
                                                         <option value="">Lewati profile ini</option>
                                                         {!profile.is_isolir && <option value="new">+ Buat paket baru “{profile.name}”</option>}
                                                         {preview.packages.map((item) => (
