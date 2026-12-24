@@ -259,7 +259,7 @@ export default function InvoicesIndex({
             items.push({ label: "Cetak invoice", icon: Printer, tone: "sky", onSelect: () => openTab(`/invoices/${invoice.id}/print`) });
         }
 
-        if (canCollect && invoice.customer && (invoice.status === "unpaid" || invoice.status === "partial")) {
+        if (canCollect && invoice.customer && payable) {
             items.push({ label: "Kirim tagihan (WhatsApp)", icon: MessageCircle, tone: "emerald", onSelect: () => setMessaging(invoice) });
         }
 
