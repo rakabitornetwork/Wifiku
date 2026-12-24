@@ -199,7 +199,7 @@ class MessageLogAndTemplatesTest extends TestCase
 
         $this->actingAs($this->owner())->get('/settings/bot-replies')->assertInertia(fn (Assert $page) => $page
             ->component('Settings/BotReplies')
-            ->has('botSteps', 11)
+            ->has('botSteps', 13)
             ->where('botSteps.1.trigger', 'menu')
             ->where('botSteps.1.replies.0.text', fn ($text) => str_contains($text, 'Halo Budi!') && str_contains($text, '1️⃣ 🧾 Tagihan'))
             ->where('botSteps.2.replies.0.text', fn ($text) => str_contains($text, 'Tunggakan: Rp 300.000 (2 invoice)'))

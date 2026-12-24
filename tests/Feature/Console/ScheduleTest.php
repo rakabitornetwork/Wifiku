@@ -30,6 +30,7 @@ class ScheduleTest extends TestCase
             'expire-vpn-accounts' => '20 0 * * *',
             'delete-lapsed-vpn-accounts' => '30 0 * * *',
             'vpn-weekly-reminder' => '30 8 * * 1',
+            'prune-failed-jobs' => '30 3 * * *',
         ], $events->all());
     }
 }
