@@ -47,6 +47,18 @@ class TopologyControllerTest extends TestCase
         );
     }
 
+    public function test_map_pins_carry_online_state_only_while_router_is_reachable(): void
+    {
+        $reachable = Customer::factory()->create(['latitude' => -7.25, 'longitude' => 112.75, 'pppoe_online' => false]);
+        $unreachable = Customer::factory()->create(['latitude' => -7.3, 'longitude' => 112.8, 'pppoe_online' => true]);
+        $reachable->router->update(['status' => RouterStatus::Online]);
+        $unreachable->router->update(['status' => RouterStatus::Offline]);
+
+        $this->actingAs($this->admin())->get('/topology')->assertInertia(
+            fn (Assert $page) => $page->where('customers.0.online', false)->where('customers.1.online', null)->missing('customers.0.router'),
+        );
+    }
+
     public function test_customer_popup_summary_includes_outstanding_bills_and_ont(): void
     {
         $customer = Customer::factory()->create(['whatsapp' => '081234567890', 'pppoe_online' => true]);

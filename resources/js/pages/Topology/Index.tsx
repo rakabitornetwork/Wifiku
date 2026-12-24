@@ -5,7 +5,7 @@ import { type FormEvent, useMemo, useState } from 'react';
 
 import { ConfirmDelete } from '@/Components/ConfirmDelete';
 import { CustomerPicker, type CustomerOption } from '@/Components/CustomerPicker';
-import { type MapCustomer, type MapOdp, MapView } from '@/Components/MapView';
+import { customerColors, type MapCustomer, type MapOdp, MapView } from '@/Components/MapView';
 import { PageHeader } from '@/Components/PageHeader';
 import { Badge } from '@/Components/ui/Badge';
 import { Button, buttonClass } from '@/Components/ui/Button';
@@ -166,8 +166,10 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
                         <Legend color="#10b981" label="ODP normal" square />
                         <Legend color="#f59e0b" label="ODP penuh" square />
                         <Legend color="#ef4444" label="Gangguan" square />
-                        <Legend color="#6366f1" label="Pelanggan aktif" />
-                        <Legend color="#ef4444" label="Terisolir" />
+                        <Legend color={customerColors.online} label="Pelanggan online" />
+                        <Legend color={customerColors.offline} label="Offline" />
+                        <Legend color={customerColors.unknown} label="Tidak diketahui" />
+                        <Legend color={customerColors.isolated} label="Terisolir" />
                     </div>
                 </div>
                 {picking && (

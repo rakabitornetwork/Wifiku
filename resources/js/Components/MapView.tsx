@@ -15,7 +15,7 @@ export type MapOdp = {
     open_outages_count: number;
 };
 
-export type MapCustomer = { id: number; customer_code: string; name: string; latitude: string; longitude: string; status: string; odp_id: number | null; cable_path: [number, number][] | null };
+export type MapCustomer = { id: number; customer_code: string; name: string; latitude: string; longitude: string; status: string; online: boolean | null; odp_id: number | null; cable_path: [number, number][] | null };
 
 type Props = {
     odps: MapOdp[];
@@ -101,7 +101,20 @@ function odpColor(odp: MapOdp): string {
     return odp.customers_count >= odp.total_ports ? '#f59e0b' : '#10b981';
 }
 
-const statusColor: Record<string, string> = { active: '#6366f1', isolated: '#ef4444', inactive: '#94a3b8' };
+/** Warna titik dan garis kabel pelanggan; Terisolir didahulukan daripada status koneksi. */
+export const customerColors = { online: '#0ea5e9', offline: '#111827', unknown: '#94a3b8', isolated: '#ef4444' };
+
+function customerColor(customer: MapCustomer): string {
+    if (customer.status === 'isolated') {
+        return customerColors.isolated;
+    }
+
+    if (customer.online === null) {
+        return customerColors.unknown;
+    }
+
+    return customer.online ? customerColors.online : customerColors.offline;
+}
 
 export function MapView({ odps, customers, showCustomers, showLines, pickMode, onPick, editLines = false, selectedCustomerId = null, onSelectCustomer, onCableChange, onCustomerMove, onOdpMove, onPlaceCustomer }: Props) {
     const container = useRef<HTMLDivElement>(null);
@@ -312,7 +325,7 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
             for (const customer of customers) {
                 const position: L.LatLngTuple = [Number(customer.latitude), Number(customer.longitude)];
                 points.push(position);
-                const color = statusColor[customer.status] ?? '#6366f1';
+                const color = customerColor(customer);
 
                 const customerMarker = L.marker(position, { icon: customerIcon(color), keyboard: false, draggable: editRef.current.editLines, zIndexOffset: 500 })
                     .bindPopup(popup(customer.name, [customer.customer_code, 'Memuat...']), { minWidth: 230, maxWidth: 280 })
