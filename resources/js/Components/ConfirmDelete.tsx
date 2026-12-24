@@ -7,8 +7,22 @@ import { Modal } from '@/Components/ui/Modal';
 
 type Props = { url: string; title: string; description: string };
 
-export function ConfirmDelete({ url, title, description }: Props) {
+/** Tombol hapus beserta dialog konfirmasinya. */
+export function ConfirmDelete(props: Props) {
     const [open, setOpen] = useState(false);
+
+    return (
+        <>
+            <Button variant="remove" size="icon" onClick={() => setOpen(true)} aria-label="Hapus">
+                <Trash2 className="size-4" />
+            </Button>
+            <ConfirmDeleteModal {...props} open={open} onClose={() => setOpen(false)} />
+        </>
+    );
+}
+
+/** Dialog konfirmasi saja, untuk pemicu di luar tombol (mis. item pada menu aksi). */
+export function ConfirmDeleteModal({ url, title, description, open, onClose }: Props & { open: boolean; onClose: () => void }) {
     const [processing, setProcessing] = useState(false);
 
     const submit = () =>
@@ -17,32 +31,27 @@ export function ConfirmDelete({ url, title, description }: Props) {
             onStart: () => setProcessing(true),
             onFinish: () => {
                 setProcessing(false);
-                setOpen(false);
+                onClose();
             },
         });
 
     return (
-        <>
-            <Button variant="remove" size="icon" onClick={() => setOpen(true)} aria-label="Hapus">
-                <Trash2 className="size-4" />
-            </Button>
-            <Modal
-                open={open}
-                title={title}
-                onClose={() => setOpen(false)}
-                footer={
-                    <>
-                        <Button variant="close" onClick={() => setOpen(false)}>
-                            Batal
-                        </Button>
-                        <Button variant="danger" onClick={submit} disabled={processing}>
-                            {processing ? 'Menghapus...' : 'Hapus'}
-                        </Button>
-                    </>
-                }
-            >
-                <p className="text-sm text-muted-foreground">{description}</p>
-            </Modal>
-        </>
+        <Modal
+            open={open}
+            title={title}
+            onClose={onClose}
+            footer={
+                <>
+                    <Button variant="close" onClick={onClose}>
+                        Batal
+                    </Button>
+                    <Button variant="danger" onClick={submit} disabled={processing}>
+                        {processing ? 'Menghapus...' : 'Hapus'}
+                    </Button>
+                </>
+            }
+        >
+            <p className="text-sm text-muted-foreground">{description}</p>
+        </Modal>
     );
 }

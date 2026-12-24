@@ -2,13 +2,14 @@ import { Link, router } from '@inertiajs/react';
 import { Activity, ArrowDown, ArrowUp, CalendarClock, FilePlus2, MessageCircle, Pencil, Plus, Trash2, UserCog } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { ConfirmDelete } from '@/Components/ConfirmDelete';
+import { ConfirmDeleteModal } from '@/Components/ConfirmDelete';
 import { PageHeader } from '@/Components/PageHeader';
 import { RouterTrafficModal } from '@/Components/RouterTrafficModal';
 import { ManualInvoiceModal } from '@/Components/ManualInvoiceModal';
 import { ManualWhatsappModal } from '@/Components/ManualWhatsappModal';
 import { PaymentExtensionModal } from '@/Components/PaymentExtensionModal';
 import { SearchInput } from '@/Components/SearchInput';
+import { type ActionItem, ActionMenu } from '@/Components/ui/ActionMenu';
 import { Badge, StatusBadge } from '@/Components/ui/Badge';
 import { Button, buttonClass } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
@@ -119,6 +120,35 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
     const [extending, setExtending] = useState<{ id: number; name: string } | null>(null);
     const [invoicing, setInvoicing] = useState<{ id: number; name: string } | null>(null);
     const [messaging, setMessaging] = useState<{ id: number; name: string } | null>(null);
+    const [removing, setRemoving] = useState<{ id: number; name: string } | null>(null);
+    // Nama terakhir disimpan agar judul dialog tidak kosong selama animasi tutup.
+    const [removeOpen, setRemoveOpen] = useState(false);
+
+    const rowActions = (customer: CustomerRow): ActionItem[] => {
+        const target = { id: customer.id, name: customer.name };
+        const serviced = customer.status !== 'inactive';
+        const billable = serviced && can('payments.collect');
+
+        return [
+            ...(serviced ? [{ label: 'Live trafik', icon: Activity, tone: 'sky' as const, onSelect: () => setLive({ ...target, usage: customer.usage }) }] : []),
+            ...(billable
+                ? [
+                      { label: 'Kirim WhatsApp', icon: MessageCircle, tone: 'emerald' as const, onSelect: () => setMessaging(target) },
+                      { label: 'Buat tagihan', icon: FilePlus2, tone: 'violet' as const, onSelect: () => setInvoicing(target) },
+                      { label: 'Janji Bayar', icon: CalendarClock, tone: 'amber' as const, onSelect: () => setExtending(target) },
+                  ]
+                : []),
+            {
+                label: 'Hapus pelanggan',
+                icon: Trash2,
+                tone: 'rose' as const,
+                onSelect: () => {
+                    setRemoving(target);
+                    setRemoveOpen(true);
+                },
+            },
+        ];
+    };
 
     return (
         <>
@@ -262,35 +292,11 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
                                             )}
                                         </Td>
                                         <Td>
-                                            <div className="flex justify-end gap-1">
-                                                {customer.status !== 'inactive' && (
-                                                    <Button variant="secondary" size="icon" onClick={() => setLive({ id: customer.id, name: customer.name, usage: customer.usage })} aria-label="Live trafik" title="Live trafik pelanggan">
-                                                        <Activity className="size-4" />
-                                                    </Button>
-                                                )}
-                                                {can('payments.collect') && customer.status !== 'inactive' && (
-                                                    <Button variant="success" size="icon" onClick={() => setMessaging({ id: customer.id, name: customer.name })} aria-label="Kirim WhatsApp" title="Kirim WhatsApp manual">
-                                                        <MessageCircle className="size-4" />
-                                                    </Button>
-                                                )}
-                                                {can('payments.collect') && customer.status !== 'inactive' && (
-                                                    <Button variant="secondary" size="icon" onClick={() => setInvoicing({ id: customer.id, name: customer.name })} aria-label="Buat tagihan" title="Buat tagihan manual (periode dan jatuh tempo pilihan)">
-                                                        <FilePlus2 className="size-4" />
-                                                    </Button>
-                                                )}
-                                                {can('payments.collect') && customer.status !== 'inactive' && (
-                                                    <Button variant="warning" size="icon" onClick={() => setExtending({ id: customer.id, name: customer.name })} aria-label="Perpanjangan pembayaran" title="Perpanjangan pembayaran (Janji Bayar)">
-                                                        <CalendarClock className="size-4" />
-                                                    </Button>
-                                                )}
-                                                <Link href={`/customers/${customer.id}/edit`} className={buttonClass('edit', 'icon')} aria-label="Ubah">
-                                                    <Pencil className="size-4" />
+                                            <div className="flex justify-end gap-1.5">
+                                                <Link href={`/customers/${customer.id}/edit`} className={buttonClass('edit', 'sm')}>
+                                                    <Pencil className="size-3.5" /> Ubah
                                                 </Link>
-                                                <ConfirmDelete
-                                                    url={`/customers/${customer.id}`}
-                                                    title={`Hapus ${customer.name}?`}
-                                                    description="Pelanggan dipindahkan ke arsip dan secret PPPoE-nya dihapus dari router (sesi aktif diputus). Riwayat tagihan dan pembayaran tetap tersimpan."
-                                                />
+                                                <ActionMenu title={customer.name} items={rowActions(customer)} />
                                             </div>
                                         </Td>
                                     </tr>
@@ -302,6 +308,13 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
                 <Pagination meta={customers} />
             </Card>
 
+            <ConfirmDeleteModal
+                open={removeOpen}
+                onClose={() => setRemoveOpen(false)}
+                url={`/customers/${removing?.id}`}
+                title={`Hapus ${removing?.name}?`}
+                description="Pelanggan dipindahkan ke arsip dan secret PPPoE-nya dihapus dari router (sesi aktif diputus). Riwayat tagihan dan pembayaran tetap tersimpan."
+            />
             <PaymentExtensionModal customer={extending} onClose={() => setExtending(null)} />
             <ManualInvoiceModal customer={invoicing} onClose={() => setInvoicing(null)} />
             <ManualWhatsappModal customer={messaging} onClose={() => setMessaging(null)} />
