@@ -298,6 +298,7 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
     });
 
     Route::get('/topology', [TopologyController::class, 'index'])->name('topology.index')->middleware('can:topology.view');
+    Route::get('/topology/customers/{customer}/summary', [TopologyController::class, 'customerSummary'])->name('topology.customer-summary')->middleware(['can:topology.view', 'can:customers.view']);
     Route::put('/topology/customers/{customer}/cable-route', [TopologyController::class, 'updateCableRoute'])->name('topology.cable-route')->middleware('can:topology.manage');
     Route::put('/topology/customers/{customer}/location', [TopologyController::class, 'updateCustomerLocation'])->name('topology.customer-location')->middleware('can:topology.manage');
     Route::put('/topology/odps/{odp}/location', [TopologyController::class, 'updateOdpLocation'])->name('topology.odp-location')->middleware('can:topology.manage');

@@ -2,9 +2,14 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Enums\AssetType;
 use App\Enums\CustomerStatus;
+use App\Enums\InvoiceStatus;
 use App\Enums\OutageStatus;
+use App\Enums\RouterStatus;
+use App\Models\Asset;
 use App\Models\Customer;
+use App\Models\Invoice;
 use App\Models\Odp;
 use App\Models\Outage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,6 +45,35 @@ class TopologyControllerTest extends TestCase
         $this->actingAs($this->admin())->get('/topology')->assertInertia(
             fn (Assert $page) => $page->has('customers', 2)->where('customers.0.odp_id', $odp->id)->missing('customers.0.whatsapp')->missing('customers.0.address'),
         );
+    }
+
+    public function test_customer_popup_summary_includes_outstanding_bills_and_ont(): void
+    {
+        $customer = Customer::factory()->create(['whatsapp' => '081234567890', 'pppoe_online' => true]);
+        $customer->router->update(['status' => RouterStatus::Online]);
+        Asset::factory()->create(['customer_id' => $customer->id, 'type' => AssetType::Ont, 'serial_number' => 'ZTEG123', 'last_rx_power' => -21.5]);
+        Invoice::factory()->for($customer)->create(['status' => InvoiceStatus::Unpaid, 'period_start' => '2026-12-01', 'total' => 150000, 'amount_paid' => 0, 'due_date' => '2026-12-10']);
+        Invoice::factory()->for($customer)->create(['status' => InvoiceStatus::Partial, 'period_start' => '2026-11-01', 'total' => 150000, 'amount_paid' => 50000, 'due_date' => '2026-11-10']);
+        Invoice::factory()->for($customer)->create(['status' => InvoiceStatus::Paid, 'period_start' => '2026-10-01', 'total' => 150000, 'amount_paid' => 150000]);
+
+        $this->actingAs($this->admin())->getJson("/topology/customers/{$customer->id}/summary")
+            ->assertOk()
+            ->assertJsonPath('online', true)
+            ->assertJsonPath('whatsapp', '081234567890')
+            ->assertJsonPath('ont.serial_number', 'ZTEG123')
+            ->assertJsonPath('billing', ['outstanding' => 250000, 'count' => 2, 'oldest_due_date' => '2026-11-10'])
+            ->assertJsonMissingPath('pppoe_password');
+    }
+
+    public function test_customer_popup_hides_bills_from_technician_and_online_state_when_router_is_down(): void
+    {
+        $customer = Customer::factory()->create(['pppoe_online' => true]);
+        $customer->router->update(['status' => RouterStatus::Offline]);
+
+        $this->actingAs($this->userWithRole('Teknisi'))->getJson("/topology/customers/{$customer->id}/summary")
+            ->assertOk()
+            ->assertJsonPath('billing', null)
+            ->assertJsonPath('online', null);
     }
 
     public function test_moves_customer_location_from_the_map(): void

@@ -2,6 +2,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 
+import { loadCustomerPopup } from '@/Components/customerPopup';
+
 export type MapOdp = {
     id: number;
     name: string;
@@ -313,11 +315,12 @@ export function MapView({ odps, customers, showCustomers, showLines, pickMode, o
                 const color = statusColor[customer.status] ?? '#6366f1';
 
                 const customerMarker = L.marker(position, { icon: customerIcon(color), keyboard: false, draggable: editRef.current.editLines, zIndexOffset: 500 })
-                    .bindPopup(popup(customer.name, [customer.customer_code, customer.status === 'isolated' ? 'Terisolir' : 'Aktif']))
+                    .bindPopup(popup(customer.name, [customer.customer_code, 'Memuat...']), { minWidth: 230, maxWidth: 280 })
                     .addTo(group);
                 customerMarkers.current.set(customer.id, customerMarker);
-                customerMarker.on('popupopen', () => {
+                customerMarker.on('popupopen', (event) => {
                     popupCustomerId.current = customer.id;
+                    void loadCustomerPopup(customer, event.popup);
                     syncDistanceLabels();
                 });
                 customerMarker.on('popupclose', () => {

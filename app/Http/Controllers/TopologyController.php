@@ -2,15 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AssetType;
 use App\Enums\CustomerStatus;
+use App\Enums\InvoiceStatus;
 use App\Enums\OutageStatus;
+use App\Enums\RouterStatus;
 use App\Http\Requests\UpdateCableRouteRequest;
 use App\Http\Requests\UpdateCustomerLocationRequest;
 use App\Http\Requests\UpdateOdpLocationRequest;
 use App\Models\Customer;
+use App\Models\Invoice;
 use App\Models\Odp;
 use App\Models\Router;
+use App\Support\Permissions;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -32,6 +39,62 @@ class TopologyController extends Controller
                 ->get(['id', 'customer_code', 'name', 'latitude', 'longitude', 'status', 'odp_id', 'cable_path']),
             'routers' => Router::orderBy('name')->get(['id', 'name']),
         ]);
+    }
+
+    /**
+     * Ringkasan pelanggan untuk popup peta; diambil saat pin diklik agar data online dan tagihan selalu terbaru.
+     * Tagihan hanya dikirim kepada pengguna yang boleh melihat invoice.
+     */
+    public function customerSummary(Request $request, Customer $customer): JsonResponse
+    {
+        $customer->load([
+            'package:id,name,price',
+            'odp:id,code',
+            'router:id,name,status',
+            'mitra:id,name',
+            'assets' => fn ($query) => $query->where('type', AssetType::Ont)->latest('id'),
+        ]);
+        $ont = $customer->assets->first();
+        $routerReachable = $customer->router?->status !== RouterStatus::Offline;
+
+        return response()->json([
+            'customer_code' => $customer->customer_code,
+            'name' => $customer->name,
+            'status' => $customer->status->value,
+            'online' => $routerReachable ? $customer->pppoe_online : null,
+            'online_changed_at' => $routerReachable ? $customer->pppoe_changed_at?->toIso8601String() : null,
+            'pppoe_username' => $customer->pppoe_username,
+            'pppoe_address' => $routerReachable ? $customer->pppoe_address : null,
+            'whatsapp' => $customer->whatsapp,
+            'address' => collect([$customer->address, $customer->village])->filter()->implode(', '),
+            'package' => $customer->package?->only(['name', 'price']),
+            'router' => $customer->router?->name,
+            'odp' => $customer->odp?->code,
+            'odp_port' => $customer->odp_port,
+            'ont' => $ont === null ? null : [
+                'serial_number' => $ont->serial_number,
+                'rx_power' => $ont->last_rx_power === null ? null : (float) $ont->last_rx_power,
+            ],
+            'mitra' => $customer->mitra?->name,
+            'promise_to_pay_until' => $customer->promise_to_pay_until?->isBefore(today()) === false ? $customer->promise_to_pay_until->toDateString() : null,
+            'billing' => $request->user()->can(Permissions::INVOICES_VIEW) ? $this->outstandingSummary($customer) : null,
+        ]);
+    }
+
+    /**
+     * @return array{outstanding: int, count: int, oldest_due_date: string|null}
+     */
+    private function outstandingSummary(Customer $customer): array
+    {
+        $invoices = $customer->invoices()
+            ->whereIn('status', [InvoiceStatus::Unpaid, InvoiceStatus::Partial])
+            ->get(['id', 'total', 'amount_paid', 'due_date']);
+
+        return [
+            'outstanding' => (int) $invoices->sum(fn (Invoice $invoice): int => max(0, $invoice->total - $invoice->amount_paid)),
+            'count' => $invoices->count(),
+            'oldest_due_date' => $invoices->min('due_date')?->toDateString(),
+        ];
     }
 
     /**
