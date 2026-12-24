@@ -1,5 +1,12 @@
 import { router } from '@inertiajs/react';
 import type L from 'leaflet';
+import {
+    Activity, Cable, CalendarClock, CircleCheck, CircleHelp, Clock, Handshake, HardDrive, KeyRound, Lock, type LucideIcon,
+    MapPin, MessageCircle, Package, ReceiptText, Server, UserRound, Users, Wifi, WifiOff,
+} from 'lucide-react';
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 
 import { formatDate, formatDateTime, formatRupiah } from '@/lib/utils';
 
@@ -38,8 +45,27 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text: string, st
     return node;
 }
 
-function badge(text: string, color: string): HTMLElement {
-    return element('span', text, `display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;color:#fff;background:${color}`);
+/** Popup dibuat dari node DOM, jadi ikon React dirender sekali lalu SVG-nya disalin. */
+function icon(component: LucideIcon): Node {
+    const host = document.createElement('span');
+    const root = createRoot(host);
+    flushSync(() => root.render(createElement(component, { size: 13, 'aria-hidden': true, style: { flexShrink: 0 } })));
+    const svg = (host.firstChild as Node).cloneNode(true);
+    root.unmount();
+
+    return svg;
+}
+
+/** Ikon diikuti teks, sejajar di tengah. */
+function withIcon<K extends keyof HTMLElementTagNameMap>(tag: K, component: LucideIcon, text: string, style = ''): HTMLElementTagNameMap[K] {
+    const node = element(tag, '', `display:inline-flex;align-items:center;gap:5px;${style}`);
+    node.append(icon(component), text);
+
+    return node;
+}
+
+function badge(component: LucideIcon, text: string, color: string): HTMLElement {
+    return withIcon('span', component, text, `border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;color:#fff;background:${color}`);
 }
 
 function rxColor(value: number): string {
@@ -56,51 +82,53 @@ function render(data: Summary): HTMLElement {
     root.append(element('div', data.customer_code, `color:${GRAY};font-size:11px`));
 
     const badges = element('div', '', 'display:flex;flex-wrap:wrap;gap:4px;margin:6px 0');
-    badges.append(data.status === 'isolated' ? badge('Terisolir', RED) : badge('Aktif', GREEN));
-    badges.append(data.online === null ? badge('Koneksi tidak diketahui', GRAY) : data.online ? badge('Online', GREEN) : badge('Offline', RED));
+    badges.append(data.status === 'isolated' ? badge(Lock, 'Terisolir', RED) : badge(CircleCheck, 'Aktif', GREEN));
+    badges.append(data.online === null ? badge(CircleHelp, 'Koneksi tidak diketahui', GRAY) : data.online ? badge(Wifi, 'Online', GREEN) : badge(WifiOff, 'Offline', RED));
     root.append(badges);
 
     const table = element('table', '', 'border-collapse:collapse;width:100%;font-size:12px');
-    const row = (label: string, value: string, color = '') => {
+    const row = (component: LucideIcon, label: string, value: string, color = '') => {
         const line = table.insertRow();
-        line.append(element('td', label, `color:${GRAY};padding:1px 10px 1px 0;vertical-align:top;white-space:nowrap`));
+        const head = element('td', '', `color:${GRAY};padding:1px 10px 1px 0;vertical-align:top;white-space:nowrap`);
+        head.append(withIcon('span', component, label));
+        line.append(head);
         line.append(element('td', value, `vertical-align:top;word-break:break-word;${color ? `color:${color};font-weight:700` : ''}`));
     };
 
     if (data.billing) {
         if (data.billing.count === 0) {
-            row('Tagihan', 'Tidak ada tunggakan', GREEN);
+            row(CircleCheck, 'Tagihan', 'Tidak ada tunggakan', GREEN);
         } else {
-            row('Tunggakan', `${formatRupiah(data.billing.outstanding)} (${data.billing.count} tagihan)`, RED);
-            row('Jatuh tempo', formatDate(data.billing.oldest_due_date));
+            row(ReceiptText, 'Tunggakan', `${formatRupiah(data.billing.outstanding)} (${data.billing.count} tagihan)`, RED);
+            row(CalendarClock, 'Jatuh tempo', formatDate(data.billing.oldest_due_date));
         }
     }
 
     if (data.promise_to_pay_until) {
-        row('Janji bayar', `s.d. ${formatDate(data.promise_to_pay_until)}`, AMBER);
+        row(Handshake, 'Janji bayar', `s.d. ${formatDate(data.promise_to_pay_until)}`, AMBER);
     }
 
     if (data.online !== null && data.online_changed_at) {
-        row(data.online ? 'Online sejak' : 'Offline sejak', formatDateTime(data.online_changed_at));
+        row(Clock, data.online ? 'Online sejak' : 'Offline sejak', formatDateTime(data.online_changed_at));
     }
 
-    row('Paket', data.package ? `${data.package.name} · ${formatRupiah(data.package.price)}` : '-');
-    row('PPPoE', [data.pppoe_username, data.pppoe_address].filter(Boolean).join(' · ') || '-');
-    row('ODP', data.odp ? `${data.odp}${data.odp_port ? ` · port ${data.odp_port}` : ''}` : '-');
+    row(Package, 'Paket', data.package ? `${data.package.name} · ${formatRupiah(data.package.price)}` : '-');
+    row(KeyRound, 'PPPoE', [data.pppoe_username, data.pppoe_address].filter(Boolean).join(' · ') || '-');
+    row(Cable, 'ODP', data.odp ? `${data.odp}${data.odp_port ? ` · port ${data.odp_port}` : ''}` : '-');
 
     if (data.ont) {
-        row('ONT', data.ont.serial_number ?? '-');
+        row(HardDrive, 'ONT', data.ont.serial_number ?? '-');
 
         if (data.ont.rx_power !== null) {
-            row('Redaman', `${data.ont.rx_power.toFixed(2)} dBm`, rxColor(data.ont.rx_power));
+            row(Activity, 'Redaman', `${data.ont.rx_power.toFixed(2)} dBm`, rxColor(data.ont.rx_power));
         }
     }
 
-    row('Router', data.router ?? '-');
-    row('Alamat', data.address || '-');
+    row(Server, 'Router', data.router ?? '-');
+    row(MapPin, 'Alamat', data.address || '-');
 
     if (data.mitra) {
-        row('Mitra', data.mitra);
+        row(Users, 'Mitra', data.mitra);
     }
 
     root.append(table);
@@ -108,14 +136,14 @@ function render(data: Summary): HTMLElement {
     const actions = element('div', '', 'display:flex;gap:12px;margin-top:8px;font-weight:700;font-size:12px');
 
     if (data.whatsapp) {
-        const chat = element('a', `WhatsApp ${data.whatsapp}`);
+        const chat = withIcon('a', MessageCircle, `WhatsApp ${data.whatsapp}`);
         chat.href = whatsappUrl(data.whatsapp);
         chat.target = '_blank';
         chat.rel = 'noopener noreferrer';
         actions.append(chat);
     }
 
-    const detail = element('a', 'Data pelanggan');
+    const detail = withIcon('a', UserRound, 'Data pelanggan');
     detail.href = `/customers?search=${encodeURIComponent(data.customer_code)}`;
     detail.addEventListener('click', (event) => {
         event.preventDefault();
