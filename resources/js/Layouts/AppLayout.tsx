@@ -1,14 +1,12 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, X } from 'lucide-react';
+import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { BrandLogo, useBrand } from '@/Components/BrandLogo';
-import { LiveStatus } from '@/Components/LiveStatus';
 import { Toaster } from '@/Components/Toaster';
-import { Avatar } from '@/Components/ui/Avatar';
 import { Button } from '@/Components/ui/Button';
 import { PageSkeleton } from '@/Components/ui/Skeleton';
-import { useTheme } from '@/Hooks/useTheme';
+import { UserMenu } from '@/Components/UserMenu';
 import { cn } from '@/lib/utils';
 import { type NavItem, navigation } from '@/lib/nav';
 
@@ -74,7 +72,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
     const user = props.auth?.user;
     const brand = useBrand();
     const permissions = user?.permissions ?? [];
-    const { theme, toggleTheme } = useTheme();
 
     const [collapsed, setCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -189,35 +186,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     <Button variant="ghost" size="icon" className="hidden rounded-xl border border-border/70 bg-card/60 shadow-xs hover:bg-card lg:inline-flex" onClick={toggleCollapsed} aria-label="Ciutkan sidebar">
                         {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
                     </Button>
-                    <div className="ml-auto flex items-center gap-2.5">
-                        <LiveStatus />
-                        <Button variant="ghost" size="icon" className="rounded-full border border-border/70 bg-card/60 shadow-xs hover:bg-card" onClick={toggleTheme} aria-label="Ganti tema">
-                            {theme === 'dark' ? <Sun className="size-[18px] text-amber-400" /> : <Moon className="size-[18px] text-indigo-500" />}
-                        </Button>
-                        <div className="mx-0.5 hidden h-7 w-px bg-gradient-to-b from-transparent via-border to-transparent sm:block" />
-                        <Link
-                            href="/profil"
-                            className="flex items-center gap-2.5 rounded-full border border-border/70 bg-card/60 py-1 pr-1 pl-1 shadow-xs transition hover:border-primary/40 hover:bg-card sm:pr-4"
-                            title="Akun saya"
-                            aria-label="Akun saya"
-                        >
-                            <span className="rounded-full ring-2 ring-primary/30 ring-offset-2 ring-offset-card">
-                                <Avatar name={user?.name ?? ''} url={user?.avatar_url} />
-                            </span>
-                            <span className="hidden text-left leading-tight sm:block">
-                                <span className="block text-sm font-semibold">{user?.name}</span>
-                                <span className="block text-[11px] font-medium text-primary">{user?.roles.join(', ')}</span>
-                            </span>
-                        </Link>
-                        <Button
-                            size="sm"
-                            className="h-9 gap-1.5 rounded-full border-0 bg-gradient-to-br from-rose-500 to-red-700 px-3.5 font-semibold text-white shadow-md shadow-red-500/25 hover:from-rose-600 hover:to-red-800 hover:opacity-100"
-                            onClick={() => router.post('/logout')}
-                            aria-label="Keluar dari akun"
-                        >
-                            <LogOut className="size-4" />
-                            Keluar
-                        </Button>
+                    <div className="ml-auto">
+                        <UserMenu name={user?.name ?? ''} role={user?.roles.join(', ') ?? ''} avatarUrl={user?.avatar_url} />
                     </div>
                 </header>
                 <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
