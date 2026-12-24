@@ -165,7 +165,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 {sidebar(collapsed)}
             </aside>
 
-            {mobileOpen && <div className="fixed inset-0 z-40 animate-fade-in bg-black/50 lg:hidden" onClick={() => setMobileOpen(false)} />}
+            {mobileOpen && <div className="fixed inset-0 z-40 animate-fade-in bg-black/40 backdrop-blur-sm lg:hidden" onClick={() => setMobileOpen(false)} />}
             <aside
                 className={cn(
                     'fixed inset-y-0 left-0 z-50 w-72 border-r border-sidebar-border bg-sidebar-gradient shadow-xl transition-transform duration-200 lg:hidden',
