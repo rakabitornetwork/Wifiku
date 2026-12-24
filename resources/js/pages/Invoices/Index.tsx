@@ -1,13 +1,14 @@
 import { router, useForm, usePage } from "@inertiajs/react";
-import { Banknote, CircleCheck, ExternalLink, FileText, Hourglass, ListChecks, MessageCircle, Printer, Receipt, RefreshCw, Undo2, X } from "lucide-react";
+import { Banknote, CircleCheck, ExternalLink, FileText, Hourglass, ListChecks, MessageCircle, Printer, Receipt, RefreshCw, Trash2, Undo2, X } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 
-import { ConfirmDelete } from "@/Components/ConfirmDelete";
+import { ConfirmDeleteModal } from "@/Components/ConfirmDelete";
 import { ManualWhatsappModal } from "@/Components/ManualWhatsappModal";
 import { VoidPaymentModal } from "@/Components/VoidPaymentModal";
 import { PaymentReceiptWhatsappModal } from "@/Components/PaymentReceiptWhatsappModal";
 import { PageHeader } from "@/Components/PageHeader";
 import { SearchInput } from "@/Components/SearchInput";
+import { type ActionItem, ActionMenu } from "@/Components/ui/ActionMenu";
 import { Badge, StatusBadge } from "@/Components/ui/Badge";
 import { Button, buttonClass } from "@/Components/ui/Button";
 import { Card, StatCard } from "@/Components/ui/Card";
@@ -93,6 +94,9 @@ export default function InvoicesIndex({
     const [messaging, setMessaging] = useState<InvoiceRow | null>(null);
     const [receipting, setReceipting] = useState<InvoiceRow | null>(null);
     const [voiding, setVoiding] = useState<InvoiceRow | null>(null);
+    // Invoice terakhir disimpan terpisah dari status buka agar judul dialog tidak kosong selama animasi tutup.
+    const [removing, setRemoving] = useState<InvoiceRow | null>(null);
+    const [removeOpen, setRemoveOpen] = useState(false);
     const form = useForm({ amount: "", method: "cash", channel: "", discount_type: "percent", discount_value: "", discount_reason: "" });
     const bulkForm = useForm({ method: "cash", channel: "", discount_type: "percent", discount_value: "", discount_reason: "" });
     const [selected, setSelected] = useState<Record<number, SelectedInvoice>>(() => persistedSelection);
@@ -242,6 +246,48 @@ export default function InvoicesIndex({
                 onSuccess: () => setPaying(null),
             });
         }
+    };
+
+    /** Aksi sekunder pada menu ⋯; tombol utama baris (Bayar atau Cetak) tidak diulang di sini. */
+    const rowActions = (invoice: InvoiceRow): ActionItem[] => {
+        const payable = isPayable(invoice);
+        const paymentPage = invoice.customer ? `/isolir/${invoice.customer.customer_code}` : invoice.vpn_account ? `/layanan-vpn/${invoice.vpn_account.portal_token}` : null;
+        const openTab = (url: string) => window.open(url, "_blank", "noopener,noreferrer");
+        const items: ActionItem[] = [];
+
+        if (canCollect && payable) {
+            items.push({ label: "Cetak invoice", icon: Printer, tone: "sky", onSelect: () => openTab(`/invoices/${invoice.id}/print`) });
+        }
+
+        if (canCollect && invoice.customer && (invoice.status === "unpaid" || invoice.status === "partial")) {
+            items.push({ label: "Kirim tagihan (WhatsApp)", icon: MessageCircle, tone: "emerald", onSelect: () => setMessaging(invoice) });
+        }
+
+        if (canCollect && invoice.customer && invoice.amount_paid > 0) {
+            items.push({ label: "Kirim bukti bayar", icon: Receipt, tone: "emerald", onSelect: () => setReceipting(invoice) });
+        }
+
+        if (paymentPage) {
+            items.push({ label: "Halaman pembayaran", icon: ExternalLink, tone: "violet", onSelect: () => openTab(paymentPage) });
+        }
+
+        if (isOwner && invoice.has_cash_payments) {
+            items.push({ label: "Batalkan pembayaran", icon: Undo2, tone: "rose", onSelect: () => setVoiding(invoice) });
+        }
+
+        if (canCollect && invoice.customer && (invoice.status === "unpaid" || invoice.status === "cancelled") && invoice.amount_paid === 0) {
+            items.push({
+                label: "Hapus invoice",
+                icon: Trash2,
+                tone: "rose",
+                onSelect: () => {
+                    setRemoving(invoice);
+                    setRemoveOpen(true);
+                },
+            });
+        }
+
+        return items;
     };
 
     const isOverdue = (invoice: InvoiceRow) =>
@@ -484,70 +530,17 @@ export default function InvoicesIndex({
                                             />
                                         </Td>
                                         <Td className="whitespace-nowrap">
-                                            <div className="flex justify-end gap-1">
-                                                <a href={`/invoices/${invoice.id}/print`} target="_blank" rel="noreferrer" className={buttonClass("info", "icon")} aria-label="Cetak invoice" title="Cetak invoice">
-                                                    <Printer className="size-4" />
-                                                </a>
-                                                {canCollect &&
-                                                    (invoice.status ===
-                                                        "unpaid" ||
-                                                        invoice.status ===
-                                                            "partial") && (
-                                                        <Button
-                                                            variant="success"
-                                                            size="icon"
-                                                            onClick={() =>
-                                                                openPayment(
-                                                                    invoice,
-                                                                )
-                                                            }
-                                                            aria-label="Catat pembayaran"
-                                                            title="Catat pembayaran tunai atau transfer"
-                                                        >
-                                                            <Banknote className="size-4" />
-                                                        </Button>
-                                                    )}
-                                                {canCollect && invoice.customer && (invoice.status === "unpaid" || invoice.status === "partial") && (
-                                                    <Button variant="success" size="icon" onClick={() => setMessaging(invoice)} aria-label="Kirim WhatsApp" title="Kirim tagihan lewat WhatsApp">
-                                                        <MessageCircle className="size-4" />
+                                            <div className="flex justify-end gap-1.5">
+                                                {canCollect && isPayable(invoice) ? (
+                                                    <Button variant="save" size="sm" onClick={() => openPayment(invoice)} title="Catat pembayaran tunai atau transfer">
+                                                        <Banknote className="size-3.5" /> Bayar
                                                     </Button>
+                                                ) : (
+                                                    <a href={`/invoices/${invoice.id}/print`} target="_blank" rel="noreferrer" className={buttonClass("outline", "sm")} title="Cetak invoice">
+                                                        <Printer className="size-3.5" /> Cetak
+                                                    </a>
                                                 )}
-                                                {canCollect && invoice.customer && invoice.amount_paid > 0 && (
-                                                    <Button variant="success" size="icon" onClick={() => setReceipting(invoice)} aria-label="Kirim bukti bayar" title="Kirim bukti bayar lewat WhatsApp">
-                                                        <Receipt className="size-4" />
-                                                    </Button>
-                                                )}
-                                                {canCollect &&
-                                                    invoice.customer &&
-                                                    (invoice.status === "unpaid" ||
-                                                        invoice.status === "cancelled") &&
-                                                    invoice.amount_paid === 0 && (
-                                                        <ConfirmDelete
-                                                            url={`/invoices/${invoice.id}`}
-                                                            title={`Hapus invoice ${invoice.invoice_number}?`}
-                                                            description="Invoice dihapus permanen (jejaknya tetap ada di Audit Log) dan periodenya bisa ditagih lagi. Bila pelanggan terisolir karena invoice ini, layanannya dibuka kembali selama tidak ada tunggakan lain. Invoice yang sudah ada pembayarannya tidak bisa dihapus."
-                                                        />
-                                                    )}
-                                                {isOwner && invoice.has_cash_payments && (
-                                                    <Button variant="remove" size="icon" onClick={() => setVoiding(invoice)} aria-label="Batalkan pembayaran" title="Batalkan pembayaran">
-                                                        <Undo2 className="size-4" />
-                                                    </Button>
-                                                )}
-                                                {(invoice.customer || invoice.vpn_account) && (
-                                                <a
-                                                    href={invoice.customer ? `/isolir/${invoice.customer.customer_code}` : `/layanan-vpn/${invoice.vpn_account?.portal_token}`}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className={buttonClass(
-                                                        "info",
-                                                        "icon",
-                                                    )}
-                                                    aria-label="Buka halaman pembayaran pelanggan"
-                                                    title="Halaman pembayaran pelanggan"
-                                                >
-                                                    <ExternalLink className="size-4" />
-                                                </a>
-                                                )}
+                                                <ActionMenu title={invoice.invoice_number} items={rowActions(invoice)} />
                                             </div>
                                         </Td>
                                     </tr>
@@ -558,6 +551,14 @@ export default function InvoicesIndex({
                 )}
                 <Pagination meta={invoices} />
             </Card>
+
+            <ConfirmDeleteModal
+                open={removeOpen}
+                onClose={() => setRemoveOpen(false)}
+                url={`/invoices/${removing?.id}`}
+                title={`Hapus invoice ${removing?.invoice_number}?`}
+                description="Invoice dihapus permanen (jejaknya tetap ada di Audit Log) dan periodenya bisa ditagih lagi. Bila pelanggan terisolir karena invoice ini, layanannya dibuka kembali selama tidak ada tunggakan lain. Invoice yang sudah ada pembayarannya tidak bisa dihapus."
+            />
 
             <PaymentReceiptWhatsappModal invoice={receipting} onClose={() => setReceipting(null)} />
 

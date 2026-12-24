@@ -95,6 +95,10 @@ export function ActionMenu({ title, items }: { title: string; items: ActionItem[
         };
     }, [open, sheet]);
 
+    if (items.length === 0) {
+        return null;
+    }
+
     return (
         <>
             <Button ref={trigger} variant="outline" size="icon" className="size-8" onClick={toggle} aria-expanded={open} aria-label={`Aksi lain untuk ${title}`}>
