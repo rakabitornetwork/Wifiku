@@ -20,8 +20,8 @@ const GAP = 6;
 const EDGE = 8;
 
 /**
- * Tombol "⋯" berisi aksi sekunder satu baris tabel. Di desktop menu menempel pada tombol; di HP muncul sebagai panel
- * dari bawah layar. Dipasang di <body> agar tidak terpotong oleh tabel yang bisa digulir.
+ * Tombol "⋯" berisi aksi sekunder satu baris tabel. Di desktop menu menempel pada tombol; di HP muncul sebagai kartu
+ * di tengah layar. Dipasang di <body> agar tidak terpotong oleh tabel yang bisa digulir.
  */
 export function ActionMenu({ title, items }: { title: string; items: ActionItem[] }) {
     const [open, setOpen] = useState(false);
@@ -104,32 +104,35 @@ export function ActionMenu({ title, items }: { title: string; items: ActionItem[
                 createPortal(
                     <>
                         {sheet && <div className="fixed inset-0 z-40 animate-backdrop-in bg-black/40 backdrop-blur-sm" onClick={() => setOpen(false)} />}
-                        <div
-                            ref={panel}
-                            style={position}
-                            className={cn(
-                                'fixed z-40 animate-fade-in border bg-card p-2 text-left shadow-xl',
-                                sheet ? 'inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl pb-[calc(0.5rem+env(safe-area-inset-bottom))]' : 'w-60 rounded-2xl',
-                            )}
-                        >
-                            <div className="truncate border-b px-2.5 pt-1 pb-2 text-sm font-semibold">{title}</div>
-                            <div className="mt-2 flex flex-col gap-0.5">
-                                {items.map(({ label, icon: Icon, tone, onSelect }) => (
-                                    <button
-                                        key={label}
-                                        type="button"
-                                        className={cn('flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium transition hover:bg-muted', tone === 'rose' && 'text-destructive')}
-                                        onClick={() => {
-                                            setOpen(false);
-                                            onSelect();
-                                        }}
-                                    >
-                                        <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-white shadow-sm', tones[tone])}>
-                                            <Icon className="size-4" />
-                                        </span>
-                                        {label}
-                                    </button>
-                                ))}
+                        {/* Pembungkus untuk menengahkan kartu di HP; animasi kartu memakai transform, jadi tidak bisa digeser dengan translate. */}
+                        <div className={sheet ? 'pointer-events-none fixed inset-0 z-40 flex items-center justify-center p-6' : 'contents'}>
+                            <div
+                                ref={panel}
+                                style={position}
+                                className={cn(
+                                    'animate-fade-in rounded-2xl border bg-card p-2 text-left shadow-xl',
+                                    sheet ? 'pointer-events-auto max-h-full w-full max-w-xs overflow-y-auto' : 'fixed z-40 w-60',
+                                )}
+                            >
+                                <div className="truncate border-b px-2.5 pt-1 pb-2 text-sm font-semibold">{title}</div>
+                                <div className="mt-2 flex flex-col gap-0.5">
+                                    {items.map(({ label, icon: Icon, tone, onSelect }) => (
+                                        <button
+                                            key={label}
+                                            type="button"
+                                            className={cn('flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium transition hover:bg-muted', tone === 'rose' && 'text-destructive')}
+                                            onClick={() => {
+                                                setOpen(false);
+                                                onSelect();
+                                            }}
+                                        >
+                                            <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-white shadow-sm', tones[tone])}>
+                                                <Icon className="size-4" />
+                                            </span>
+                                            {label}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
                         </div>
                     </>,
