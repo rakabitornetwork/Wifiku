@@ -102,6 +102,25 @@ export function AppLayout({ children }: { children: ReactNode }) {
         };
     }, []);
 
+    // Selama drawer HP terbuka, halaman di belakangnya tidak ikut bergulir. Layar yang melebar ke desktop
+    // (mis. tablet diputar) menutup drawer agar gulir tidak tertinggal terkunci.
+    useEffect(() => {
+        if (!mobileOpen) {
+            return;
+        }
+
+        const desktop = window.matchMedia('(min-width: 1024px)');
+        const closeOnDesktop = () => desktop.matches && setMobileOpen(false);
+
+        document.body.style.overflow = 'hidden';
+        desktop.addEventListener('change', closeOnDesktop);
+
+        return () => {
+            document.body.style.overflow = '';
+            desktop.removeEventListener('change', closeOnDesktop);
+        };
+    }, [mobileOpen]);
+
     const toggleCollapsed = () => {
         setCollapsed((current) => {
             try {
@@ -128,7 +147,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     </div>
                 )}
             </div>
-            <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+            <nav className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-4">
                 {navigation.map((group) => {
                     const items = group.items.filter((item) => !item.permission || permissions.includes(item.permission));
 
