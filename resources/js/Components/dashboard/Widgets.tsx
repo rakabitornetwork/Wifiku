@@ -111,12 +111,30 @@ function useCountUp(target: number, duration = 900): number {
     return value;
 }
 
+/** Tinggi minimum dan jarak antar tumpukan, supaya sumber bernilai kecil tidak tampak seperti garis. */
+const MIN_SEGMENT = 6;
+const SEGMENT_GAP = 2;
+
+/** Susunan batang pendapatan dari bawah ke atas; sumber bernilai nol dilewati. */
+function stackSegments(row: RevenueBySource, toHeight: (value: number) => number) {
+    let offset = 0;
+
+    return revenueSources
+        .filter((source) => row[source.key] > 0)
+        .map((source) => {
+            const segment = { source, offset, height: Math.max(MIN_SEGMENT, toHeight(row[source.key])) };
+            offset += segment.height + SEGMENT_GAP;
+
+            return segment;
+        });
+}
+
 export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> }) {
     const max = Math.max(1, ...data.trend.flatMap((row) => [row.revenue, row.expenses]));
     const empty = data.trend.every((row) => row.revenue === 0 && row.expenses === 0);
     const W = 600;
     const H = 230;
-    const top = 16;
+    const top = 24;
     const bottom = 30;
     const left = 58;
     const plot = H - top - bottom;
@@ -189,16 +207,11 @@ export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> 
 
                         return (
                             <g key={row.month}>
-                                {revenueSources.map((source, order) => {
-                                    // Tumpukan dari bawah: tiap sumber berdiri di atas jumlah sumber sebelumnya.
-                                    const below = revenueSources.slice(0, order).reduce((sum, item) => sum + row[item.key], 0);
-
-                                    return (
-                                        <rect key={source.key} x={x - barWidth - 2} y={y(below + row[source.key])} width={barWidth} height={Math.max(0, y(below) - y(below + row[source.key]))} rx={3} fill={source.color} className="animate-bar-grow" style={{ animationDelay: `${index * 90}ms` }}>
-                                            <title>{`${monthLabel(row.month)}: ${source.label} ${formatRupiah(row[source.key])}`}</title>
-                                        </rect>
-                                    );
-                                })}
+                                {stackSegments(row, (value) => (value / max) * plot).map(({ source, height, offset }) => (
+                                    <rect key={source.key} x={x - barWidth - 2} y={top + plot - offset - height} width={barWidth} height={height} rx={Math.min(3, height / 2)} fill={source.color} className="animate-bar-grow" style={{ animationDelay: `${index * 90}ms` }}>
+                                        <title>{`${monthLabel(row.month)}: ${source.label} ${formatRupiah(row[source.key])}`}</title>
+                                    </rect>
+                                ))}
                                 <rect x={x + 2} y={y(row.expenses)} width={barWidth} height={Math.max(0, top + plot - y(row.expenses))} rx={5} className="animate-bar-grow fill-rose-400" style={{ animationDelay: `${index * 90 + 60}ms` }}>
                                     <title>{`${monthLabel(row.month)}: pengeluaran ${formatRupiah(row.expenses)}`}</title>
                                 </rect>
