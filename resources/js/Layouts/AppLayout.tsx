@@ -186,7 +186,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     <Button variant="ghost" size="icon" className="hidden rounded-xl border border-border/70 bg-card/60 shadow-xs hover:bg-card lg:inline-flex" onClick={toggleCollapsed} aria-label="Ciutkan sidebar">
                         {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
                     </Button>
-                    <div className="ml-auto">
+                    <span className="min-w-0 truncate text-base font-bold tracking-tight lg:hidden">{brand.name}</span>
+                    <div className="ml-auto shrink-0">
                         <UserMenu name={user?.name ?? ''} role={user?.roles.join(', ') ?? ''} avatarUrl={user?.avatar_url} />
                     </div>
                 </header>
