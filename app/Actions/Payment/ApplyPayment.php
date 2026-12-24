@@ -28,6 +28,7 @@ class ApplyPayment
      * Tandai pembayaran lunas dan bukukan ke invoice-nya.
      * Idempoten: callback gateway yang dikirim ulang tidak menambah amount_paid dua kali.
      * Pelanggan terisolir dibuka otomatis bila tidak ada lagi tagihan lewat jatuh tempo.
+     * Janji Bayar diakhiri bila seluruh tagihan pelanggan sudah lunas.
      *
      * @return bool true bila pembayaran baru saja diterapkan, false bila sudah pernah.
      */
@@ -57,6 +58,10 @@ class ApplyPayment
                 'paid_at' => $isPaid ? now() : $invoice->paid_at,
             ]);
 
+            if ($isPaid) {
+                $this->endSettledPromise($invoice);
+            }
+
             $payment->setRawAttributes($locked->getAttributes(), true);
 
             return true;
@@ -71,6 +76,23 @@ class ApplyPayment
         DB::afterCommit(fn () => $this->runSideEffects($payment));
 
         return true;
+    }
+
+    /**
+     * Akhiri Janji Bayar bila tidak ada lagi tunggakan, agar tidak menunda isolir atau memicu pengingat untuk tagihan berikutnya.
+     * Riwayat di payment_extensions tidak diubah.
+     */
+    private function endSettledPromise(Invoice $invoice): void
+    {
+        $customer = $invoice->customer;
+
+        if ($customer?->promise_to_pay_until === null) {
+            return;
+        }
+
+        if ($customer->invoices()->whereIn('status', [InvoiceStatus::Unpaid, InvoiceStatus::Partial])->doesntExist()) {
+            $customer->update(['promise_to_pay_until' => null]);
+        }
     }
 
     /**

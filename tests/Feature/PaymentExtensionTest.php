@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Customer\GrantPaymentExtension;
+use App\Actions\Payment\RecordCashPayment;
 use App\Enums\CustomerStatus;
 use App\Enums\InvoiceStatus;
 use App\Jobs\Billing\SendPromiseRemindersJob;
@@ -152,5 +153,49 @@ class PaymentExtensionTest extends TestCase
             ->put("/customers/{$customer->id}", [...$customer->only(['router_id', 'package_id', 'name', 'whatsapp', 'pppoe_username', 'billing_cycle', 'billing_day', 'due_days']), 'status' => 'active', 'promise_to_pay_until' => '2027-12-31']);
 
         $this->assertNull($customer->fresh()->promise_to_pay_until);
+    }
+
+    public function test_paying_off_all_invoices_ends_the_promise_but_keeps_its_history(): void
+    {
+        $customer = Customer::factory()->create(['promise_to_pay_until' => '2026-11-30']);
+        $invoice = Invoice::factory()->for($customer)->create(['total' => 120000, 'amount_paid' => 0, 'status' => InvoiceStatus::Unpaid]);
+        $customer->paymentExtensions()->create(['granted_until' => '2026-11-30', 'days' => 20, 'reason' => 'Menunggu gaji']);
+
+        $this->app->make(RecordCashPayment::class)->handle($invoice, 120000, $this->admin());
+
+        $this->assertNull($customer->fresh()->promise_to_pay_until);
+        $this->assertSame(1, $customer->paymentExtensions()->count());
+    }
+
+    public function test_promise_stays_after_a_partial_payment(): void
+    {
+        $customer = Customer::factory()->create(['promise_to_pay_until' => '2026-11-30']);
+        $invoice = Invoice::factory()->for($customer)->create(['total' => 120000, 'amount_paid' => 0, 'status' => InvoiceStatus::Unpaid]);
+
+        $this->app->make(RecordCashPayment::class)->handle($invoice, 50000, $this->admin());
+
+        $this->assertSame('2026-11-30', $customer->fresh()->promise_to_pay_until->toDateString());
+    }
+
+    public function test_promise_stays_while_another_invoice_is_unpaid(): void
+    {
+        $customer = Customer::factory()->create(['promise_to_pay_until' => '2026-11-30']);
+        $old = Invoice::factory()->for($customer)->create(['total' => 120000, 'amount_paid' => 0, 'status' => InvoiceStatus::Unpaid, 'period_start' => '2026-10-01', 'period_end' => '2026-10-31']);
+        Invoice::factory()->for($customer)->create(['total' => 120000, 'amount_paid' => 0, 'status' => InvoiceStatus::Unpaid, 'period_start' => '2026-11-01', 'period_end' => '2026-11-30']);
+
+        $this->app->make(RecordCashPayment::class)->handle($old, 120000, $this->admin());
+
+        $this->assertSame('2026-11-30', $customer->fresh()->promise_to_pay_until->toDateString());
+    }
+
+    public function test_paying_an_isolated_customer_in_full_ends_the_promise_and_still_reopens(): void
+    {
+        $customer = Customer::factory()->create(['status' => CustomerStatus::Isolated, 'promise_to_pay_until' => '2026-11-30']);
+        $invoice = Invoice::factory()->for($customer)->create(['total' => 120000, 'amount_paid' => 0, 'status' => InvoiceStatus::Unpaid]);
+
+        $this->app->make(RecordCashPayment::class)->handle($invoice, 120000, $this->admin());
+
+        $this->assertNull($customer->fresh()->promise_to_pay_until);
+        Queue::assertPushed(ReopenCustomerJob::class, fn ($job) => $job->customer->is($customer));
     }
 }
