@@ -39,6 +39,7 @@ class CreateCustomer
     {
         if (($data['status'] ?? null) === CustomerStatus::Isolated->value) {
             $data['isolated_at'] = now();
+            $data['is_manually_isolated'] = true;
         }
 
         for ($attempt = 1; ; $attempt++) {

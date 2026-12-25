@@ -82,4 +82,27 @@ class UpdateCustomerTest extends TestCase
         $this->assertSame(CustomerStatus::Isolated, $customer->fresh()->status);
         $this->assertSame([], $this->fakeRouterOs($customer->router)->commands);
     }
+
+    public function test_isolating_by_hand_marks_the_isolation_as_manual_until_reactivated(): void
+    {
+        Queue::fake();
+        $customer = Customer::factory()->create();
+        $action = $this->app->make(UpdateCustomer::class);
+
+        $action->handle($customer, $this->data($customer, ['status' => CustomerStatus::Isolated->value]));
+        $this->assertTrue($customer->fresh()->is_manually_isolated);
+
+        $action->handle($customer, $this->data($customer, ['status' => CustomerStatus::Active->value]));
+        $this->assertFalse($customer->fresh()->is_manually_isolated);
+    }
+
+    public function test_editing_an_automatically_isolated_customer_keeps_it_automatic(): void
+    {
+        Queue::fake();
+        $customer = Customer::factory()->create(['status' => CustomerStatus::Isolated]);
+
+        $this->app->make(UpdateCustomer::class)->handle($customer, $this->data($customer, ['name' => 'Nama Baru']));
+
+        $this->assertFalse($customer->fresh()->is_manually_isolated);
+    }
 }

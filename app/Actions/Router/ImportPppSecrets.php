@@ -132,6 +132,7 @@ class ImportPppSecrets
             'installed_at' => $defaults['installed_at'],
             'status' => $status,
             'isolated_at' => $status === CustomerStatus::Isolated ? now() : null,
+            'is_manually_isolated' => $status === CustomerStatus::Isolated,
             'router_synced_at' => now(),
         ]);
     }

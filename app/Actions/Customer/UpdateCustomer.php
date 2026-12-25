@@ -20,8 +20,14 @@ class UpdateCustomer
 
         if ($status === CustomerStatus::Isolated) {
             $data['isolated_at'] = $customer->isolated_at ?? now();
+
+            // Hanya perubahan status lewat form yang dianggap manual; menyunting data pelanggan yang sudah terisolir tidak mengubahnya.
+            if ($customer->status !== CustomerStatus::Isolated) {
+                $data['is_manually_isolated'] = true;
+            }
         } else {
             $data['isolated_at'] = null;
+            $data['is_manually_isolated'] = false;
         }
 
         $previousUsername = $customer->pppoe_username;

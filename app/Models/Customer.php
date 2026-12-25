@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['customer_code', 'router_id', 'mitra_id', 'package_id', 'odp_id', 'odp_port', 'name', 'whatsapp', 'address', 'village', 'latitude', 'longitude', 'cable_path', 'pppoe_username', 'pppoe_password', 'billing_cycle', 'billing_day', 'due_days', 'installed_at', 'installed_on', 'status', 'promise_to_pay_until', 'isolated_at', 'router_synced_at'])]
+#[Fillable(['customer_code', 'router_id', 'mitra_id', 'package_id', 'odp_id', 'odp_port', 'name', 'whatsapp', 'address', 'village', 'latitude', 'longitude', 'cable_path', 'pppoe_username', 'pppoe_password', 'billing_cycle', 'billing_day', 'due_days', 'installed_at', 'installed_on', 'status', 'promise_to_pay_until', 'isolated_at', 'is_manually_isolated', 'router_synced_at'])]
 #[Hidden(['pppoe_password'])]
 class Customer extends Model
 {
@@ -56,6 +56,7 @@ class Customer extends Model
             'status' => CustomerStatus::class,
             'promise_to_pay_until' => 'date',
             'isolated_at' => 'datetime',
+            'is_manually_isolated' => 'boolean',
             'router_synced_at' => 'datetime',
             'pppoe_online' => 'boolean',
             'pppoe_changed_at' => 'datetime',

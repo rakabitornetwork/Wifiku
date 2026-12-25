@@ -168,4 +168,46 @@ class SyncIsolationStatusJobTest extends TestCase
         Queue::assertPushed(ReopenCustomerJob::class, 1);
         Queue::assertPushed(ReopenCustomerJob::class, fn (ReopenCustomerJob $job) => $job->customer->is($paid));
     }
+
+    public function test_manually_isolated_customers_stay_isolated_even_when_they_owe_nothing(): void
+    {
+        Queue::fake();
+        $this->secretsOnRouter(['manual' => 'ISOLIR']);
+        $customer = $this->customer('manual', CustomerStatus::Isolated);
+        $customer->forceFill(['is_manually_isolated' => true, 'updated_at' => now()->subHour()])->saveQuietly();
+
+        (new SyncIsolationStatusJob($this->router))->handle();
+
+        Queue::assertNotPushed(ReopenCustomerJob::class);
+        $this->assertSame(CustomerStatus::Isolated, $customer->fresh()->status);
+    }
+
+    public function test_isolation_made_on_the_router_is_marked_as_manual(): void
+    {
+        Queue::fake();
+        $this->secretsOnRouter(['budi' => 'ISOLIR']);
+        $customer = $this->customer('budi', CustomerStatus::Active);
+
+        (new SyncIsolationStatusJob($this->router))->handle();
+
+        $this->assertTrue($customer->fresh()->is_manually_isolated);
+    }
+
+    public function test_payment_reopen_that_fails_on_the_router_is_retried_for_manually_isolated_customers(): void
+    {
+        Queue::fake();
+        $this->fakeRouterOs($this->router)->failWith = new MikrotikConnectionException('timeout');
+        $customer = $this->customer('budi', CustomerStatus::Isolated);
+        $customer->update(['is_manually_isolated' => true]);
+
+        try {
+            $this->app->call([new ReopenCustomerJob($customer), 'handle']);
+            $this->fail('Expected a connection exception.');
+        } catch (MikrotikConnectionException) {
+            // diharapkan
+        }
+
+        $this->assertFalse($customer->fresh()->is_manually_isolated);
+        $this->assertSame(CustomerStatus::Isolated, $customer->fresh()->status);
+    }
 }

@@ -18,7 +18,8 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
  * Tidak mengirim WhatsApp karena perubahannya bukan dari aplikasi ini. Pelanggan yang baru saja diubah
  * dilewati agar perubahan dari form yang masih mengantre ke router tidak dibatalkan.
  * Pelanggan yang masih di profil isolir padahal sudah lunas atau Janji Bayar (misalnya ReopenCustomerJob gagal
- * karena router sempat mati) dibuka kembali lewat ReopenCustomerJob.
+ * karena router sempat mati) dibuka kembali lewat ReopenCustomerJob. Isolir manual (form aplikasi atau langsung
+ * di router) tidak pernah dibuka otomatis oleh sinkronisasi ini.
  */
 class SyncIsolationStatusJob implements ShouldBeUnique, ShouldQueue
 {
@@ -79,11 +80,11 @@ class SyncIsolationStatusJob implements ShouldBeUnique, ShouldQueue
                     $inIsolirProfile = $this->router->isIsolirProfile($profiles[$customer->pppoe_username]);
 
                     if ($inIsolirProfile && $customer->status === CustomerStatus::Active) {
-                        $customer->update(['status' => CustomerStatus::Isolated, 'isolated_at' => now()]);
-                    } elseif ($inIsolirProfile && $customer->status === CustomerStatus::Isolated && $isolation->canReopen($customer)) {
+                        $customer->update(['status' => CustomerStatus::Isolated, 'isolated_at' => now(), 'is_manually_isolated' => true]);
+                    } elseif ($inIsolirProfile && $customer->status === CustomerStatus::Isolated && ! $customer->is_manually_isolated && $isolation->canReopen($customer)) {
                         ReopenCustomerJob::dispatch($customer);
                     } elseif (! $inIsolirProfile && $customer->status === CustomerStatus::Isolated) {
-                        $customer->update(['status' => CustomerStatus::Active, 'isolated_at' => null]);
+                        $customer->update(['status' => CustomerStatus::Active, 'isolated_at' => null, 'is_manually_isolated' => false]);
                     }
                 }
             });

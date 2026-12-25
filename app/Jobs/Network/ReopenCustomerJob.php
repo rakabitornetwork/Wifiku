@@ -76,6 +76,10 @@ class ReopenCustomerJob implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        // Job ini diminta oleh pelunasan atau Janji Bayar, jadi isolir manual berakhir di sini; bila router
+        // sedang mati, sinkronisasi berkala boleh mengulang pembukaannya.
+        $customer->update(['is_manually_isolated' => false]);
+
         $isolation->reopen($customer);
     }
 

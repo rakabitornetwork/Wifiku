@@ -68,7 +68,7 @@ class IsolationService
 
         MikrotikService::forRouter($customer->router)->setPppoeProfile($customer, $customer->router->isolir_profile);
 
-        $customer->update(['status' => CustomerStatus::Isolated, 'isolated_at' => now()]);
+        $customer->update(['status' => CustomerStatus::Isolated, 'isolated_at' => now(), 'is_manually_isolated' => false]);
 
         $this->notifier->isolated($customer);
     }
@@ -82,7 +82,7 @@ class IsolationService
 
         MikrotikService::forRouter($customer->router)->setPppoeProfile($customer, $customer->package->mikrotik_profile);
 
-        $customer->update(['status' => CustomerStatus::Active, 'isolated_at' => null]);
+        $customer->update(['status' => CustomerStatus::Active, 'isolated_at' => null, 'is_manually_isolated' => false]);
 
         $this->notifier->reopened($customer);
     }
