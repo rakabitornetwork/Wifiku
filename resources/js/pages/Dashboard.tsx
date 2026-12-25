@@ -1,12 +1,13 @@
 import { AlertTriangle, Receipt, Router, Ticket, TicketCheck, UserCheck, Users, Wifi } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { RouterLastChecked } from '@/Components/RouterLastChecked';
 import { ActivityWidget, AttentionWidget, CollectionWidget, FinanceWidget, OverdueWidget, PppoeOfflineWidget, UsageRankingWidget, UpcomingWidget, VoucherTodayWidget, WeakSignalWidget, type Widgets } from '@/Components/dashboard/Widgets';
 import { PageHeader } from '@/Components/PageHeader';
 import { Card, CardHeader, StatCard } from '@/Components/ui/Card';
 import { StatusBadge } from '@/Components/ui/Badge';
 import { EmptyState, Table, TableWrap, Td, SortTh, Th } from '@/Components/ui/Table';
-import { formatDate, formatNumber, formatRupiah } from '@/lib/utils';
+import { formatNumber, formatRupiah } from '@/lib/utils';
 import { useClientSort } from '@/Hooks/useSort';
 
 type Props = {
@@ -22,7 +23,7 @@ type Props = {
         vouchers_active: number;
     };
     widgets: Widgets;
-    routers: { id: number; name: string; host: string; status: string; last_checked_at: string | null }[];
+    routers: { id: number; name: string; host: string; status: string; last_checked_at: string | null; offline_since: string | null; last_error: string | null }[];
 };
 
 export default function Dashboard({ stats, widgets, routers }: Props) {
@@ -104,7 +105,9 @@ export default function Dashboard({ stats, widgets, routers }: Props) {
                                             <Td className="text-center">
                                                 <StatusBadge status={router.status} />
                                             </Td>
-                                            <Td className="text-muted-foreground">{formatDate(router.last_checked_at)}</Td>
+                                            <Td className="text-muted-foreground">
+                                                <RouterLastChecked status={router.status} lastCheckedAt={router.last_checked_at} offlineSince={router.offline_since} lastError={router.last_error} />
+                                            </Td>
                                         </tr>
                                     ))}
                                 </tbody>

@@ -36,4 +36,15 @@ class DashboardControllerTest extends TestCase
                 ->where('stats.outstanding', 150000),
         );
     }
+
+    public function test_router_status_includes_offline_details(): void
+    {
+        Router::factory()->create(['status' => RouterStatus::Offline, 'offline_since' => now()->subHour(), 'last_error' => 'Koneksi ditolak']);
+
+        $this->actingAs($this->admin())->get('/dashboard')->assertInertia(
+            fn (Assert $page) => $page
+                ->where('routers.0.last_error', 'Koneksi ditolak')
+                ->whereNot('routers.0.offline_since', null),
+        );
+    }
 }

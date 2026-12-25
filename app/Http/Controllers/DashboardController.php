@@ -44,7 +44,7 @@ class DashboardController extends Controller
                 'vouchers_active' => Voucher::where('status', VoucherStatus::Active)->count(),
             ],
             'widgets' => $widgets->for($request->user()),
-            'routers' => Router::query()->orderBy('name')->get(['id', 'name', 'host', 'status', 'last_checked_at']),
+            'routers' => Router::query()->orderBy('name')->get(['id', 'name', 'host', 'status', 'last_checked_at', 'offline_since', 'last_error']),
         ]);
     }
 }

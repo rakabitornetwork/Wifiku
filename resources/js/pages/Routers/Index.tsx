@@ -5,6 +5,7 @@ import { type FormEvent, useState } from 'react';
 import { ConfirmDelete } from '@/Components/ConfirmDelete';
 import { ImportPppModal } from '@/Components/ImportPppModal';
 import { PageHeader } from '@/Components/PageHeader';
+import { RouterLastChecked } from '@/Components/RouterLastChecked';
 import { RouterTrafficModal } from '@/Components/RouterTrafficModal';
 import { SearchInput } from '@/Components/SearchInput';
 import { StatusBadge } from '@/Components/ui/Badge';
@@ -14,7 +15,6 @@ import { Checkbox, Field, Input, Textarea } from '@/Components/ui/Field';
 import { Modal } from '@/Components/ui/Modal';
 import { Pagination } from '@/Components/ui/Pagination';
 import { EmptyState, Table, TableWrap, Td, SortTh, Th } from '@/Components/ui/Table';
-import { formatDate } from '@/lib/utils';
 import type { Paginated } from '@/types';
 import { useServerSort } from '@/Hooks/useSort';
 import { copyText } from '@/lib/clipboard';
@@ -30,6 +30,7 @@ type RouterRow = {
     hotspot_login_url: string | null;
     status: string;
     last_checked_at: string | null;
+    offline_since: string | null;
     last_error: string | null;
     notes: string | null;
     customers_count: number;
@@ -162,7 +163,9 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
                                         <Td className="num">{router.customers_count}</Td>
                                         <Td className="num">{router.packages_count}</Td>
                                         <Td className="num">{router.hotspot_profiles_count}</Td>
-                                        <Td className="text-muted-foreground">{formatDate(router.last_checked_at)}</Td>
+                                        <Td className="text-muted-foreground">
+                                            <RouterLastChecked status={router.status} lastCheckedAt={router.last_checked_at} offlineSince={router.offline_since} lastError={router.last_error} />
+                                        </Td>
                                         <Td>
                                             <div className="flex justify-end gap-1">
                                                 <Button variant="success" size="icon" onClick={() => check(router)} disabled={checking === router.id} aria-label="Cek koneksi" title="Cek koneksi API">
