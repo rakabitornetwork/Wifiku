@@ -23,8 +23,18 @@ function elapsed(since: string): string {
     return text || 'kurang dari 1 menit';
 }
 
-/** Kolom "Terakhir dicek": saat router offline ditambah jam pengecekan, awal dan lama offline, serta pesan galatnya. */
+/** Kolom "Terakhir dicek": jam pengecekan dan hasilnya; saat offline ditambah awal dan lama offline serta pesan galatnya. */
 export function RouterLastChecked({ status, lastCheckedAt, offlineSince, lastError }: Props) {
+    if (status === 'online' && lastCheckedAt) {
+        return (
+            <div className="min-w-52 space-y-0.5 text-left text-xs">
+                <div className="num text-sm">{formatDateTime(lastCheckedAt)}</div>
+                <div className="num">Dicek {elapsed(lastCheckedAt)} yang lalu</div>
+                <div className="font-medium text-emerald-600 dark:text-emerald-400">Koneksi API berhasil</div>
+            </div>
+        );
+    }
+
     if (status !== 'offline') {
         return <>{formatDate(lastCheckedAt)}</>;
     }
