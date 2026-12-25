@@ -1,13 +1,14 @@
 import { router as inertia, useForm } from '@inertiajs/react';
-import { Activity, Copy, Download, FileCode, Pencil, PlugZap, Plus, Radio } from 'lucide-react';
+import { Activity, Copy, Download, FileCode, Pencil, PlugZap, Plus, Radio, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
-import { ConfirmDelete } from '@/Components/ConfirmDelete';
+import { ConfirmDeleteModal } from '@/Components/ConfirmDelete';
 import { ImportPppModal } from '@/Components/ImportPppModal';
 import { PageHeader } from '@/Components/PageHeader';
 import { RouterLastChecked } from '@/Components/RouterLastChecked';
 import { RouterTrafficModal } from '@/Components/RouterTrafficModal';
 import { SearchInput } from '@/Components/SearchInput';
+import { type ActionItem, ActionMenu } from '@/Components/ui/ActionMenu';
 import { StatusBadge } from '@/Components/ui/Badge';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
@@ -46,13 +47,14 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
     const [open, setOpen] = useState(false);
     const [importing, setImporting] = useState<RouterRow | null>(null);
     const [traffic, setTraffic] = useState<RouterRow | null>(null);
-    const [checking, setChecking] = useState<number | null>(null);
+    const [removing, setRemoving] = useState<RouterRow | null>(null);
+    // Nama terakhir disimpan agar judul dialog tidak kosong selama animasi tutup.
+    const [removeOpen, setRemoveOpen] = useState(false);
     const [script, setScript] = useState<{ router: RouterRow; text: string | null } | null>(null);
     const [pppoeScripts, setPppoeScripts] = useState<{ router: RouterRow; up: string | null; down: string | null } | null>(null);
     const form = useForm(emptyForm);
 
-    const check = (router: RouterRow) =>
-        inertia.post(`/routers/${router.id}/check`, {}, { preserveScroll: true, onStart: () => setChecking(router.id), onFinish: () => setChecking(null) });
+    const check = (router: RouterRow) => inertia.post(`/routers/${router.id}/check`, {}, { preserveScroll: true });
 
     const openScript = async (router: RouterRow) => {
         setScript({ router, text: null });
@@ -102,6 +104,23 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
         form.clearErrors();
         setOpen(true);
     };
+
+    const rowActions = (router: RouterRow): ActionItem[] => [
+        { label: 'Cek koneksi', icon: PlugZap, tone: 'emerald', onSelect: () => check(router) },
+        { label: 'Live trafik', icon: Activity, tone: 'sky', onSelect: () => setTraffic(router) },
+        { label: 'Impor pelanggan', icon: Download, tone: 'violet', onSelect: () => setImporting(router) },
+        { label: 'Script hotspot', icon: FileCode, tone: 'amber', onSelect: () => openScript(router) },
+        { label: 'Script PPPoE', icon: Radio, tone: 'amber', onSelect: () => openPppoeScripts(router) },
+        {
+            label: 'Hapus',
+            icon: Trash2,
+            tone: 'rose',
+            onSelect: () => {
+                setRemoving(router);
+                setRemoveOpen(true);
+            },
+        },
+    ];
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -167,30 +186,11 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
                                             <RouterLastChecked status={router.status} lastCheckedAt={router.last_checked_at} offlineSince={router.offline_since} lastError={router.last_error} />
                                         </Td>
                                         <Td>
-                                            <div className="flex justify-end gap-1">
-                                                <Button variant="success" size="icon" onClick={() => check(router)} disabled={checking === router.id} aria-label="Cek koneksi" title="Cek koneksi API">
-                                                    <PlugZap className={checking === router.id ? 'size-4 animate-pulse' : 'size-4'} />
+                                            <div className="flex justify-end gap-1.5">
+                                                <Button variant="edit" size="sm" onClick={() => openEdit(router)}>
+                                                    <Pencil className="size-3.5" /> Ubah
                                                 </Button>
-                                                <Button variant="secondary" size="icon" onClick={() => setTraffic(router)} aria-label="Live trafik" title="Live trafik interface">
-                                                    <Activity className="size-4" />
-                                                </Button>
-                                                <Button variant="info" size="icon" onClick={() => setImporting(router)} aria-label="Impor pelanggan" title="Impor pelanggan dari PPP secret router">
-                                                    <Download className="size-4" />
-                                                </Button>
-                                                <Button variant="warning" size="icon" onClick={() => openScript(router)} aria-label="Script hotspot" title="Script on-login hotspot">
-                                                    <FileCode className="size-4" />
-                                                </Button>
-                                                <Button variant="secondary" size="icon" onClick={() => openPppoeScripts(router)} aria-label="Script PPPoE" title="Script on-up / on-down PPPoE">
-                                                    <Radio className="size-4" />
-                                                </Button>
-                                                <Button variant="edit" size="icon" onClick={() => openEdit(router)} aria-label="Ubah">
-                                                    <Pencil className="size-4" />
-                                                </Button>
-                                                <ConfirmDelete
-                                                    url={`/routers/${router.id}`}
-                                                    title={`Hapus ${router.name}?`}
-                                                    description="Router yang masih dipakai pelanggan, paket, ODP, atau profil hotspot tidak dapat dihapus."
-                                                />
+                                                <ActionMenu title={router.name} items={rowActions(router)} />
                                             </div>
                                         </Td>
                                     </tr>
@@ -255,6 +255,13 @@ export default function RoutersIndex({ routers, search }: { routers: Paginated<R
                 </form>
             </Modal>
 
+            <ConfirmDeleteModal
+                open={removeOpen}
+                onClose={() => setRemoveOpen(false)}
+                url={`/routers/${removing?.id}`}
+                title={`Hapus ${removing?.name}?`}
+                description="Router yang masih dipakai pelanggan, paket, ODP, atau profil hotspot tidak dapat dihapus."
+            />
             <ImportPppModal router={importing} onClose={() => setImporting(null)} />
             <RouterTrafficModal router={traffic} onClose={() => setTraffic(null)} />
 
