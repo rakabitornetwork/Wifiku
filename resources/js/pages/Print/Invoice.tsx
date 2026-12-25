@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { useSyncExternalStore } from 'react';
 
 import { BrandLogo, useBrand } from '@/Components/BrandLogo';
 import { formatDate, formatRupiah } from '@/lib/utils';
@@ -65,6 +66,24 @@ function readLayout(): Layout {
     return new URLSearchParams(window.location.search).get('layout') === 'half' ? 'half' : 'full';
 }
 
+/** Lebar lembar A4 (210mm) dalam piksel CSS. */
+const SHEET_WIDTH_PX = (210 / 25.4) * 96;
+
+/**
+ * Skala pratinjau di layar: lembar selalu disusun selebar A4 lalu diperkecil utuh agar muat di HP,
+ * sehingga tata letaknya sama persis dengan hasil cetak.
+ */
+function useSheetScale(): number {
+    return useSyncExternalStore(
+        (onChange) => {
+            window.addEventListener('resize', onChange);
+
+            return () => window.removeEventListener('resize', onChange);
+        },
+        () => Math.min(1, (document.documentElement.clientWidth - 16) / SHEET_WIDTH_PX),
+    );
+}
+
 function Meta({ label, value, strong = false, small = false }: { label: string; value: string; strong?: boolean; small?: boolean }) {
     return (
         <div>
@@ -88,7 +107,7 @@ function FullInvoice({ doc, company }: { doc: Doc; company: Company }) {
 
     return (
         <div
-            className="sheet relative mx-auto flex min-h-[297mm] w-[210mm] max-w-full flex-col overflow-hidden bg-white shadow-xl"
+            className="sheet relative mx-auto flex min-h-[297mm] w-[210mm] flex-col overflow-hidden bg-white shadow-xl"
             style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact', fontFamily: FONT, color: INK }}
         >
             <div className="h-[5mm]" style={{ background: `linear-gradient(90deg, #a5e3fb 0%, #6cc4f7 50%, #4a9af0 100%)` }} />
@@ -335,7 +354,7 @@ function HalfInvoice({ doc, company }: { doc: Doc; company: Company }) {
     const banks = company.bank_accounts.slice(0, 2);
 
     return (
-        <div className="half-invoice relative flex h-[148.5mm] w-[210mm] max-w-full flex-col overflow-hidden bg-white" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact', fontFamily: FONT, color: INK }}>
+        <div className="half-invoice relative flex h-[148.5mm] w-[210mm] flex-col overflow-hidden bg-white" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact', fontFamily: FONT, color: INK }}>
             <div className="h-[2.5mm] shrink-0" style={{ background: `linear-gradient(90deg, #a5e3fb 0%, #6cc4f7 50%, #4a9af0 100%)` }} />
 
             {(settled || invoice.status === 'cancelled') && (
@@ -536,6 +555,7 @@ export default function PrintInvoice({ documents, company }: Props) {
     const layout = readLayout();
     const half = layout === 'half';
     const single = documents.length === 1;
+    const scale = useSheetScale();
 
     /** Pada layout setengah halaman, invoice dengan nama pelanggan yang sama hanya dicetak sekali (yang pertama); sisanya diberi tahu di toolbar. */
     const seen = new Set<string>();
@@ -561,7 +581,7 @@ export default function PrintInvoice({ documents, company }: Props) {
     return (
         <div className="min-h-screen bg-neutral-200 py-6 text-[#0f172a] print:bg-white print:py-0">
             <Head title={single ? `Invoice ${documents[0].invoice.invoice_number}` : `Cetak ${documents.length} invoice`} />
-            <style>{`@page { size: A4; margin: 0; } @media print { .no-print { display: none !important; } body { background: #fff !important; } .sheet, .a4-half { box-shadow: none !important; margin: 0 !important; break-after: page; } .sheet:last-child, .a4-half:last-child { break-after: auto; } }`}</style>
+            <style>{`@page { size: A4; margin: 0; } @media print { .sheet-stage { zoom: 1 !important; } .no-print { display: none !important; } body { background: #fff !important; } .sheet, .a4-half { box-shadow: none !important; margin: 0 !important; break-after: page; } .sheet:last-child, .a4-half:last-child { break-after: auto; } }`}</style>
 
             <div className="no-print mx-auto mb-4 flex w-[210mm] max-w-full flex-wrap items-center justify-between gap-3 px-2">
                 <div className="text-sm text-neutral-600">
@@ -579,8 +599,8 @@ export default function PrintInvoice({ documents, company }: Props) {
                         </div>
                     )}
                 </div>
-                <div className="flex items-center gap-2">
-                    <div className="flex gap-1 rounded-lg bg-neutral-300/60 p-1 text-sm">
+                <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
+                    <div className="flex shrink-0 gap-1 rounded-lg bg-neutral-300/60 p-1 text-sm">
                         {(
                             [
                                 ['full', '1 per A4'],
@@ -597,16 +617,16 @@ export default function PrintInvoice({ documents, company }: Props) {
                             </button>
                         ))}
                     </div>
-                    <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-lg bg-[#2f7de1] px-4 py-2 text-sm font-semibold text-white shadow hover:bg-[#2468cc]">
+                    <button type="button" onClick={() => window.print()} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2f7de1] px-4 py-2 text-sm font-semibold text-white shadow hover:bg-[#2468cc]">
                         <Printer className="size-4" /> Cetak / Simpan PDF
                     </button>
                 </div>
             </div>
 
             {half ? (
-                <div className="space-y-6 print:space-y-0">
+                <div className="sheet-stage space-y-6 print:space-y-0" style={{ zoom: scale }}>
                     {sheets.map((sheet, index) => (
-                        <div key={index} className="a4-half mx-auto flex h-[297mm] w-[210mm] max-w-full flex-col bg-white shadow-xl">
+                        <div key={index} className="a4-half mx-auto flex h-[297mm] w-[210mm] flex-col bg-white shadow-xl">
                             <HalfInvoice doc={sheet[0]} company={company} />
                             <div className="relative h-0 border-t border-dashed border-slate-400">
                                 <span className="absolute -top-[1.6mm] left-1/2 -translate-x-1/2 bg-white px-2 text-[6pt] tracking-widest text-slate-400">✂ POTONG DI SINI</span>
@@ -616,7 +636,7 @@ export default function PrintInvoice({ documents, company }: Props) {
                     ))}
                 </div>
             ) : (
-                <div className="space-y-6 print:space-y-0">
+                <div className="sheet-stage space-y-6 print:space-y-0" style={{ zoom: scale }}>
                     {documents.map((doc) => (
                         <FullInvoice key={doc.invoice.id} doc={doc} company={company} />
                     ))}
