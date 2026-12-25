@@ -43,7 +43,14 @@ type Company = {
     bank_accounts: { bank: string; number: string; holder: string | null }[];
 };
 
-type Layout = 'full' | 'half';
+type Layout = 'full' | 'half' | 'thermal58' | 'thermal80';
+
+const layouts: { value: Layout; label: string }[] = [
+    { value: 'full', label: '1 per A4' },
+    { value: 'half', label: '2 per A4' },
+    { value: 'thermal58', label: '58mm' },
+    { value: 'thermal80', label: '80mm' },
+];
 
 const INK = '#1e293b';
 const ACCENT = '#2f7de1';
@@ -63,7 +70,9 @@ const statusStamp: Record<Status, { label: string; color: string }> = {
 const methodLabel: Record<string, string> = { cash: 'Tunai', gateway: 'Payment Gateway', transfer: 'Transfer' };
 
 function readLayout(): Layout {
-    return new URLSearchParams(window.location.search).get('layout') === 'half' ? 'half' : 'full';
+    const value = new URLSearchParams(window.location.search).get('layout');
+
+    return layouts.find((item) => item.value === value)?.value ?? 'full';
 }
 
 /** Lebar lembar A4 (210mm) dalam piksel CSS. */
@@ -549,11 +558,126 @@ function HalfInvoice({ doc, company }: { doc: Doc; company: Company }) {
     );
 }
 
+function ReceiptRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+    return (
+        <div className={`flex justify-between gap-2 ${strong ? 'font-bold' : ''}`}>
+            <span className="shrink-0">{label}</span>
+            <span className="num min-w-0 text-right">{value}</span>
+        </div>
+    );
+}
+
+const Rule = () => <div className="my-[1.5mm] border-t border-dashed border-black" />;
+
+/** Struk printer termal: hitam putih, satu kolom. Area cetak 48mm (kertas 58mm) atau 72mm (kertas 80mm). */
+function ThermalInvoice({ doc, company, narrow }: { doc: Doc; company: Company; narrow: boolean }) {
+    const brand = useBrand();
+    const { invoice, billTo, payUrl } = doc;
+    const settled = invoice.status === 'paid';
+    const open = invoice.status === 'unpaid' || invoice.status === 'partial';
+    const remaining = Math.max(0, invoice.total - invoice.amount_paid);
+
+    return (
+        <div
+            className={`receipt mx-auto bg-white py-[3mm] leading-snug break-words text-black shadow-xl ${narrow ? 'w-[58mm] px-[5mm] text-[8pt]' : 'w-[80mm] px-[4mm] text-[9pt]'}`}
+            style={{ fontFamily: FONT }}
+        >
+            <div className="text-center">
+                <div className="text-[1.3em] leading-tight font-extrabold">{company.name || brand.name}</div>
+                {company.address && <div>{company.address}</div>}
+                {company.whatsapp && <div className="num">WA {company.whatsapp}</div>}
+            </div>
+            <Rule />
+            <div className="text-center">
+                <div className="num font-bold">{invoice.invoice_number}</div>
+                <div className="font-extrabold tracking-widest">{statusStamp[invoice.status].label}</div>
+            </div>
+            <Rule />
+            <div className="font-bold">{billTo.name}</div>
+            {billTo.code && <div className="num">ID {billTo.code}</div>}
+            {billTo.package && <div>{billTo.package}</div>}
+            <ReceiptRow label="Terbit" value={formatDate(invoice.issue_date)} />
+            <ReceiptRow label="Jatuh tempo" value={formatDate(invoice.due_date)} strong />
+            <div className="num">
+                Periode {formatDate(invoice.period_start)} – {formatDate(invoice.period_end)}
+            </div>
+            <Rule />
+            {invoice.items.map((item, index) => (
+                <div key={index} className="mb-[1mm]">
+                    <div>{item.description}</div>
+                    <ReceiptRow label={`${item.quantity} x ${formatRupiah(item.unit_price)}`} value={formatRupiah(item.amount)} />
+                </div>
+            ))}
+            <Rule />
+            {(invoice.discount > 0 || invoice.tax > 0) && <ReceiptRow label="Subtotal" value={formatRupiah(invoice.subtotal)} />}
+            {invoice.discount > 0 && <ReceiptRow label="Diskon" value={`− ${formatRupiah(invoice.discount)}`} />}
+            {invoice.tax > 0 && <ReceiptRow label="Pajak" value={formatRupiah(invoice.tax)} />}
+            <ReceiptRow label="Total" value={formatRupiah(invoice.total)} strong />
+            {invoice.amount_paid > 0 && <ReceiptRow label="Dibayar" value={formatRupiah(invoice.amount_paid)} />}
+            {!settled && invoice.status !== 'cancelled' && (
+                <div className="text-[1.2em]">
+                    <ReceiptRow label="Sisa" value={formatRupiah(remaining)} strong />
+                </div>
+            )}
+            {invoice.payments.length > 0 && (
+                <>
+                    <Rule />
+                    {invoice.payments.map((payment, index) => (
+                        <ReceiptRow key={index} label={`${formatDate(payment.paid_at)} ${methodLabel[payment.method] ?? payment.method}`} value={formatRupiah(payment.amount)} />
+                    ))}
+                </>
+            )}
+            {invoice.notes && (
+                <>
+                    <Rule />
+                    <div className="whitespace-pre-line">{invoice.notes}</div>
+                </>
+            )}
+            {open && company.bank_accounts.length > 0 && (
+                <>
+                    <Rule />
+                    <div className="font-bold">Transfer bank</div>
+                    {company.bank_accounts.map((account, index) => (
+                        <div key={index} className="mt-[1mm]">
+                            <div className="num font-bold">
+                                {account.bank} {account.number}
+                            </div>
+                            {account.holder && <div>a.n. {account.holder}</div>}
+                        </div>
+                    ))}
+                </>
+            )}
+            {open && payUrl && (
+                <>
+                    <Rule />
+                    <div className="flex flex-col items-center gap-[1mm] text-center">
+                        <QRCodeSVG value={payUrl} size={narrow ? 120 : 144} level="M" />
+                        <div>Scan untuk bayar online (QRIS / VA)</div>
+                    </div>
+                </>
+            )}
+            <Rule />
+            <div className="text-center">Terima kasih atas kepercayaan Anda.</div>
+        </div>
+    );
+}
+
+/** Tinggi kertas struk mengikuti isinya, supaya printer tidak mengeluarkan kertas kosong. */
+function printReceipts(paperWidth: number): void {
+    const height = Math.max(...Array.from(document.querySelectorAll<HTMLElement>('.receipt'), (receipt) => receipt.offsetHeight));
+    const style = document.createElement('style');
+    style.textContent = `@page { size: ${paperWidth}mm ${Math.ceil((height / 96) * 25.4) + 2}mm; margin: 0; }`;
+    document.head.appendChild(style);
+    window.addEventListener('afterprint', () => style.remove(), { once: true });
+    window.print();
+}
+
 type Props = { documents: Doc[]; company: Company };
 
 export default function PrintInvoice({ documents, company }: Props) {
     const layout = readLayout();
     const half = layout === 'half';
+    const paperWidth = layout === 'thermal58' ? 58 : layout === 'thermal80' ? 80 : null;
     const single = documents.length === 1;
     const scale = useSheetScale();
 
@@ -576,12 +700,12 @@ export default function PrintInvoice({ documents, company }: Props) {
     const sheets = Array.from({ length: Math.ceil(halves.length / 2) }, (_, index) => halves.slice(index * 2, index * 2 + 2));
 
     const changeLayout = (value: Layout) =>
-        router.get(window.location.pathname, { ...Object.fromEntries(new URLSearchParams(window.location.search)), layout: value === 'half' ? 'half' : undefined }, { replace: true });
+        router.get(window.location.pathname, { ...Object.fromEntries(new URLSearchParams(window.location.search)), layout: value === 'full' ? undefined : value }, { replace: true });
 
     return (
         <div className="min-h-screen bg-neutral-200 py-6 text-[#0f172a] print:bg-white print:py-0">
             <Head title={single ? `Invoice ${documents[0].invoice.invoice_number}` : `Cetak ${documents.length} invoice`} />
-            <style>{`@page { size: A4; margin: 0; } @media print { .sheet-stage { zoom: 1 !important; } .no-print { display: none !important; } body { background: #fff !important; } .sheet, .a4-half { box-shadow: none !important; margin: 0 !important; break-after: page; } .sheet:last-child, .a4-half:last-child { break-after: auto; } }`}</style>
+            <style>{`@page { ${paperWidth ? '' : 'size: A4; '}margin: 0; } @media print { .receipt { box-shadow: none !important; margin: 0 !important; break-after: page; } .receipt:last-child { break-after: auto; } .sheet-stage { zoom: 1 !important; } .no-print { display: none !important; } body { background: #fff !important; } .sheet, .a4-half { box-shadow: none !important; margin: 0 !important; break-after: page; } .sheet:last-child, .a4-half:last-child { break-after: auto; } }`}</style>
 
             <div className="no-print mx-auto mb-4 flex w-[210mm] max-w-full flex-wrap items-center justify-between gap-3 px-2">
                 <div className="text-sm text-neutral-600">
@@ -599,31 +723,36 @@ export default function PrintInvoice({ documents, company }: Props) {
                         </div>
                     )}
                 </div>
-                <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
-                    <div className="flex shrink-0 gap-1 rounded-lg bg-neutral-300/60 p-1 text-sm">
-                        {(
-                            [
-                                ['full', '1 per A4'],
-                                ['half', '2 per A4'],
-                            ] as const
-                        ).map(([value, label]) => (
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                    <div className="flex gap-1 rounded-lg bg-neutral-300/60 p-1 text-sm">
+                        {layouts.map(({ value, label }) => (
                             <button
                                 key={value}
                                 type="button"
                                 onClick={() => changeLayout(value)}
-                                className={`rounded-md px-3 py-1 font-medium ${layout === value ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
+                                className={`flex-1 rounded-md px-3 py-1 font-medium whitespace-nowrap ${layout === value ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
                             >
                                 {label}
                             </button>
                         ))}
                     </div>
-                    <button type="button" onClick={() => window.print()} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2f7de1] px-4 py-2 text-sm font-semibold text-white shadow hover:bg-[#2468cc]">
+                    <button
+                        type="button"
+                        onClick={() => (paperWidth ? printReceipts(paperWidth) : window.print())}
+                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2f7de1] px-4 py-2 text-sm font-semibold text-white shadow hover:bg-[#2468cc]"
+                    >
                         <Printer className="size-4" /> Cetak / Simpan PDF
                     </button>
                 </div>
             </div>
 
-            {half ? (
+            {paperWidth ? (
+                <div className="space-y-4 print:space-y-0">
+                    {documents.map((doc) => (
+                        <ThermalInvoice key={doc.invoice.id} doc={doc} company={company} narrow={paperWidth === 58} />
+                    ))}
+                </div>
+            ) : half ? (
                 <div className="sheet-stage space-y-6 print:space-y-0" style={{ zoom: scale }}>
                     {sheets.map((sheet, index) => (
                         <div key={index} className="a4-half mx-auto flex h-[297mm] w-[210mm] flex-col bg-white shadow-xl">
