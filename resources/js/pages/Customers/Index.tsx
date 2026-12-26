@@ -165,16 +165,6 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
             <Card>
                 <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
                     <SearchInput value={filters.search} placeholder="Cari nama, kode, username, WhatsApp..." extra={{ pemilik: filters.pemilik || undefined, status: filters.status || undefined, router_id: filters.router_id || undefined, kontak: filters.kontak || undefined, sort: filters.sort || undefined, direction: filters.sort ? filters.direction : undefined }} />
-                    <Select className="sm:w-44" value={filters.status} onChange={(event) => applyFilter('status', event.target.value)} aria-label="Filter status">
-                        <option value="">Semua status</option>
-                        <option value="active">Aktif</option>
-                        <option value="isolated">Isolir</option>
-                        <option value="inactive">Nonaktif</option>
-                    </Select>
-                    <Select className="sm:w-48" value={filters.kontak} onChange={(event) => applyFilter('kontak', event.target.value)} aria-label="Filter kontak">
-                        <option value="">Semua kontak</option>
-                        <option value="tanpa-wa">Tanpa nomor WhatsApp</option>
-                    </Select>
                     <Select className="sm:w-48" value={filters.router_id} onChange={(event) => applyFilter('router_id', event.target.value)} aria-label="Filter router">
                         <option value="">Semua router</option>
                         {routers.map((item) => (
@@ -182,6 +172,12 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
                                 {item.name}
                             </option>
                         ))}
+                    </Select>
+                    <Select className="sm:w-44" value={filters.status} onChange={(event) => applyFilter('status', event.target.value)} aria-label="Filter status">
+                        <option value="">Semua status</option>
+                        <option value="active">Aktif</option>
+                        <option value="isolated">Isolir</option>
+                        <option value="inactive">Nonaktif</option>
                     </Select>
                     <Select className="sm:w-48" value={filters.pemilik} onChange={(event) => applyFilter('pemilik', event.target.value)} aria-label="Filter pemilik">
                         <option value="">Semua pemilik</option>
