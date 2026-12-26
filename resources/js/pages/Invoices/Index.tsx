@@ -344,18 +344,6 @@ export default function InvoicesIndex({
                         extra={{ status: filters.status || undefined, router: filters.router || undefined }}
                     />
                     <Select
-                        className="sm:w-44"
-                        value={filters.status}
-                        onChange={(event) => applyFilter({ status: event.target.value })}
-                        aria-label="Filter status"
-                    >
-                        <option value="">Semua status</option>
-                        <option value="unpaid">Belum bayar</option>
-                        <option value="partial">Sebagian</option>
-                        <option value="paid">Lunas</option>
-                        <option value="cancelled">Batal</option>
-                    </Select>
-                    <Select
                         className="sm:w-52"
                         value={filters.router}
                         onChange={(event) => applyFilter({ router: event.target.value })}
@@ -367,6 +355,18 @@ export default function InvoicesIndex({
                                 {item.name}
                             </option>
                         ))}
+                    </Select>
+                    <Select
+                        className="sm:w-44"
+                        value={filters.status}
+                        onChange={(event) => applyFilter({ status: event.target.value })}
+                        aria-label="Filter status"
+                    >
+                        <option value="">Semua status</option>
+                        <option value="unpaid">Belum bayar</option>
+                        <option value="partial">Sebagian</option>
+                        <option value="paid">Lunas</option>
+                        <option value="cancelled">Batal</option>
                     </Select>
                 </div>
                 {canCollect && (
