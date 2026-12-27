@@ -59,8 +59,10 @@ const palettes: Record<IsolirThemeKey, Palette> = {
  * Merakit satu file HTML mandiri: CSS dan logo tertanam, tanpa font/CDN/skrip luar, sehingga tetap tampil
  * ketika pelanggan terisolir hanya bisa membuka subdomain ini. Pelanggan memasukkan ID, lalu dialihkan ke
  * halaman tagihan di aplikasi utama. Parameter ?id= pada URL mengisi dan mengalihkan otomatis.
+ *
+ * `scriptNonce` hanya untuk pratinjau di dalam aplikasi; file yang diunduh tidak memerlukannya.
  */
-export function buildIsolirHtml(config: IsolirConfig): string {
+export function buildIsolirHtml(config: IsolirConfig, scriptNonce = ''): string {
     const p = palettes[config.theme];
     const accent = safeColor(config.accent);
     const payBase = safeUrl(config.payBaseUrl).replace(/\/+$/, '');
@@ -153,7 +155,7 @@ ${waLink ? `<div class="sep">atau</div>\n<a class="btn wa" href="${escapeHtml(wa
 <p class="hint">ID Pelanggan tertera pada invoice atau pesan WhatsApp tagihan Anda.</p>
 <footer>&copy; <span id="y"></span> ${company}</footer>
 </main>
-<script>
+<script${scriptNonce ? ` nonce="${escapeHtml(scriptNonce)}"` : ''}>
 (function(){
 var base=${JSON.stringify(payBase)};
 var f=document.getElementById('f'),i=document.getElementById('id'),e=document.getElementById('err');

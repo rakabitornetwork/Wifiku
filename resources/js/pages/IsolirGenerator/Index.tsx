@@ -99,6 +99,8 @@ export default function IsolirGeneratorIndex({ defaults }: { defaults: Defaults 
 
     const set = <K extends keyof IsolirConfig>(key: K, value: IsolirConfig[K]) => setConfig((current) => ({ ...current, [key]: value }));
     const html = useMemo(() => buildIsolirHtml(config), [config]);
+    // Iframe srcDoc mewarisi CSP halaman ini, jadi skrip pratinjau hanya berjalan bila membawa nonce yang sama.
+    const previewHtml = useMemo(() => buildIsolirHtml(config, document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce), [config]);
     const fileSize = useMemo(() => new Blob([html]).size, [html]);
     const [imageError, setImageError] = useState<string | null>(null);
     const heroInput = useRef<HTMLInputElement>(null);
@@ -351,7 +353,7 @@ export default function IsolirGeneratorIndex({ defaults }: { defaults: Defaults 
                         <div className="bg-muted/40 p-4">
                             <iframe
                                 title="Preview halaman isolir"
-                                srcDoc={html}
+                                srcDoc={previewHtml}
                                 sandbox="allow-scripts"
                                 className={cn('mx-auto block rounded-xl border bg-white shadow-lg', device === 'mobile' ? 'h-[680px] w-[380px] max-w-full' : 'h-[640px] w-full')}
                             />

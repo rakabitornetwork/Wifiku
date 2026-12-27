@@ -10,8 +10,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Header keamanan untuk semua respons aplikasi, termasuk halaman 404.
  *
- * CSP masih report-only: pelanggaran hanya tercatat di konsol browser dan tidak ada yang diblokir. Sebelum diganti menjadi
- * Content-Security-Policy, skrip inline di pratinjau Generator Halaman Isolir (iframe srcDoc mewarisi CSP) harus ditangani dulu.
+ * CSP memblokir skrip inline tanpa nonce serta sumber luar yang tidak terdaftar. Layanan luar baru yang dipanggil dari browser
+ * (ubin peta, gambar, API) harus ditambahkan ke kebijakan di bawah.
  */
 class AddSecurityHeaders
 {
@@ -27,7 +27,7 @@ class AddSecurityHeaders
 
         // Server dev Vite memuat aset dari port lain, jadi CSP hanya berlaku untuk aset hasil build.
         if (! Vite::isRunningHot()) {
-            $response->headers->set('Content-Security-Policy-Report-Only', $this->contentSecurityPolicy($nonce));
+            $response->headers->set('Content-Security-Policy', $this->contentSecurityPolicy($nonce));
         }
 
         return $response;

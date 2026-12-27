@@ -35,15 +35,14 @@ class SecurityHeadersTest extends TestCase
     private function assertSecurityHeaders(TestResponse $response): void
     {
         $response->assertHeader('X-Frame-Options', 'SAMEORIGIN')
-            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-            ->assertHeaderMissing('Content-Security-Policy');
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 
         $this->assertNotSame('', $this->nonce($response));
     }
 
     private function nonce(TestResponse $response): string
     {
-        $policy = (string) $response->headers->get('Content-Security-Policy-Report-Only');
+        $policy = (string) $response->headers->get('Content-Security-Policy');
 
         $this->assertMatchesRegularExpression("/script-src 'self' 'nonce-[A-Za-z0-9]+'/", $policy);
         preg_match("/'nonce-([A-Za-z0-9]+)'/", $policy, $matches);
