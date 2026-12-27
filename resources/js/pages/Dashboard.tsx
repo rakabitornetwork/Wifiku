@@ -29,7 +29,7 @@ type Props = {
 export default function Dashboard({ stats, widgets, routers }: Props) {
     const sort = useClientSort(routers, { name: (row) => row.name, host: (row) => row.host, status: (row) => row.status, last_checked: (row) => row.last_checked_at });
     return (
-        <>
+        <div className="[&_[data-slot=card-title]]:font-medium">
             <PageHeader title="Dashboard" description="Ringkasan operasional jaringan dan pelanggan." />
 
             {(widgets.finance || widgets.attention) && (
@@ -117,7 +117,7 @@ export default function Dashboard({ stats, widgets, routers }: Props) {
                 </Card>
                 {widgets.activity && <ActivityWidget items={widgets.activity} />}
             </div>
-        </>
+        </div>
     );
 }
 

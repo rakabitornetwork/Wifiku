@@ -24,7 +24,7 @@ export function CardHeader({ title, description, action, tone, icon }: { title: 
                 <div className="relative flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-auto">
                     <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/20 ring-1 ring-white/30 backdrop-blur-sm">{sized('size-5')}</span>
                     <div className="min-w-0">
-                        <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+                        <h2 data-slot="card-title" className="text-[15px] font-semibold tracking-tight">{title}</h2>
                         {description && <p className="mt-0.5 text-xs text-white/80">{description}</p>}
                     </div>
                 </div>
@@ -36,7 +36,7 @@ export function CardHeader({ title, description, action, tone, icon }: { title: 
     return (
         <div className="flex items-start justify-between gap-3 border-b px-4 py-4 sm:gap-4 sm:px-6">
             <div className="min-w-0">
-                <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+                <h2 data-slot="card-title" className="text-[15px] font-semibold tracking-tight">{title}</h2>
                 {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
             </div>
             {action}
