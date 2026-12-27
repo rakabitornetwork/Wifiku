@@ -28,9 +28,8 @@ type Props = {
 
 export default function Dashboard({ stats, widgets, routers }: Props) {
     const sort = useClientSort(routers, { name: (row) => row.name, host: (row) => row.host, status: (row) => row.status, last_checked: (row) => row.last_checked_at });
-    // Judul kartu dashboard lebih kecil; di HP kotak judul berwarna juga dirapatkan.
     return (
-        <div className="[&_[data-slot=card-title]]:text-xs [&_[data-slot=card-title]]:font-medium max-sm:[&_[data-slot=card-header]]:gap-2 max-sm:[&_[data-slot=card-header]]:px-3 max-sm:[&_[data-slot=card-header]]:py-2 max-sm:[&_[data-slot=card-icon]]:size-7 max-sm:[&_[data-slot=card-icon]]:rounded-lg max-sm:[&_[data-slot=card-icon]_svg]:size-3.5 max-sm:[&_[data-slot=card-description]]:mt-0 max-sm:[&_[data-slot=card-description]]:text-[11px] max-sm:[&_[data-slot=card-description]]:leading-tight">
+        <>
             <PageHeader title="Dashboard" description="Ringkasan operasional jaringan dan pelanggan." />
 
             {(widgets.finance || widgets.attention) && (
@@ -118,7 +117,7 @@ export default function Dashboard({ stats, widgets, routers }: Props) {
                 </Card>
                 {widgets.activity && <ActivityWidget items={widgets.activity} />}
             </div>
-        </div>
+        </>
     );
 }
 
