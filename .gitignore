@@ -24,3 +24,6 @@ Homestead.json
 
 # Database aplikasi lama (berisi data pelanggan)
 /ss/
+
+# Setting Claude Code pribadi per mesin
+.claude/settings.local.json
