@@ -19,13 +19,13 @@ export function CardHeader({ title, description, action, tone, icon }: { title: 
         const sized = (iconClass: string) => (isValidElement(icon) ? cloneElement(icon as ReactElement<{ className?: string }>, { className: iconClass }) : icon);
 
         return (
-            <div className={cn('group relative flex flex-wrap items-center justify-between gap-2 overflow-hidden rounded-t-2xl px-3 py-2 sm:flex-nowrap sm:py-4 sm:gap-4 sm:px-6', statTones[tone].card)}>
+            <div className={cn('group relative flex flex-wrap items-center justify-between gap-2 overflow-hidden rounded-t-2xl px-3 py-2 sm:flex-nowrap sm:px-6', statTones[tone].card)}>
                 <span className="pointer-events-none absolute -right-3 -bottom-6 text-white/10 transition duration-500 group-hover:scale-110 group-hover:text-white/15 [&>svg]:rotate-12">{sized('size-24')}</span>
                 <div className="relative flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-auto">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-lg sm:size-10 sm:rounded-xl bg-white/20 ring-1 ring-white/30 backdrop-blur-sm">{sized('size-3.5 sm:size-5')}</span>
+                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/20 ring-1 ring-white/30 backdrop-blur-sm">{sized('size-3.5')}</span>
                     <div className="min-w-0">
                         <h2 className="text-xs font-medium tracking-tight">{title}</h2>
-                        {description && <p className="text-[11px] leading-tight text-white/80 sm:mt-0.5 sm:text-xs sm:leading-4">{description}</p>}
+                        {description && <p className="text-[11px] leading-tight text-white/80">{description}</p>}
                     </div>
                 </div>
                 {action && <div className="relative shrink-0">{action}</div>}
@@ -34,10 +34,10 @@ export function CardHeader({ title, description, action, tone, icon }: { title: 
     }
 
     return (
-        <div className="flex items-start justify-between gap-3 border-b px-4 py-4 sm:gap-4 sm:px-6">
+        <div className="flex items-start justify-between gap-3 border-b px-4 py-2.5 sm:gap-4 sm:px-6">
             <div className="min-w-0">
                 <h2 className="text-xs font-medium tracking-tight">{title}</h2>
-                {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+                {description && <p className="text-[11px] leading-tight text-muted-foreground">{description}</p>}
             </div>
             {action}
         </div>
