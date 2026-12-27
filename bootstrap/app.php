@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\EnsureCustomerPortalSession;
 use App\Http\Middleware\EnsureMitra;
 use App\Http\Middleware\EnsureMitraAccessActive;
@@ -20,6 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Global, bukan grup web, agar halaman 404 untuk URL tanpa rute juga mendapat header.
+        $middleware->append(AddSecurityHeaders::class);
+
         $middleware->web(append: [
             HandleInertiaRequests::class,
         ]);
