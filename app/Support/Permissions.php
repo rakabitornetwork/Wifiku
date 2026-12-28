@@ -30,6 +30,8 @@ class Permissions
 
     public const TOPOLOGY_MANAGE = 'topology.manage';
 
+    public const MONITOR_VIEW = 'monitor.view';
+
     public const OUTAGES_MANAGE = 'outages.manage';
 
     public const EXPENSES_MANAGE = 'expenses.manage';
@@ -57,13 +59,18 @@ class Permissions
     public const MITRA_ROLE = 'Mitra';
 
     /**
+     * Role untuk TV kantor: hanya bisa membuka layar monitor.
+     */
+    public const MONITOR_ROLE = 'Monitor';
+
+    /**
      * @return list<string>
      */
     public static function all(): array
     {
         $constants = (new \ReflectionClass(self::class))->getConstants();
 
-        return array_values(array_filter($constants, fn (mixed $value, string $name): bool => ! in_array($name, ['OWNER_ONLY', 'MITRA_ROLE'], true), ARRAY_FILTER_USE_BOTH));
+        return array_values(array_filter($constants, fn (mixed $value, string $name): bool => ! in_array($name, ['OWNER_ONLY', 'MITRA_ROLE', 'MONITOR_ROLE'], true), ARRAY_FILTER_USE_BOTH));
     }
 
     /**
@@ -76,8 +83,9 @@ class Permissions
         return [
             'Owner' => self::all(),
             'Admin' => array_values(array_diff(self::all(), self::OWNER_ONLY)),
-            'Teknisi' => [self::CUSTOMERS_VIEW, self::ASSETS_MANAGE, self::TOPOLOGY_VIEW, self::OUTAGES_MANAGE],
+            'Teknisi' => [self::CUSTOMERS_VIEW, self::ASSETS_MANAGE, self::TOPOLOGY_VIEW, self::MONITOR_VIEW, self::OUTAGES_MANAGE],
             self::MITRA_ROLE => [],
+            self::MONITOR_ROLE => [self::MONITOR_VIEW],
         ];
     }
 }

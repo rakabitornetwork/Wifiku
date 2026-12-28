@@ -22,6 +22,7 @@ const roleLabels: Record<string, { label: string; hint: string }> = {
     Owner: { label: 'Owner', hint: 'Akses penuh, termasuk pengaturan, pengguna, dan audit log.' },
     Admin: { label: 'Admin / Kasir', hint: 'Operasional harian: pelanggan, tagihan, kasir, voucher, OPEX, laporan.' },
     Teknisi: { label: 'Teknisi', hint: 'Lihat pelanggan, kelola ONT, lihat peta, umumkan gangguan.' },
+    Monitor: { label: 'Layar Monitor', hint: 'Hanya membuka layar monitor di TV. Tidak bisa melihat data pelanggan atau halaman lain.' },
     Mitra: { label: 'Mitra Penagih', hint: 'Mitra memiliki pelanggan sendiri, mencatat pembayaran tunainya, dan membayar biaya akses bulanan kepada Owner.' },
 };
 

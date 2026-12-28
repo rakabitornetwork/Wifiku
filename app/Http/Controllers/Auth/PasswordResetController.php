@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Whatsapp\AdminNotifier;
+use App\Support\Permissions;
 use App\Support\Toast;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
@@ -39,7 +40,12 @@ class PasswordResetController extends Controller
 
         try {
             Password::sendResetLink(
-                ['email' => strtolower(trim($validated['email'])), 'is_active' => true],
+                [
+                    'email' => strtolower(trim($validated['email'])),
+                    'is_active' => true,
+                    // Password akun Monitor hanya diatur Owner lewat menu pengguna.
+                    'bukan_monitor' => fn ($query) => $query->whereDoesntHave('roles', fn ($roles) => $roles->where('name', Permissions::MONITOR_ROLE)),
+                ],
                 fn (User $user, string $token) => self::deliver($user, $token, $notifier),
             );
         } catch (Throwable $exception) {

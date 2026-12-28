@@ -1,5 +1,5 @@
-import { usePoll } from '@inertiajs/react';
-import { Box, LayoutGrid, Maximize, Search, X } from 'lucide-react';
+import { Link, usePoll } from '@inertiajs/react';
+import { Box, LayoutGrid, Maximize, MonitorPlay, Search, X } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import { loadCustomerPopup } from '@/Components/customerPopup';
@@ -8,22 +8,23 @@ import { HOUSE_STATES } from '@/Components/network3d/colors';
 import { type HouseState, houseState, layoutNetwork } from '@/Components/network3d/layout';
 import { type CameraFocus, NetworkCanvas } from '@/Components/network3d/NetworkCanvas';
 import { NetworkSummary } from '@/Components/network3d/NetworkSummary';
-import type { NetworkCustomer, NetworkOdp, NetworkRouter } from '@/Components/network3d/types';
+import type { IdentifiedCustomer, NetworkOdp, NetworkRouter } from '@/Components/network3d/types';
 import { PageHeader } from '@/Components/PageHeader';
 import { TopologyTabs } from '@/Components/TopologyTabs';
-import { Button } from '@/Components/ui/Button';
+import { Button, buttonClass } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { Input, Select } from '@/Components/ui/Field';
 import { EmptyState } from '@/Components/ui/Table';
 import { useCan } from '@/Hooks/useCan';
 
-type Props = { routers: NetworkRouter[]; odps: NetworkOdp[]; customers: NetworkCustomer[] };
+type Props = { routers: NetworkRouter[]; odps: NetworkOdp[]; customers: IdentifiedCustomer[] };
 
 const REFRESH_MS = 60_000;
 const NARROW_SCREEN = '(max-width: 640px)';
 
 export default function TopologyNetwork({ routers, odps, customers }: Props) {
-    const canOpenCustomer = useCan()('customers.view');
+    const can = useCan();
+    const canOpenCustomer = can('customers.view');
     const [mode, setMode] = useState<'3d' | 'summary'>(() => (canRun3D(readDeviceSignals()) ? '3d' : 'summary'));
     const [failed, setFailed] = useState(false);
     const [chosenRouter, setChosenRouter] = useState('');
@@ -84,7 +85,17 @@ export default function TopologyNetwork({ routers, odps, customers }: Props) {
 
     return (
         <>
-            <PageHeader title="Jaringan 3D" description="Kondisi semua router, ODP, dan pelanggan. Letak rumah hanya denah, bukan lokasi sebenarnya." />
+            <PageHeader
+                title="Jaringan 3D"
+                description="Kondisi semua router, ODP, dan pelanggan. Letak rumah hanya denah, bukan lokasi sebenarnya."
+                actions={
+                    can('monitor.view') && (
+                        <Link href="/monitor" className={buttonClass('outline')}>
+                            <MonitorPlay className="size-4" /> Layar monitor
+                        </Link>
+                    )
+                }
+            />
             <TopologyTabs />
 
             <Card className="overflow-hidden">
@@ -162,7 +173,7 @@ export default function TopologyNetwork({ routers, odps, customers }: Props) {
 }
 
 /** Info pelanggan yang sama dengan popup peta. Selalu berlatar putih karena warna isinya ditulis untuk latar putih. */
-function CustomerPanel({ customer, isFixed, onClose }: { customer: NetworkCustomer; isFixed: boolean; onClose: () => void }) {
+function CustomerPanel({ customer, isFixed, onClose }: { customer: IdentifiedCustomer; isFixed: boolean; onClose: () => void }) {
     const panel = useRef<HTMLDivElement>(null);
     const content = useRef<HTMLDivElement>(null);
     const initial = useRef(customer);

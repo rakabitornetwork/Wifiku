@@ -40,6 +40,7 @@ use App\Http\Controllers\Mitra\MitraBillingController;
 use App\Http\Controllers\Mitra\MitraCashPaymentController;
 use App\Http\Controllers\Mitra\MitraCustomerController;
 use App\Http\Controllers\Mitra\MitraRecapController;
+use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\MonitoringController;
 use App\Http\Controllers\NetworkMapController;
 use App\Http\Controllers\OdpController;
@@ -75,6 +76,7 @@ use App\Http\Controllers\Webhooks\ChatWebhookController;
 use App\Http\Controllers\Webhooks\HotspotLoginWebhookController;
 use App\Http\Controllers\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Webhooks\PppoeEventWebhookController;
+use App\Http\Middleware\EnsureActiveMonitor;
 use Illuminate\Support\Facades\Route;
 
 // Halaman utama: landing page perusahaan (publik). Panel admin dibuka lewat /login atau tombol Dashboard.
@@ -178,6 +180,9 @@ Route::middleware(['auth', 'mitra'])->prefix('mitra')->name('mitra.')->group(fun
         Route::get('/rekap', [MitraRecapController::class, 'index'])->name('recap');
     });
 });
+
+// Di luar panel admin: akun Monitor (TV kantor) hanya boleh membuka halaman ini.
+Route::get('/monitor', MonitorController::class)->name('monitor')->middleware(['auth', EnsureActiveMonitor::class, 'can:monitor.view']);
 
 Route::middleware(['auth', 'not-mitra'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');

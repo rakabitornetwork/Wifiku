@@ -35,6 +35,12 @@ class LoginController extends Controller
             return redirect()->route('mitra.customers');
         }
 
+        if ($request->user()->isMonitor()) {
+            $request->session()->forget('url.intended');
+
+            return redirect()->route('monitor');
+        }
+
         return redirect()->intended(route('dashboard'));
     }
 

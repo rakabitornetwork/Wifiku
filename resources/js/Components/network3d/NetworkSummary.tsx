@@ -31,7 +31,7 @@ export function NetworkSummary({ islands, visible, selectedId, selectable, onSel
                                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                                     {shown.map(({ customer }) => {
                                         const state = houseState(customer);
-                                        const label = `${customer.name}, ${stateLabel(state)}`;
+                                        const label = `${customer.name ?? 'Pelanggan'}, ${stateLabel(state)}`;
 
                                         return (
                                             <button

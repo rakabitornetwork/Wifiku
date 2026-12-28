@@ -109,6 +109,11 @@ class User extends Authenticatable
         return $this->hasRole(Permissions::MITRA_ROLE);
     }
 
+    public function isMonitor(): bool
+    {
+        return $this->hasRole(Permissions::MONITOR_ROLE);
+    }
+
     /**
      * Akses mitra berlaku sampai dan termasuk mitra_access_until; biaya 0 berarti gratis (selalu aktif).
      */

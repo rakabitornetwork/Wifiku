@@ -30,6 +30,7 @@ import { MapControls } from 'three/addons/controls/MapControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import { stateColor } from './colors';
+import { isTooSlow } from '../landing/hero3d/support';
 import { type Group, GROUP_HEADER, type HouseSpot, houseState, type Island, ISLAND_HEADER } from './layout';
 
 export interface NetworkScene {
@@ -39,6 +40,8 @@ export interface NetworkScene {
     /** `undefined` = seluruh jaringan, `null` = pulau pelanggan tanpa router. */
     focusRouter(id: number | null | undefined): void;
     select(id: number | null): void;
+    /** Layar monitor: gerak pelan terus-menerus, tanpa kendali pengguna. */
+    setTouring(on: boolean): void;
     setDark(dark: boolean): void;
     dispose(): void;
 }
@@ -64,6 +67,11 @@ const MAX_PIXEL_RATIO = 1.75;
 const TILT = MathUtils.degToRad(42);
 const YAW = MathUtils.degToRad(18);
 const FOCUS_SECONDS = 0.5;
+const TOUR_FOCUS_SECONDS = 3;
+const TOUR_SWAY = MathUtils.degToRad(9);
+/** Sedikit di bawah 1/30 detik supaya layar 60 Hz tepat menggambar tiap dua bingkai. */
+const TOUR_FRAME_MS = 30;
+const UP = new Vector3(0, 1, 0);
 const DRAG_TOLERANCE_PX = 6;
 const DETAIL_LABEL_DISTANCE = 48;
 const HOUSE_DISTANCE = 15;
@@ -72,6 +80,9 @@ const LABEL = 'pointer-events-none rounded-md px-2 py-0.5 text-center whitespace
 const ISLAND_LABEL = `${LABEL} bg-slate-900/85 text-xs font-semibold text-white`;
 const GROUP_LABEL = `${LABEL} border border-slate-300 bg-white/95 text-[11px] font-medium text-slate-700`;
 const ALERT_LABEL = `${LABEL} bg-red-600 text-[11px] font-semibold text-white`;
+
+/** Layar monitor dibaca dari jauh, jadi labelnya lebih besar. */
+const FAR_TEXT = 'lg:text-lg';
 
 const layoutKey = (islands: Island[]) => JSON.stringify(islands.map((island) => [island.router?.id, island.width, island.depth, island.x, island.z, island.groups.map((group) => [group.odp?.id, group.x, group.z, group.houses.map((house) => house.customer.id)])]));
 
@@ -172,6 +183,14 @@ export function createNetworkScene(container: HTMLElement, { dark, selectable, o
     let flight: { from: Vector3; to: Vector3; offsetFrom: Vector3; offsetTo: Vector3; start: number } | undefined;
     let lastFocus: () => void = () => focusRouter(undefined);
     let userMoved = false;
+    let touring = false;
+    /** Perangkat lambat tidak berayun; layar hanya digambar saat berpindah atau data berubah. */
+    let tooSlow = false;
+    let frameGaps: number[] = [];
+    let lastTick: number | undefined;
+    let lastDraw = 0;
+    /** Jarak kamera ke titik tujuan sebelum ayunan tur ditambahkan. */
+    const restOffset = new Vector3();
 
     function invalidate(): void {
         if (!disposed && frame === 0) {
@@ -182,17 +201,38 @@ export function createNetworkScene(container: HTMLElement, { dark, selectable, o
     function draw(now: number): void {
         frame = 0;
 
+        if (touring && !tooSlow) {
+            if (lastTick !== undefined && frameGaps.length < 60) {
+                frameGaps.push((now - lastTick) / 1000);
+                tooSlow = isTooSlow(frameGaps);
+            }
+            lastTick = now;
+            if (!document.hidden) {
+                invalidate();
+            }
+            if (now - lastDraw < TOUR_FRAME_MS) {
+                return;
+            }
+            lastDraw = now;
+        }
+
         if (flight) {
-            const progress = Math.min(1, (now - flight.start) / 1000 / FOCUS_SECONDS);
+            const progress = Math.min(1, (now - flight.start) / 1000 / (touring ? TOUR_FOCUS_SECONDS : FOCUS_SECONDS));
             const eased = 1 - (1 - progress) ** 3;
             controls.target.lerpVectors(flight.from, flight.to, eased);
-            camera.position.lerpVectors(flight.offsetFrom, flight.offsetTo, eased).add(controls.target);
+            restOffset.lerpVectors(flight.offsetFrom, flight.offsetTo, eased);
+            camera.position.copy(restOffset).add(controls.target);
             if (progress === 1) {
                 flight = undefined;
             } else {
                 invalidate();
             }
             controls.update();
+        }
+
+        if (touring && !tooSlow) {
+            camera.position.copy(restOffset).applyAxisAngle(UP, Math.sin(now / 7000) * TOUR_SWAY).add(controls.target);
+            camera.lookAt(controls.target);
         }
 
         const isClose = camera.position.distanceTo(controls.target) < DETAIL_LABEL_DISTANCE;
@@ -289,13 +329,14 @@ export function createNetworkScene(container: HTMLElement, { dark, selectable, o
 
         islands.forEach((island, index) => {
             const status = island.router?.status ?? 'unknown';
+            const size = touring ? ` ${FAR_TEXT}` : '';
             towers[index].forEach((mesh) => (mesh.material = materials.tower[status]));
-            islandLabels[index].element.className = status === 'offline' ? ALERT_LABEL : ISLAND_LABEL;
+            islandLabels[index].element.className = (status === 'offline' ? ALERT_LABEL : ISLAND_LABEL) + size;
             islandLabels[index].element.textContent = islandText(island);
         });
         groupLabels.forEach(({ label, island, group }) => {
             const data = islands[island].groups[group];
-            label.element.className = (data.odp?.open_outages_count ?? 0) > 0 ? ALERT_LABEL : GROUP_LABEL;
+            label.element.className = ((data.odp?.open_outages_count ?? 0) > 0 ? ALERT_LABEL : GROUP_LABEL) + (touring ? ` ${FAR_TEXT}` : '');
             label.element.textContent = groupText(data);
         });
 
@@ -350,11 +391,12 @@ export function createNetworkScene(container: HTMLElement, { dark, selectable, o
 
         if (isInstant) {
             flight = undefined;
+            restOffset.copy(offsetTo);
             controls.target.copy(target);
             camera.position.copy(target).add(offsetTo);
             controls.update();
         } else {
-            flight = { from: controls.target.clone(), to: target, offsetFrom: camera.position.clone().sub(controls.target), offsetTo, start: performance.now() };
+            flight = { from: controls.target.clone(), to: target, offsetFrom: touring ? restOffset.clone() : camera.position.clone().sub(controls.target), offsetTo, start: performance.now() };
         }
         invalidate();
     }
@@ -412,6 +454,12 @@ export function createNetworkScene(container: HTMLElement, { dark, selectable, o
     function handleStart(): void {
         flight = undefined;
         userMoved = true;
+    }
+
+    function handleVisibility(): void {
+        // Jeda saat tersembunyi bukan tanda perangkat lambat.
+        lastTick = undefined;
+        invalidate();
     }
 
     function handleLost(event: Event): void {
@@ -477,6 +525,18 @@ export function createNetworkScene(container: HTMLElement, { dark, selectable, o
             placeRing();
             invalidate();
         },
+        setTouring(on) {
+            if (on === touring) {
+                return;
+            }
+            touring = on;
+            controls.enabled = !on;
+            lastTick = undefined;
+            frameGaps = [];
+            restOffset.copy(camera.position).sub(controls.target);
+            document[on ? 'addEventListener' : 'removeEventListener']('visibilitychange', handleVisibility);
+            invalidate();
+        },
         setDark(next) {
             palette = next ? NIGHT : DAY;
             paint();
@@ -488,6 +548,7 @@ export function createNetworkScene(container: HTMLElement, { dark, selectable, o
             disposed = true;
             cancelAnimationFrame(frame);
             resizeObserver.disconnect();
+            document.removeEventListener('visibilitychange', handleVisibility);
             controls.dispose();
             canvas.removeEventListener('webglcontextlost', handleLost);
             canvas.removeEventListener('pointerdown', handleDown);

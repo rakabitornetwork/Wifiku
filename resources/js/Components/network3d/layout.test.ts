@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { houseState, type Island, layoutNetwork } from './layout.ts';
 import type { NetworkCustomer, NetworkOdp, NetworkRouter } from './types.ts';
 
-const customer = (id: number, extra: Partial<NetworkCustomer> = {}): NetworkCustomer => ({ id, customer_code: `C${id}`, name: `Pelanggan ${id}`, status: 'active', online: true, router_id: 1, odp_id: null, ...extra });
+const customer = (id: number, extra: Partial<NetworkCustomer> = {}): NetworkCustomer => ({ id, name: `Pelanggan ${id}`, status: 'active', online: true, router_id: 1, odp_id: null, ...extra });
 const network = (id: number): NetworkRouter => ({ id, name: `Router ${id}`, status: 'online' });
 const odp = (id: number): NetworkOdp => ({ id, code: `ODP-${id}`, name: `ODP ${id}`, total_ports: 8, customers_count: 0, open_outages_count: 0 });
 const many = (from: number, count: number, extra: Partial<NetworkCustomer>) => Array.from({ length: count }, (_, index) => customer(from + index, extra));

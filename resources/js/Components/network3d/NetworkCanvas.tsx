@@ -12,13 +12,17 @@ type Props = {
     selectedId: number | null;
     focus: CameraFocus | null;
     selectable: boolean;
+    /** Kamera berkeliling sendiri dan tidak bisa digeser; dipakai layar monitor. */
+    touring?: boolean;
+    /** Selalu gelap, tidak mengikuti tema aplikasi. */
+    alwaysDark?: boolean;
     onSelect: (id: number | null) => void;
     onFailed: () => void;
 };
 
 /** Jembatan React ke adegan three.js; three.js baru diunduh saat komponen ini tampil. */
 export function NetworkCanvas(props: Props) {
-    const { islands, visible, selectedId, focus, selectable } = props;
+    const { islands, visible, selectedId, focus, selectable, touring = false, alwaysDark = false } = props;
     const containerRef = useRef<HTMLDivElement>(null);
     const latest = useRef(props);
     latest.current = props;
@@ -33,7 +37,7 @@ export function NetworkCanvas(props: Props) {
         }
 
         const root = document.documentElement;
-        const isDark = () => root.classList.contains('dark');
+        const isDark = () => alwaysDark || root.classList.contains('dark');
         let cancelled = false;
         let created: NetworkScene | undefined;
         const themeObserver = new MutationObserver(() => created?.setDark(isDark()));
@@ -63,8 +67,9 @@ export function NetworkCanvas(props: Props) {
             .catch(fail);
 
         return teardown;
-    }, [selectable]);
+    }, [selectable, alwaysDark]);
 
+    useEffect(() => scene?.setTouring(touring), [scene, touring]);
     useEffect(() => scene?.update(islands, visible), [scene, islands, visible]);
     useEffect(() => scene?.select(selectedId), [scene, selectedId]);
     useEffect(() => {

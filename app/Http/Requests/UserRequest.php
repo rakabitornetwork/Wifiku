@@ -47,7 +47,7 @@ class UserRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
             'phone' => ['nullable', 'string', 'regex:/^62\d{8,13}$/'],
-            'role' => ['required', Rule::in([...RoleSeeder::ROLES, Permissions::MITRA_ROLE])],
+            'role' => ['required', Rule::in([...RoleSeeder::ROLES, Permissions::MITRA_ROLE, Permissions::MONITOR_ROLE])],
             'password' => [$user ? 'nullable' : 'required', 'string', 'min:8', 'max:100'],
             'is_active' => ['boolean'],
             'mitra_monthly_fee' => ['required_if:role,'.Permissions::MITRA_ROLE, 'nullable', 'integer', 'min:0', 'max:100000000'],
