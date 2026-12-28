@@ -23,19 +23,9 @@ import {
 } from 'three';
 
 import { cablePoints, HOUSE, houseTap, ISLAND, ODPS, odpTap, type Point, POLE_HEIGHT, ROOF_COLORS, TOWER, towerTap, TREES, VIEW, WINDOW } from './layout';
+import { DAY, NIGHT } from './palette';
 import { clampDelta, FRAME_SAMPLE_SIZE, houseArrival, houseGlow, isTooSlow } from './support';
-
-export interface HeroScene {
-    setDark(dark: boolean): void;
-    setRunning(running: boolean): void;
-    dispose(): void;
-}
-
-interface Options {
-    dark: boolean;
-    onReady(): void;
-    onLost(): void;
-}
+import type { LandingScene, LandingSceneOptions } from './useLandingScene';
 
 interface House {
     index: number;
@@ -45,9 +35,6 @@ interface House {
     trunk: CatmullRomCurve3;
     drop: CatmullRomCurve3;
 }
-
-const DAY = { grass: '#86d39a', soil: '#b98a63', wall: '#ffffff', metal: '#94a3b8', wood: '#8b6a4f', leaf: '#3fa66b', cable: '#6366f1', pulse: '#a21caf', ring: '#4f46e5', windowOff: '#a9b8cc', windowOn: '#ffc94d', sky: '#ffffff', ground: '#c7d2fe', sun: '#fff4dc', skyPower: 1.9, sunPower: 2.1 };
-const NIGHT: typeof DAY = { grass: '#2f6b5b', soil: '#4b3b52', wall: '#aab4dc', metal: '#7c8bb5', wood: '#5b4a5c', leaf: '#23745a', cable: '#818cf8', pulse: '#f5d0fe', ring: '#a5b4fc', windowOff: '#2b3357', windowOn: '#ffd166', sky: '#8fa2ff', ground: '#312e81', sun: '#b9c6ff', skyPower: 1.3, sunPower: 1.1 };
 
 const MAX_PIXEL_RATIO = 1.75;
 const TRAVEL_SECONDS = 1.7;
@@ -59,7 +46,7 @@ const EVERYTHING_LIT_SECONDS = houseArrival(8) + PULSE_PERIOD_SECONDS;
 
 const toVector = (point: Point) => new Vector3(...point);
 
-export function createHeroScene(container: HTMLElement, { dark, onReady, onLost }: Options): HeroScene {
+export function createHeroScene(container: HTMLElement, { dark, onReady, onLost }: LandingSceneOptions): LandingScene {
     const renderer = new WebGLRenderer({ alpha: true, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     renderer.shadowMap.enabled = true;

@@ -29,7 +29,7 @@ export type Sections = {
     footer: { body: string };
 };
 
-export type Plan = { name: string; price: number; speed: string | null; description: string | null; highlight: boolean };
+export type Plan = { name: string; price: number; speed: string | null; download_mbps: number | null; description: string | null; highlight: boolean };
 
 /** Tautan WhatsApp dengan pesan awal; null bila nomor belum diisi di Pengaturan. */
 export function waLink(number: string | null, text: string): string | null {

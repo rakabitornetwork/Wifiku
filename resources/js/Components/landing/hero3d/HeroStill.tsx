@@ -3,21 +3,21 @@ import { cn } from '@/lib/utils';
 import { cablePoints, HOUSE, houseTap, ISLAND, ODPS, odpTap, type Point, POLE_HEIGHT, ROOF_COLORS, TOWER, towerTap, TREES, VIEW, WINDOW } from './layout';
 
 const SIZE = 400;
-const SCALE = SIZE / (VIEW.halfSize * 2);
+export const SCALE = SIZE / (VIEW.halfSize * 2);
 const SIN = Math.sin(VIEW.elevation);
 const COS = Math.cos(VIEW.elevation);
 
 /** Proyeksi isometrik yang sama dengan kamera adegan 3D pada posisi diam. */
-function project([x, y, z]: Point): [number, number] {
+export function project([x, y, z]: Point): [number, number] {
     const right = (x - z) / Math.SQRT2;
     const up = (y - VIEW.targetY) * COS - ((x + z) / Math.SQRT2) * SIN;
 
     return [SIZE / 2 + right * SCALE, SIZE / 2 - up * SCALE];
 }
 
-const polygon = (...points: Point[]) => points.map((point) => project(point).map((value) => value.toFixed(1)).join(',')).join(' ');
+export const polygon = (...points: Point[]) => points.map((point) => project(point).map((value) => value.toFixed(1)).join(',')).join(' ');
 
-function cable(from: Point, to: Point, sag: number): string {
+export function cable(from: Point, to: Point, sag: number): string {
     const [start, middle, end] = cablePoints(from, to, sag).map(project);
     // Titik kendali kuadratik yang membuat kurva melewati titik tengah.
     const control = middle.map((value, axis) => 2 * value - (start[axis] + end[axis]) / 2);
@@ -25,7 +25,7 @@ function cable(from: Point, to: Point, sag: number): string {
     return `M${start.join(' ')} Q${control.join(' ')} ${end.join(' ')}`;
 }
 
-function House({ x, z, roof }: { x: number; z: number; roof: number }) {
+export function House({ x, z, roof }: { x: number; z: number; roof: number }) {
     const half = HOUSE.width / 2;
     const eave = half + HOUSE.roofOverhang;
     const { height } = HOUSE;
@@ -52,7 +52,7 @@ function House({ x, z, roof }: { x: number; z: number; roof: number }) {
     );
 }
 
-function Tree({ x, z, scale }: { x: number; z: number; scale: number }) {
+export function Tree({ x, z, scale }: { x: number; z: number; scale: number }) {
     const [centerX, bottom] = project([x, 0.35 * scale, z]);
     const [, top] = project([x, 1.45 * scale, z]);
     const radius = 0.42 * scale * SCALE;
@@ -60,7 +60,7 @@ function Tree({ x, z, scale }: { x: number; z: number; scale: number }) {
     return <path d={`M${centerX - radius} ${bottom} Q${centerX} ${bottom + radius * 0.9} ${centerX + radius} ${bottom} L${centerX} ${top} Z`} className="fill-[#3fa66b] dark:fill-[#23745a]" />;
 }
 
-function Pole({ x, z }: { x: number; z: number }) {
+export function Pole({ x, z }: { x: number; z: number }) {
     const [centerX, bottom] = project([x, 0, z]);
     const [, top] = project([x, POLE_HEIGHT, z]);
 

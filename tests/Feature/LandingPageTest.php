@@ -63,8 +63,8 @@ class LandingPageTest extends TestCase
         $this->get('/')->assertInertia(
             fn (Assert $page) => $page
                 ->has('plans', 2)
-                ->where('plans.0', ['name' => 'Hemat', 'price' => 120000, 'speed' => '10 Mbps', 'description' => null, 'highlight' => false])
-                ->where('plans.1', ['name' => 'Keluarga', 'price' => 150000, 'speed' => '20 Mbps', 'description' => 'Buat keluarga.', 'highlight' => true]),
+                ->where('plans.0', ['name' => 'Hemat', 'price' => 120000, 'speed' => '10 Mbps', 'download_mbps' => 10, 'description' => null, 'highlight' => false])
+                ->where('plans.1', ['name' => 'Keluarga', 'price' => 150000, 'speed' => '20 Mbps', 'download_mbps' => 20, 'description' => 'Buat keluarga.', 'highlight' => true]),
         );
     }
 
@@ -83,6 +83,32 @@ class LandingPageTest extends TestCase
         $this->assertSame('1.5 Mbps', LandingController::speedLabel('1.5M/1.5M'));
         $this->assertNull(LandingController::speedLabel('abc'));
         $this->assertNull(LandingController::speedLabel(null));
+    }
+
+    public function test_speed_uses_the_download_side_of_the_rate_limit(): void
+    {
+        $expected = [
+            '20M/20M' => 20.0,
+            '5M/20M' => 20.0,
+            '512k/512k' => 0.512,
+            '1G/1G' => 1000.0,
+            '10M' => 10.0,
+            '7M/7M 10M/10M 5250K/5250K 14/14 8 875K/875K' => 7.0,
+            '20Mbps' => 20.0,
+            '5 M/20 M' => 20.0,
+            '5M / 20M' => 20.0,
+            '5M/0' => null,
+            '0/0' => null,
+            '0M/0M' => null,
+            'abc' => null,
+        ];
+
+        foreach ($expected as $rateLimit => $mbps) {
+            $this->assertSame($mbps, LandingController::downloadMbps((string) $rateLimit), (string) $rateLimit);
+        }
+
+        $this->assertNull(LandingController::downloadMbps(null));
+        $this->assertSame('20 Mbps', LandingController::speedLabel('5M/20M'));
     }
 
     public function test_vpn_section_reflects_price_registration_and_active_protocols(): void

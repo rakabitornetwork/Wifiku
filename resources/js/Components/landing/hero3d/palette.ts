@@ -1,0 +1,3 @@
+/** Warna adegan 3D di landing untuk mode terang dan gelap. */
+export const DAY = { grass: '#86d39a', soil: '#b98a63', wall: '#ffffff', metal: '#94a3b8', wood: '#8b6a4f', leaf: '#3fa66b', cable: '#6366f1', pulse: '#a21caf', ring: '#4f46e5', windowOff: '#a9b8cc', windowOn: '#ffc94d', sky: '#ffffff', ground: '#c7d2fe', sun: '#fff4dc', skyPower: 1.9, sunPower: 2.1 };
+export const NIGHT: typeof DAY = { grass: '#2f6b5b', soil: '#4b3b52', wall: '#aab4dc', metal: '#7c8bb5', wood: '#5b4a5c', leaf: '#23745a', cable: '#818cf8', pulse: '#f5d0fe', ring: '#a5b4fc', windowOff: '#2b3357', windowOn: '#ffd166', sky: '#8fa2ff', ground: '#312e81', sun: '#b9c6ff', skyPower: 1.3, sunPower: 1.1 };

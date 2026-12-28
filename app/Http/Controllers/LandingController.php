@@ -113,7 +113,7 @@ class LandingController extends Controller
     /**
      * Paket aktif yang ditandai tampil di landing, termurah dulu; nama yang sama di beberapa router digabung.
      *
-     * @return list<array{name: string, price: int, speed: string|null, description: string|null, highlight: bool}>
+     * @return list<array{name: string, price: int, speed: string|null, download_mbps: float|null, description: string|null, highlight: bool}>
      */
     private function plans(): array
     {
@@ -128,6 +128,7 @@ class LandingController extends Controller
                 'name' => $package->name,
                 'price' => $package->price,
                 'speed' => self::speedLabel($package->rate_limit),
+                'download_mbps' => self::downloadMbps($package->rate_limit),
                 'description' => $package->landing_description,
                 'highlight' => $package->landing_highlight,
             ])
@@ -140,16 +141,44 @@ class LandingController extends Controller
      */
     public static function speedLabel(?string $rateLimit): ?string
     {
-        if ($rateLimit === null || ! preg_match('/^(\d+(?:\.\d+)?)\s*([kKmMgG])/', trim($rateLimit), $matches)) {
+        $download = self::downloadRate($rateLimit);
+
+        if ($download === null) {
             return null;
         }
 
-        $unit = ['k' => 'Kbps', 'm' => 'Mbps', 'g' => 'Gbps'][strtolower($matches[2])];
+        [$number, $unit] = $download;
 
         // Nol di belakang koma dibuang (1.50 → 1.5), bilangan bulat dibiarkan (20 tetap 20).
-        $number = str_contains($matches[1], '.') ? rtrim(rtrim($matches[1], '0'), '.') : $matches[1];
+        $number = str_contains($number, '.') ? rtrim(rtrim($number, '0'), '.') : $number;
 
-        return $number.' '.$unit;
+        return $number.' '.['k' => 'Kbps', 'm' => 'Mbps', 'g' => 'Gbps'][$unit];
+    }
+
+    /**
+     * Kecepatan unduh dalam Mbps, dasar perkiraan waktu unduh di landing.
+     */
+    public static function downloadMbps(?string $rateLimit): ?float
+    {
+        $download = self::downloadRate($rateLimit);
+
+        return $download === null ? null : (float) $download[0] * ['k' => 0.001, 'm' => 1, 'g' => 1000][$download[1]];
+    }
+
+    /**
+     * MikroTik menulis rate limit sebagai unggah/unduh; satu angka saja berlaku untuk keduanya.
+     *
+     * @return array{0: string, 1: string}|null angka dan satuan (k, m, g); null bila tidak dikenali atau nol
+     */
+    private static function downloadRate(?string $rateLimit): ?array
+    {
+        if (! preg_match('/^(\d+(?:\.\d+)?)\s*([kmg])(?:bps)?(?:\s*\/\s*(\d+(?:\.\d+)?)\s*([kmg])(?:bps)?)?(?=\s|$)(?!\s*\/)/i', trim((string) $rateLimit), $matches)) {
+            return null;
+        }
+
+        $number = $matches[3] ?? $matches[1];
+
+        return (float) $number > 0 ? [$number, strtolower($matches[4] ?? $matches[2])] : null;
     }
 
     /**

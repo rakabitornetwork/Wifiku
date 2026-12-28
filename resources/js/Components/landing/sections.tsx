@@ -10,6 +10,8 @@ import { cn, formatRupiah } from '@/lib/utils';
 import { HeroVillage } from './hero3d/HeroVillage';
 import { Reveal } from './Reveal';
 import { Icon3D, type Icon3DName, isIcon3DName } from './Icon3D';
+import { initialPlan, speedPlans } from './speed3d/speed';
+import { SpeedCheck } from './SpeedCheck';
 import { type Company, type GalleryItem, type LandingImages, type Plan, type Sections, waLink } from './types';
 
 const tint = 'bg-gradient-to-b from-muted/70 via-muted/30 to-background';
@@ -185,9 +187,14 @@ export function Process({ content }: { content: Sections['process'] }) {
 }
 
 export function Pricing({ content, plans, company }: { content: Sections['pricing']; plans: Plan[]; company: Company }) {
+    const comparable = speedPlans(plans);
+    const [selectedName, setSelectedName] = useState<string>();
+    const selected = comparable.length > 0 ? (comparable.find((plan) => plan.name === selectedName) ?? initialPlan(comparable)) : undefined;
+
     return (
         <Section id="harga">
             <Heading eyebrow={content.eyebrow} title={content.title} body={content.body} />
+            {selected && <SpeedCheck plans={comparable} selected={selected} onSelect={(plan) => setSelectedName(plan.name)} />}
             {plans.length === 0 ? (
                 <Card className="mx-auto mt-10 max-w-xl p-8 text-center">
                     <p className="text-muted-foreground">{content.empty}</p>
@@ -203,7 +210,7 @@ export function Pricing({ content, plans, company }: { content: Sections['pricin
                         const chat = waLink(company.whatsapp, `Halo ${company.name}, saya tertarik dengan paket ${plan.name}.`);
 
                         return (
-                            <Card key={plan.name} className={cn('relative flex flex-col rounded-2xl p-7 transition duration-300 hover:-translate-y-1', plan.highlight ? 'border-transparent bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white shadow-2xl shadow-violet-600/40 ring-2 ring-amber-300 md:-my-3 md:py-10' : 'hover:shadow-xl hover:shadow-indigo-500/10')}>
+                            <Card key={plan.name} className={cn('relative flex flex-col rounded-2xl p-7 transition duration-300 hover:-translate-y-1', plan.highlight ? 'border-transparent bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white shadow-2xl shadow-violet-600/40 ring-2 ring-amber-300 md:-my-3 md:py-10' : 'hover:shadow-xl hover:shadow-indigo-500/10', plan.name === selected?.name && 'outline-2 outline-offset-4 outline-primary')}>
                                 {plan.highlight && <span className="absolute -top-3 left-6 rounded-full bg-amber-300 px-3 py-0.5 text-xs font-bold text-slate-900 shadow-md">Paling banyak diambil</span>}
                                 <h3 className="text-lg font-semibold">{plan.name}</h3>
                                 {plan.description && <p className={cn('mt-1 text-sm', plan.highlight ? 'text-white/85' : 'text-muted-foreground')}>{plan.description}</p>}
