@@ -1,4 +1,4 @@
-import { Link, usePoll } from '@inertiajs/react';
+import { Link, router as inertia, usePoll } from '@inertiajs/react';
 import { Box, LayoutGrid, Maximize, MonitorPlay, Search, X } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -44,6 +44,18 @@ export default function TopologyNetwork({ routers, odps, customers }: Props) {
     }, []);
 
     usePoll(REFRESH_MS, { only: ['routers', 'odps', 'customers'] });
+
+    // Setelah aplikasi diperbarui, Inertia membuang semua pembaruan berkala; beri tahu daripada diam-diam menampilkan data lama.
+    const [isOutdated, setIsOutdated] = useState(false);
+    useEffect(
+        () =>
+            inertia.on('location', (event) => {
+                if (event.detail.versionChange) {
+                    setIsOutdated(true);
+                }
+            }),
+        [],
+    );
 
     const islands = useMemo(() => layoutNetwork(routers, odps, customers, isNarrow ? 1 : Infinity), [routers, odps, customers, isNarrow]);
     // Router yang dipilih bisa hilang saat data diperbarui; filter kembali ke semua router.
@@ -138,6 +150,15 @@ export default function TopologyNetwork({ routers, odps, customers }: Props) {
                     ))}
                     {matches.length !== customers.length && <span className="num ml-auto" role="status">{matches.length} pelanggan cocok</span>}
                 </div>
+
+                {isOutdated && (
+                    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-b bg-accent px-4 py-2 text-sm text-accent-foreground">
+                        Aplikasi baru saja diperbarui, jadi data di halaman ini berhenti diperbarui.
+                        <Button size="sm" onClick={() => window.location.reload()}>
+                            Muat ulang
+                        </Button>
+                    </div>
+                )}
 
                 {failed && mode === 'summary' && <p className="border-b bg-accent px-4 py-2 text-sm text-accent-foreground">Tampilan 3D tidak bisa dijalankan di perangkat ini, jadi versi ringkas yang ditampilkan.</p>}
 
