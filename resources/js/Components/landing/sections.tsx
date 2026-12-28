@@ -7,6 +7,7 @@ import { Card, cardSurface } from '@/Components/ui/Card';
 import { Field, Input, Textarea } from '@/Components/ui/Field';
 import { cn, formatRupiah } from '@/lib/utils';
 
+import { HeroVillage } from './hero3d/HeroVillage';
 import { Reveal } from './Reveal';
 import { Icon3D, type Icon3DName, isIcon3DName } from './Icon3D';
 import { type Company, type GalleryItem, type LandingImages, type Plan, type Sections, waLink } from './types';
@@ -76,16 +77,8 @@ export function Hero({ content, company, image }: { content: Sections['hero']; c
                 </div>
 
                 {!image && (
-                <div style={{ '--d': 2 } as React.CSSProperties} className="hero-in relative mx-auto aspect-square w-full max-w-md" aria-hidden="true">
-                        <>
-                            <div className="absolute inset-0 rounded-[2.5rem] bg-gradient-to-br from-indigo-500 via-violet-600 to-fuchsia-600 shadow-2xl shadow-indigo-500/30" />
-                            <svg viewBox="0 0 200 200" className="absolute inset-0 size-full text-white">
-                                {[78, 58, 38, 18].map((radius, index) => (
-                                    <circle key={radius} cx="100" cy="150" r={radius} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${radius * 2.2} ${radius * 4}`} strokeDashoffset={-radius * 0.15} opacity={0.35 + index * 0.18} transform="rotate(-90 100 150) rotate(0 100 150)" />
-                                ))}
-                                <circle cx="100" cy="150" r="7" fill="currentColor" className="hero-pulse" style={{ transformOrigin: '100px 150px' }} />
-                            </svg>
-                        </>
+                <div style={{ '--d': 2 } as React.CSSProperties} className="hero-in pointer-events-none relative mx-auto aspect-square w-full max-w-md lg:max-w-lg" aria-hidden="true">
+                    <HeroVillage />
                     <div style={{ '--d': 0 } as React.CSSProperties} className="hero-float absolute top-6 -left-3 rounded-xl border bg-card px-3 py-2 text-xs font-medium shadow-lg sm:-left-6">
                         <span className="hero-pulse mr-1.5 inline-block size-2 rounded-full bg-emerald-500" /> Sinyal merata
                     </div>
