@@ -3,6 +3,7 @@ import { Head } from '@inertiajs/react';
 import { Footer } from '@/Components/landing/Footer';
 import { LandingShell } from '@/Components/landing/LandingShell';
 import { About, Benefits, Contact, Cta, Gallery, Hero, Pricing, Process, Services, Testimonials, VpnSection } from '@/Components/landing/sections';
+import { SignalCheck } from '@/Components/landing/SignalCheck';
 import { type Company, type GalleryItem, type LandingImages, type Plan, type Sections } from '@/Components/landing/types';
 
 type Props = {
@@ -37,6 +38,7 @@ export default function Landing({ company, sections, plans, gallery, images, vpn
             <Hero content={sections.hero} company={company} image={images.hero} />
             <Services content={sections.services} />
             <Pricing content={sections.pricing} plans={plans} company={company} />
+            <SignalCheck content={sections.signal} company={company} />
             <About content={sections.about} image={images.about} />
             <Benefits content={sections.benefits} />
             <Process content={sections.process} />

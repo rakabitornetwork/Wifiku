@@ -16,7 +16,7 @@ import { type Company, type GalleryItem, type LandingImages, type Plan, type Sec
 
 const tint = 'bg-gradient-to-b from-muted/70 via-muted/30 to-background';
 
-function Heading({ eyebrow, title, body, center = true }: { eyebrow?: string; title: string; body?: string; center?: boolean }) {
+export function Heading({ eyebrow, title, body, center = true }: { eyebrow?: string; title: string; body?: string; center?: boolean }) {
     return (
         <Reveal className={cn('max-w-2xl', center && 'mx-auto text-center')}>
             {eyebrow && (
@@ -30,7 +30,7 @@ function Heading({ eyebrow, title, body, center = true }: { eyebrow?: string; ti
     );
 }
 
-function Section({ id, className, children }: { id: string; className?: string; children: React.ReactNode }) {
+export function Section({ id, className, children }: { id: string; className?: string; children: React.ReactNode }) {
     return (
         <section id={id} className={cn('scroll-mt-20 px-4 py-16 sm:py-20', className)}>
             <div className="mx-auto max-w-6xl">{children}</div>

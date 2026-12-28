@@ -21,6 +21,7 @@ export type Sections = {
     benefits: { eyebrow: string; title: string; body: string; items: Item[] };
     process: { eyebrow: string; title: string; body: string; steps: Step[] };
     pricing: { eyebrow: string; title: string; body: string; note: string; perks: string[]; empty: string };
+    signal: { eyebrow: string; title: string; body: string; note: string; more_devices: string; button: string };
     gallery: { eyebrow: string; title: string; body: string };
     testimonials: { eyebrow: string; title: string; body: string; items: { name: string; role: string; quote: string }[] };
     cta: { title: string; body: string; button: string };

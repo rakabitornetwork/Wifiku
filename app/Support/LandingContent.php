@@ -80,6 +80,14 @@ class LandingContent
                 'perks' => ['Pasang dibantu teknisi', 'Bantuan via WhatsApp bila ada gangguan'],
                 'empty' => 'Hubungi kami untuk mengetahui paket dan harga yang tersedia di area Anda.',
             ],
+            'signal' => [
+                'eyebrow' => 'Simulasi Sinyal',
+                'title' => 'Coba letakkan router di rumah Anda',
+                'body' => 'Letak router menentukan ruangan mana yang sinyalnya kuat. Geser routernya dan lihat bedanya.',
+                'note' => 'Perkiraan untuk rumah berdinding bata, bukan hasil ukur.',
+                'more_devices' => 'Satu router tidak cukup untuk rumah ini. Biasanya perlu akses poin tambahan.',
+                'button' => 'Minta survey gratis',
+            ],
             // Contoh testimoni dari situs lama. Ganti dengan testimoni pelanggan Anda yang sebenarnya, atau kosongkan array-nya untuk menyembunyikan bagian ini.
             'testimonials' => [
                 'eyebrow' => 'Testimoni',

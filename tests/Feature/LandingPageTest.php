@@ -68,6 +68,15 @@ class LandingPageTest extends TestCase
         );
     }
 
+    public function test_signal_simulation_text_says_it_is_an_estimate(): void
+    {
+        $this->get('/')->assertInertia(
+            fn (Assert $page) => $page
+                ->where('sections.signal.title', 'Coba letakkan router di rumah Anda')
+                ->where('sections.signal.note', 'Perkiraan untuk rumah berdinding bata, bukan hasil ukur.'),
+        );
+    }
+
     public function test_without_flagged_packages_the_plan_list_is_empty(): void
     {
         Package::factory()->create(['show_on_landing' => false]);
