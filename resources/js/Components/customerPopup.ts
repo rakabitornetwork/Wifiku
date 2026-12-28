@@ -1,5 +1,4 @@
 import { router } from '@inertiajs/react';
-import type L from 'leaflet';
 import {
     Activity, Cable, CalendarClock, CircleCheck, CircleHelp, Clock, Handshake, HardDrive, KeyRound, Lock, type LucideIcon,
     MapPin, MessageCircle, Package, ReceiptText, Server, UserRound, Users, Wifi, WifiOff,
@@ -156,7 +155,7 @@ function render(data: Summary): HTMLElement {
 }
 
 /** Ambil ringkasan terbaru lalu ganti isi popup; bila gagal, tampilkan pesan tanpa menghilangkan identitas pelanggan. */
-export async function loadCustomerPopup(customer: { id: number; name: string; customer_code: string }, popup: L.Popup): Promise<void> {
+export async function loadCustomerPopup(customer: { id: number; name: string; customer_code: string }, popup: { setContent(content: HTMLElement): unknown }): Promise<void> {
     try {
         const response = await fetch(`/topology/customers/${customer.id}/summary`, { headers: { Accept: 'application/json' } });
 

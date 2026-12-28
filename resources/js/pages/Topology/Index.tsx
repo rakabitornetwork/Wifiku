@@ -7,6 +7,7 @@ import { ConfirmDelete } from '@/Components/ConfirmDelete';
 import { CustomerPicker, type CustomerOption } from '@/Components/CustomerPicker';
 import { customerColors, type MapCustomer, type MapOdp, MapView } from '@/Components/MapView';
 import { PageHeader } from '@/Components/PageHeader';
+import { TopologyTabs } from '@/Components/TopologyTabs';
 import { Badge } from '@/Components/ui/Badge';
 import { Button, buttonClass } from '@/Components/ui/Button';
 import { Card, CardHeader } from '@/Components/ui/Card';
@@ -147,6 +148,8 @@ export default function TopologyIndex({ odps, customers, routers }: Props) {
                     )
                 }
             />
+
+            <TopologyTabs />
 
             <Card className="mb-4 overflow-hidden">
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-4 py-3">

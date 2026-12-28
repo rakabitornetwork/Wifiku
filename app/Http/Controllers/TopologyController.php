@@ -6,7 +6,6 @@ use App\Enums\AssetType;
 use App\Enums\CustomerStatus;
 use App\Enums\InvoiceStatus;
 use App\Enums\OutageStatus;
-use App\Enums\RouterStatus;
 use App\Http\Requests\UpdateCableRouteRequest;
 use App\Http\Requests\UpdateCustomerLocationRequest;
 use App\Http\Requests\UpdateOdpLocationRequest;
@@ -40,7 +39,7 @@ class TopologyController extends Controller
                 ->get(['id', 'customer_code', 'name', 'latitude', 'longitude', 'status', 'odp_id', 'cable_path', 'router_id', 'pppoe_online'])
                 ->map(fn (Customer $customer): array => [
                     ...$customer->only(['id', 'customer_code', 'name', 'latitude', 'longitude', 'status', 'odp_id', 'cable_path']),
-                    'online' => $this->onlineState($customer),
+                    'online' => $customer->connectionState(),
                 ]),
             'routers' => Router::orderBy('name')->get(['id', 'name']),
         ]);
@@ -60,13 +59,13 @@ class TopologyController extends Controller
             'assets' => fn ($query) => $query->where('type', AssetType::Ont)->latest('id'),
         ]);
         $ont = $customer->assets->first();
-        $routerReachable = $this->routerReachable($customer);
+        $routerReachable = $customer->isRouterReachable();
 
         return response()->json([
             'customer_code' => $customer->customer_code,
             'name' => $customer->name,
             'status' => $customer->status->value,
-            'online' => $this->onlineState($customer),
+            'online' => $customer->connectionState(),
             'online_changed_at' => $routerReachable ? $customer->pppoe_changed_at?->toIso8601String() : null,
             'pppoe_username' => $customer->pppoe_username,
             'pppoe_address' => $routerReachable ? $customer->pppoe_address : null,
@@ -84,19 +83,6 @@ class TopologyController extends Controller
             'promise_to_pay_until' => $customer->promise_to_pay_until?->isBefore(today()) === false ? $customer->promise_to_pay_until->toDateString() : null,
             'billing' => $request->user()->can(Permissions::INVOICES_VIEW) ? $this->outstandingSummary($customer) : null,
         ]);
-    }
-
-    /**
-     * Status koneksi PPPoE; null bila belum terpantau atau router mati, karena data terakhirnya tidak bisa dipercaya.
-     */
-    private function onlineState(Customer $customer): ?bool
-    {
-        return $this->routerReachable($customer) ? $customer->pppoe_online : null;
-    }
-
-    private function routerReachable(Customer $customer): bool
-    {
-        return $customer->router?->status !== RouterStatus::Offline;
     }
 
     /**

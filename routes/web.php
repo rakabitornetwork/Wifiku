@@ -41,6 +41,7 @@ use App\Http\Controllers\Mitra\MitraCashPaymentController;
 use App\Http\Controllers\Mitra\MitraCustomerController;
 use App\Http\Controllers\Mitra\MitraRecapController;
 use App\Http\Controllers\MonitoringController;
+use App\Http\Controllers\NetworkMapController;
 use App\Http\Controllers\OdpController;
 use App\Http\Controllers\OutageController;
 use App\Http\Controllers\PackageController;
@@ -298,6 +299,7 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
     });
 
     Route::get('/topology', [TopologyController::class, 'index'])->name('topology.index')->middleware('can:topology.view');
+    Route::get('/topology/jaringan', NetworkMapController::class)->name('topology.network')->middleware('can:topology.view');
     Route::get('/topology/customers/{customer}/summary', [TopologyController::class, 'customerSummary'])->name('topology.customer-summary')->middleware(['can:topology.view', 'can:customers.view']);
     Route::put('/topology/customers/{customer}/cable-route', [TopologyController::class, 'updateCableRoute'])->name('topology.cable-route')->middleware('can:topology.manage');
     Route::put('/topology/customers/{customer}/location', [TopologyController::class, 'updateCustomerLocation'])->name('topology.customer-location')->middleware('can:topology.manage');

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BillingCycle;
 use App\Enums\CustomerStatus;
+use App\Enums\RouterStatus;
 use App\Models\Concerns\Audited;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -61,6 +62,19 @@ class Customer extends Model
             'pppoe_online' => 'boolean',
             'pppoe_changed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Status koneksi PPPoE; null bila belum terpantau atau router mati, karena data terakhirnya tidak bisa dipercaya.
+     */
+    public function connectionState(): ?bool
+    {
+        return $this->isRouterReachable() ? $this->pppoe_online : null;
+    }
+
+    public function isRouterReachable(): bool
+    {
+        return $this->router?->status !== RouterStatus::Offline;
     }
 
     /**
