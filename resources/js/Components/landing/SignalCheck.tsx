@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Layers, MessageCircle, Router, Sparkles, TriangleAlert } from 'lucide-react';
-import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, buttonClass } from '@/Components/ui/Button';
 import { cn } from '@/lib/utils';
@@ -9,10 +9,11 @@ import { useLandingScene } from './hero3d/useLandingScene';
 import { Heading, Section } from './sections';
 import { type Home, HOMES } from './signal3d/homes';
 import { LEVELS } from './signal3d/levels';
-import { type Box, fitPlan, planPoint, spotAt } from './signal3d/plan';
+import { fitPlan, planPoint, spotAt } from './signal3d/plan';
 import { bestSpot, CELL, roomAt, roomLevels, snap, type Spot, START } from './signal3d/signal';
 import { SignalPlan } from './signal3d/SignalPlan';
 import { type Company, type Sections, waLink } from './types';
+import { useBox } from './useBox';
 
 const loadSignalScene = () => import('./signal3d/signalScene').then(({ createSignalScene }) => createSignalScene);
 const ANNOUNCE_DELAY_MS = 400;
@@ -26,26 +27,6 @@ const MOVES = [
 ];
 
 const listFormat = new Intl.ListFormat('id-ID', { type: 'conjunction' });
-
-function useBox(): [React.RefObject<HTMLDivElement | null>, Box | null] {
-    const ref = useRef<HTMLDivElement>(null);
-    const [box, setBox] = useState<Box | null>(null);
-
-    useLayoutEffect(() => {
-        const element = ref.current;
-        if (!element) {
-            return;
-        }
-        const measure = () => setBox({ width: element.clientWidth, height: element.clientHeight });
-        measure();
-        const observer = new ResizeObserver(measure);
-        observer.observe(element);
-
-        return () => observer.disconnect();
-    }, []);
-
-    return [ref, box];
-}
 
 /** Teks yang baru berubah setelah nilainya tenang, supaya pembaca layar tidak membacakan setiap petak. */
 function useSettled(text: string): string {

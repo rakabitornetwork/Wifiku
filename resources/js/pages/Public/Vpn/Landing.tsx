@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Check, KeyRound, MessageCircle, Network, Router, ShieldCheck, TerminalSquare, Zap } from 'lucide-react';
 
+import { TunnelHero } from '@/Components/vpn/TunnelHero';
 import { VpnShell } from '@/Components/VpnShell';
 import { buttonClass } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
@@ -80,6 +81,7 @@ export default function Landing({ company, price, maxAccounts, registrationOpen,
                 <p className="num mt-4 text-sm text-muted-foreground">
                     Mulai <span className="font-semibold text-foreground">{formatRupiah(price)}</span> per akun / bulan
                 </p>
+                <TunnelHero protocols={protocols} />
             </section>
 
             <section className="mx-auto max-w-5xl px-4 pb-14">

@@ -21,10 +21,12 @@ export interface LandingSceneOptions {
  *
  * @param load Harus fungsi tetap di tingkat modul.
  * @param nearMargin Tunda unduhan sampai wadahnya sedekat ini dari layar (mis. "300px"); tanpa nilai langsung diunduh.
+ * @param startShare Adegan baru mulai setelah bagian wadah sebesar ini (0..1) terlihat, atau memenuhi layar sebesar itu; untuk adegan yang awalnya tidak boleh terlewat.
  */
 export function useLandingScene<T extends LandingScene>(
     load: () => Promise<(container: HTMLElement, options: LandingSceneOptions) => T>,
     nearMargin?: string,
+    startShare = 0,
 ): { containerRef: RefObject<HTMLDivElement | null>; scene: T | null; isReady: boolean } {
     const containerRef = useRef<HTMLDivElement>(null);
     const [scene, setScene] = useState<T | null>(null);
@@ -45,10 +47,17 @@ export function useLandingScene<T extends LandingScene>(
 
         const updateRunning = () => created?.setRunning(isOnScreen && !document.hidden);
         const themeObserver = new MutationObserver(() => created?.setDark(isDark()));
-        const screenObserver = new IntersectionObserver(([entry]) => {
-            isOnScreen = entry.isIntersecting;
-            updateRunning();
-        });
+        let hasStarted = startShare === 0;
+        const screenObserver = new IntersectionObserver(
+            (entries) => {
+                const entry = entries[entries.length - 1];
+                const screenShare = entry.intersectionRect.height / (entry.rootBounds?.height ?? window.innerHeight);
+                hasStarted ||= Math.max(entry.intersectionRatio, screenShare) >= startShare;
+                isOnScreen = entry.isIntersecting && hasStarted;
+                updateRunning();
+            },
+            { threshold: startShare === 0 ? 0 : [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9] },
+        );
 
         const teardown = () => {
             cancelled = true;
@@ -105,7 +114,7 @@ export function useLandingScene<T extends LandingScene>(
         }
 
         return teardown;
-    }, [load, nearMargin]);
+    }, [load, nearMargin, startShare]);
 
     return { containerRef, scene, isReady };
 }
