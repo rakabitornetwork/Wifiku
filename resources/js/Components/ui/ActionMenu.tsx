@@ -115,7 +115,7 @@ export function ActionMenu({ title, items }: { title: string; items: ActionItem[
                                 style={position}
                                 className={cn(
                                     'animate-fade-in rounded-2xl border bg-card p-2 text-left shadow-xl',
-                                    sheet ? 'pointer-events-auto max-h-full w-full max-w-xs overflow-y-auto' : 'fixed z-40 w-60',
+                                    sheet ? 'pointer-events-auto max-h-full w-full max-w-xs overflow-y-auto' : 'fixed z-40 w-max max-w-xs min-w-60',
                                 )}
                             >
                                 <div className="truncate border-b px-2.5 pt-1 pb-2 text-sm font-semibold">{title}</div>
@@ -124,7 +124,7 @@ export function ActionMenu({ title, items }: { title: string; items: ActionItem[
                                         <button
                                             key={label}
                                             type="button"
-                                            className={cn('flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium transition hover:bg-muted', tone === 'rose' && 'text-destructive')}
+                                            className={cn('flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-medium transition hover:bg-muted', tone === 'rose' && 'text-destructive')}
                                             onClick={() => {
                                                 setOpen(false);
                                                 onSelect();
