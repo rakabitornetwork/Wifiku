@@ -63,15 +63,23 @@ const statTones: Record<StatTone, { card: string; icon: string }> = {
     slate: { card: `${solid} bg-gradient-to-br from-slate-500 to-slate-700 shadow-lg shadow-slate-600/20`, icon: 'bg-white/20 text-white' },
 };
 
+/** Perkiraan lebar teks tebal dalam em, agar angka kartu mengecil seperlunya dan selalu satu baris. */
+const textWidthEm = (text: string): number => Math.max(1, [...text].reduce((width, char) => width + (/[.,\s]/.test(char) ? 0.3 : 0.66), 0));
+
 export function StatCard({ label, value, hint, icon, tone = 'default', className }: { label: string; value: string; hint?: string; icon: ReactNode; tone?: StatTone; className?: string }) {
     const sized = (iconClass: string) => (isValidElement(icon) ? cloneElement(icon as ReactElement<{ className?: string }>, { className: iconClass }) : icon);
 
     return (
-        <Card className={cn('group relative flex min-w-0 items-center gap-2.5 overflow-hidden p-3 transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:gap-4 sm:p-5', statTones[tone].card, className)}>
+        <Card className={cn('group relative flex min-w-0 items-center gap-2.5 overflow-hidden p-3 transition duration-300 hover:-translate-y-1 hover:shadow-xl xl:gap-4 xl:p-5', statTones[tone].card, className)}>
             <span className="pointer-events-none absolute -right-4 -bottom-5 text-white/10 transition duration-500 group-hover:scale-110 group-hover:text-white/15 [&>svg]:rotate-12">{sized('size-28')}</span>
-            <span className="relative grid size-9 shrink-0 place-items-center rounded-xl sm:size-12 bg-white/20 ring-1 ring-white/30 backdrop-blur-sm">{sized('size-4 sm:size-6')}</span>
-            <span className="relative min-w-0">
-                <span className="num block text-base leading-none font-bold whitespace-nowrap min-[420px]:text-lg sm:text-3xl sm:break-words sm:whitespace-normal">{value}</span>
+            <span className="relative grid size-9 shrink-0 place-items-center rounded-xl xl:size-12 bg-white/20 ring-1 ring-white/30 backdrop-blur-sm">{sized('size-4 xl:size-6')}</span>
+            <span className="@container relative min-w-0 flex-1">
+                <span
+                    className="num block leading-none font-bold whitespace-nowrap [--stat-size:1rem] min-[420px]:[--stat-size:1.125rem] sm:[--stat-size:1.875rem]"
+                    style={{ fontSize: `min(var(--stat-size), calc(100cqi / ${textWidthEm(value)}))` }}
+                >
+                    {value}
+                </span>
                 <span className="mt-1 block text-xs font-medium text-white/90 sm:text-sm">{label}</span>
                 {hint && <span className="mt-0.5 block text-xs text-white/75">{hint}</span>}
             </span>
