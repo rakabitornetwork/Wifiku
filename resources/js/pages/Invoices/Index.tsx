@@ -47,17 +47,17 @@ type SelectedInvoice = { id: number; invoice_number: string; name: string; remai
 let persistedSelection: Record<number, SelectedInvoice> = {};
 
 /**
- * Kolom tabel menyesuaikan lebar ruang (container query) agar tidak perlu digulir ke samping: kolom yang disembunyikan
- * tampil sebagai baris kecil di bawah kolom utamanya (`below*`).
+ * Di tablet dan desktop kolom tabel menyesuaikan lebar ruang (container query) agar tidak perlu digulir ke samping:
+ * kolom yang disembunyikan tampil sebagai baris kecil di bawah kolom utamanya (`below*`). Di HP (ruang di bawah 690px)
+ * semua kolom sengaja tetap tampil dan tabel digulir ke samping.
  */
-const wideColumn = "hidden @min-[1180px]:table-cell";
-const belowWide = "@min-[1180px]:hidden";
-const mediumColumn = "hidden @min-[1010px]:table-cell";
-const belowMedium = "@min-[1010px]:hidden";
-const statusColumn = "hidden @min-[800px]:table-cell";
-const belowStatus = "@min-[800px]:hidden";
-const tabletColumn = "hidden @min-[690px]:table-cell";
-const belowTablet = "@min-[690px]:hidden";
+const wideColumn = "@min-[690px]:@max-[1180px]:hidden";
+const belowWide = "hidden @min-[690px]:@max-[1180px]:block";
+const mediumColumn = "@min-[690px]:@max-[1010px]:hidden";
+const belowMedium = "hidden @min-[690px]:@max-[1010px]:block";
+const statusColumn = "@min-[690px]:@max-[800px]:hidden";
+const belowStatus = "hidden @min-[690px]:@max-[800px]:block";
+const wrapText = "whitespace-nowrap @min-[690px]:whitespace-normal";
 
 const isPayable = (invoice: InvoiceRow): boolean => invoice.status === "unpaid" || invoice.status === "partial";
 
@@ -451,11 +451,11 @@ export default function InvoicesIndex({
                 ) : (
                     <div className="@container">
                         <TableWrap>
-                            <Table className="[&_td]:px-1 [&_th]:px-1 @min-[690px]:[&_td]:px-2.5 @min-[690px]:[&_th]:px-2.5">
+                            <Table className="@min-[690px]:[&_td]:px-2.5 @min-[690px]:[&_th]:px-2.5">
                                 <thead>
                                     <tr>
                                         {canCollect && (
-                                            <Th className="w-7 @min-[690px]:w-10">
+                                            <Th className="w-10">
                                                 <input
                                                     type="checkbox"
                                                     checked={allPageSelected}
@@ -468,9 +468,9 @@ export default function InvoicesIndex({
                                         )}
                                         <SortTh column="invoice_number" state={sort}>No. invoice</SortTh>
                                         <SortTh column="customer_code" state={sort} className={wideColumn}>ID pelanggan</SortTh>
-                                        <SortTh column="customer" state={sort} className={tabletColumn}>Pelanggan</SortTh>
+                                        <SortTh column="customer" state={sort}>Pelanggan</SortTh>
                                         <SortTh column="period" state={sort} className={mediumColumn}>Periode</SortTh>
-                                        <SortTh column="due_date" state={sort} className={tabletColumn}>Jatuh tempo</SortTh>
+                                        <SortTh column="due_date" state={sort}>Jatuh tempo</SortTh>
                                         <SortTh column="total" state={sort} className={mediumColumn}>Total</SortTh>
                                         <SortTh column="remaining" state={sort} className="text-right">Sisa</SortTh>
                                         <SortTh column="status" state={sort} className={statusColumn}>Status</SortTh>
@@ -497,10 +497,7 @@ export default function InvoicesIndex({
                                                 </Td>
                                             )}
                                             <Td className="whitespace-normal">
-                                                <div className="num text-xs font-medium whitespace-nowrap @min-[690px]:text-sm">{invoice.invoice_number}</div>
-                                                <div className={belowTablet}>
-                                                    <CustomerName invoice={invoice} />
-                                                </div>
+                                                <div className="num font-medium whitespace-nowrap">{invoice.invoice_number}</div>
                                                 <div className={`num text-xs text-muted-foreground ${belowMedium}`}>
                                                     {formatDate(invoice.period_start)} –
                                                     <br />
@@ -515,18 +512,18 @@ export default function InvoicesIndex({
                                             <Td className={`num text-muted-foreground ${wideColumn}`}>
                                                 <CustomerCode invoice={invoice} />
                                             </Td>
-                                            <Td className={`whitespace-normal ${tabletColumn}`}>
+                                            <Td className={wrapText}>
                                                 <CustomerName invoice={invoice} />
                                                 <div className={`num text-xs text-muted-foreground ${belowWide}`}>
                                                     <CustomerCode invoice={invoice} />
                                                 </div>
                                             </Td>
                                             <Td className={`text-muted-foreground ${mediumColumn}`}>
-                                                {formatDate(invoice.period_start)} –
-                                                <br />
+                                                {formatDate(invoice.period_start)} –{" "}
+                                                <br className="hidden @min-[690px]:inline" />
                                                 {formatDate(invoice.period_end)}
                                             </Td>
-                                            <Td className={tabletColumn}>
+                                            <Td>
                                                 <div>{formatDate(invoice.due_date)}</div>
                                                 {isOverdue(invoice) && (
                                                     <Badge tone="red" className="mt-1">
@@ -541,24 +538,19 @@ export default function InvoicesIndex({
                                                 <div className={`mt-1 ${belowStatus}`}>
                                                     <StatusBadge status={invoice.status} />
                                                 </div>
-                                                <div className={`mt-1 text-xs ${belowTablet} ${isOverdue(invoice) ? "font-medium text-destructive" : "text-muted-foreground"}`}>
-                                                    Jatuh tempo
-                                                    <br />
-                                                    {formatDate(invoice.due_date)}
-                                                </div>
                                             </Td>
                                             <Td className={`text-center ${statusColumn}`}>
                                                 <StatusBadge status={invoice.status} />
                                             </Td>
                                             <Td className="whitespace-nowrap">
-                                                <div className="flex flex-col items-end justify-end gap-1.5 @min-[690px]:flex-row">
+                                                <div className="flex justify-end gap-1.5">
                                                     {canCollect && isPayable(invoice) ? (
                                                         <Button variant="save" size="sm" onClick={() => openPayment(invoice)} title="Catat pembayaran tunai atau transfer">
-                                                            <Banknote className="hidden size-3.5 @min-[345px]:block" /> Bayar
+                                                            <Banknote className="size-3.5" /> Bayar
                                                         </Button>
                                                     ) : (
                                                         <a href={`/invoices/${invoice.id}/print`} target="_blank" rel="noreferrer" className={buttonClass("outline", "sm")} title="Cetak invoice">
-                                                            <Printer className="hidden size-3.5 @min-[345px]:block" /> Cetak
+                                                            <Printer className="size-3.5" /> Cetak
                                                         </a>
                                                     )}
                                                     <ActionMenu title={invoice.invoice_number} items={rowActions(invoice)} />
