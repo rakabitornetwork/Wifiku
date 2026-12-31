@@ -7,6 +7,13 @@ const COLUMNS: Record<PaperWidth, number> = { 58: 32, 80: 48 };
 const ESC = 0x1b;
 const GS = 0x1d;
 
+/** Lebar QR yang dituju dalam titik (8 titik = 1mm, jadi sekitar 32mm). */
+const QR_DOTS = 256;
+const MIN_QR_SCALE = 3;
+
+/** Gambar dikirim per potongan pendek supaya memori printer kecil tidak penuh. */
+const QR_BAND = 128;
+
 /** Huruf bawaan printer hanya aman untuk ASCII; tanda baca khas web diganti padanannya. */
 export function toAscii(text: string): string {
     return text
@@ -94,17 +101,28 @@ export class EscPos {
         return this;
     }
 
-    /** QR dicetak oleh printer sendiri (GS ( k, model 2, koreksi M). */
-    qr(value: string): this {
-        const data = new TextEncoder().encode(value);
-        const length = data.length + 3;
-        const moduleSize = data.length <= 150 ? 6 : 4;
+    /** QR dikirim sebagai gambar titik (GS v 0) karena banyak printer portabel tidak mengenal perintah QR bawaan. */
+    qr(modules: boolean[][]): this {
+        const scale = Math.max(MIN_QR_SCALE, Math.floor(QR_DOTS / modules.length));
+        const dots = modules.length * scale;
+        const rowBytes = Math.ceil(dots / 8);
 
-        this.bytes.push(GS, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x32, 0);
-        this.bytes.push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x43, moduleSize);
-        this.bytes.push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x45, 0x31);
-        this.bytes.push(GS, 0x28, 0x6b, length & 0xff, length >> 8, 0x31, 0x50, 0x30, ...data);
-        this.bytes.push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30);
+        for (let top = 0; top < dots; top += QR_BAND) {
+            const height = Math.min(QR_BAND, dots - top);
+            this.bytes.push(GS, 0x76, 0x30, 0, rowBytes, 0, height, 0);
+
+            for (let y = top; y < top + height; y++) {
+                const row = new Array<number>(rowBytes).fill(0);
+
+                for (let x = 0; x < dots; x++) {
+                    if (modules[Math.floor(y / scale)][Math.floor(x / scale)]) {
+                        row[x >> 3] |= 0x80 >> (x & 7);
+                    }
+                }
+
+                this.bytes.push(...row);
+            }
+        }
 
         return this.feed(1);
     }

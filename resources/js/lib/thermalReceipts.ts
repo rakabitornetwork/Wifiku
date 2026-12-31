@@ -48,11 +48,14 @@ export type VoucherReceipt = {
     contact: { label: string; name: string | null; phone: string | null };
 };
 
+/** Pembuat pola QR; disuntikkan karena versi browser membutuhkan DOM. */
+export type QrEncoder = (value: string) => boolean[][];
+
 /** Jarak kosong agar struk bisa disobek di mulut printer. */
 const TEAR_LINES = 3;
 
 /** Isi dan urutannya mengikuti struk invoice di halaman cetak (`ThermalInvoice`). */
-export function invoiceReceipt({ invoice, billTo, payUrl }: InvoiceReceipt, company: ReceiptCompany, paper: PaperWidth): number[] {
+export function invoiceReceipt({ invoice, billTo, payUrl }: InvoiceReceipt, company: ReceiptCompany, paper: PaperWidth, encodeQr: QrEncoder): number[] {
     const open = invoice.status === 'unpaid' || invoice.status === 'partial';
     const printer = new EscPos(paper).align('center').text(company.name, { bold: true, tall: true });
 
@@ -133,14 +136,14 @@ export function invoiceReceipt({ invoice, billTo, payUrl }: InvoiceReceipt, comp
     printer.align('center');
 
     if (open && payUrl) {
-        printer.rule().qr(payUrl).text('Scan untuk bayar online (QRIS / VA)');
+        printer.rule().qr(encodeQr(payUrl)).text('Scan untuk bayar online (QRIS / VA)');
     }
 
     return printer.rule().text('Terima kasih atas kepercayaan Anda.').feed(TEAR_LINES).toBytes();
 }
 
-export function voucherReceipt({ company, profile, code, qr, contact }: VoucherReceipt, paper: PaperWidth): number[] {
-    const printer = new EscPos(paper).align('center').text(company, { bold: true }).text(profile.name).qr(qr);
+export function voucherReceipt({ company, profile, code, qr, contact }: VoucherReceipt, paper: PaperWidth, encodeQr: QrEncoder): number[] {
+    const printer = new EscPos(paper).align('center').text(company, { bold: true }).text(profile.name).qr(encodeQr(qr));
 
     printer.text(code, { bold: true, tall: true, wide: code.length <= printer.columns / 2 });
     printer.text(`${formatRupiah(profile.price)} - ${formatDuration(profile.validity_minutes)}`).text('Scan QR atau masukkan kode');
@@ -157,9 +160,9 @@ export function voucherReceipt({ company, profile, code, qr, contact }: VoucherR
 }
 
 /** Struk uji: lebar kertas benar bila baris angka pas satu baris, dan QR harus bisa dipindai. */
-export function testReceipt(paper: PaperWidth): number[] {
+export function testReceipt(paper: PaperWidth, encodeQr: QrEncoder): number[] {
     const printer = new EscPos(paper).align('center').text('TES CETAK', { bold: true, tall: true, wide: true }).text(`Kertas ${paper}mm`);
     const ruler = '1234567890'.repeat(5).slice(0, printer.columns);
 
-    return printer.align('left').rule().text(ruler).row('Kiri', 'Kanan').rule().align('center').qr('TES CETAK BERHASIL').text('Pindai QR di atas').feed(TEAR_LINES).toBytes();
+    return printer.align('left').rule().text(ruler).row('Kiri', 'Kanan').rule().align('center').qr(encodeQr('TES CETAK BERHASIL')).text('Pindai QR di atas').feed(TEAR_LINES).toBytes();
 }

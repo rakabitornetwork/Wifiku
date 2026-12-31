@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 
 import { BrandLogo, useBrand } from '@/Components/BrandLogo';
 import { DirectPrintBar } from '@/Components/DirectPrintBar';
+import { qrModules } from '@/lib/qrModules';
 import { invoiceReceipt, type InvoiceStatus, invoiceStatusLabels, receiptMethodLabels } from '@/lib/thermalReceipts';
 import { formatDate, formatRupiah } from '@/lib/utils';
 
@@ -747,7 +748,7 @@ export default function PrintInvoice({ documents, company }: Props) {
 
             {paperWidth && (
                 <div className="no-print mx-auto mb-4 max-w-md px-2">
-                    <DirectPrintBar paper={paperWidth} count={documents.length} noun="invoice" receipt={(index) => invoiceReceipt(documents[index], { ...company, name: company.name || brand.name }, paperWidth)} />
+                    <DirectPrintBar paper={paperWidth} count={documents.length} noun="invoice" receipt={(index) => invoiceReceipt(documents[index], { ...company, name: company.name || brand.name }, paperWidth, qrModules)} />
                 </div>
             )}
 

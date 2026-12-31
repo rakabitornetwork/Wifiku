@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Printer } from 'lucide-react';
 
 import { DirectPrintBar } from '@/Components/DirectPrintBar';
+import { qrModules } from '@/lib/qrModules';
 import { voucherReceipt } from '@/lib/thermalReceipts';
 import { formatDuration, formatRupiah } from '@/lib/utils';
 
@@ -240,7 +241,7 @@ export default function PrintVouchers({ batch, company, contact, loginUrl, vouch
                         receipt={(index) => {
                             const { code, password } = vouchers[index];
 
-                            return voucherReceipt({ company, profile: batch.profile, code, qr: autoLoginUrl(loginUrl, code, password), contact }, paper);
+                            return voucherReceipt({ company, profile: batch.profile, code, qr: autoLoginUrl(loginUrl, code, password), contact }, paper, qrModules);
                         }}
                     />
                 )}

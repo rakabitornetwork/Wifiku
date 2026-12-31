@@ -2,10 +2,11 @@ import { Printer } from 'lucide-react';
 import { useState } from 'react';
 
 import { type PaperWidth, rawbtUrl } from '@/lib/escpos';
+import { qrModules } from '@/lib/qrModules';
 import { testReceipt } from '@/lib/thermalReceipts';
 
 /** Dikirim bertahap supaya tautan ke RawBT tidak terlalu besar dan memori printer portabel tidak penuh. */
-const PER_SEND = 25;
+const PER_SEND = 10;
 
 type Props = { paper: PaperWidth; count: number; noun: string; receipt: (index: number) => number[] };
 
@@ -43,7 +44,7 @@ export function DirectPrintBar({ paper, count, noun, receipt }: Props) {
                 </button>
                 <button
                     type="button"
-                    onClick={() => (window.location.href = rawbtUrl([testReceipt(paper)]))}
+                    onClick={() => (window.location.href = rawbtUrl([testReceipt(paper, qrModules)]))}
                     className="rounded-lg border border-sky-300 bg-white px-4 py-2.5 font-medium whitespace-nowrap"
                 >
                     Tes cetak
