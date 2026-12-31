@@ -114,20 +114,15 @@ test('gambar QR yang dikirim ke printer sama persis dengan pola QR', () => {
     for (const value of ['pendek', `https://example.test/${'a'.repeat(200)}`]) {
         const modules = encodeQr(value);
         const bytes = new EscPos(58).qr(modules).toBytes();
-        const rows: number[][] = [];
-        let i = 2;
+        const [mode, width, height] = [bytes[5], bytes[6], bytes[8]];
+        const rows = Array.from({ length: height }, (_, y) => bytes.slice(10 + y * width, 10 + (y + 1) * width));
+        const scale = height / modules.length;
 
-        while (bytes[i] === 0x1d && bytes[i + 1] === 0x76) {
-            const [width, height] = [bytes[i + 4], bytes[i + 6]];
-            i += 8;
-
-            for (let y = 0; y < height; y++, i += width) {
-                rows.push(bytes.slice(i, i + width));
-            }
-        }
-
-        const scale = rows.length / modules.length;
-        assert.ok(Number.isInteger(scale) && scale >= 3 && rows.length <= 384);
+        assert.equal(mode, 3);
+        assert.ok(Number.isInteger(scale) && scale >= 2);
+        assert.ok(width * 8 * 2 <= 384, 'muat di kertas 58mm');
+        assert.ok(bytes.length < 4096, 'muat di memori printer kecil');
+        assert.equal(bytes.length, 10 + width * height + 3);
         rows.forEach((row, y) => modules[0].forEach((_, x) => assert.equal(Boolean(row[(x * scale) >> 3] & (0x80 >> ((x * scale) & 7))), modules[Math.floor(y / scale)][x])));
     }
 });

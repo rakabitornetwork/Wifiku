@@ -7,12 +7,12 @@ const COLUMNS: Record<PaperWidth, number> = { 58: 32, 80: 48 };
 const ESC = 0x1b;
 const GS = 0x1d;
 
-/** Lebar QR yang dituju dalam titik (8 titik = 1mm, jadi sekitar 32mm). */
-const QR_DOTS = 256;
-const MIN_QR_SCALE = 3;
+/** Ukuran gambar QR yang dikirim, dalam titik; printer mencetaknya dua kali lebih besar (sekitar 28mm). */
+const QR_DOTS = 112;
+const MIN_QR_SCALE = 2;
 
-/** Gambar dikirim per potongan pendek supaya memori printer kecil tidak penuh. */
-const QR_BAND = 128;
+/** Mode GS v 0 yang memperbesar gambar dua kali ke kedua arah. */
+const DOUBLE_SIZE = 3;
 
 /** Huruf bawaan printer hanya aman untuk ASCII; tanda baca khas web diganti padanannya. */
 export function toAscii(text: string): string {
@@ -101,27 +101,27 @@ export class EscPos {
         return this;
     }
 
-    /** QR dikirim sebagai gambar titik (GS v 0) karena banyak printer portabel tidak mengenal perintah QR bawaan. */
+    /**
+     * QR dikirim sebagai gambar titik (GS v 0) karena banyak printer portabel tidak mengenal perintah QR bawaan.
+     * Datanya sengaja kecil dan satu perintah saja: memori printer yang penuh membuat QR terpotong dan sisa struk hilang.
+     */
     qr(modules: boolean[][]): this {
         const scale = Math.max(MIN_QR_SCALE, Math.floor(QR_DOTS / modules.length));
         const dots = modules.length * scale;
         const rowBytes = Math.ceil(dots / 8);
 
-        for (let top = 0; top < dots; top += QR_BAND) {
-            const height = Math.min(QR_BAND, dots - top);
-            this.bytes.push(GS, 0x76, 0x30, 0, rowBytes, 0, height, 0);
+        this.bytes.push(GS, 0x76, 0x30, DOUBLE_SIZE, rowBytes, 0, dots & 0xff, dots >> 8);
 
-            for (let y = top; y < top + height; y++) {
-                const row = new Array<number>(rowBytes).fill(0);
+        for (let y = 0; y < dots; y++) {
+            const row = new Array<number>(rowBytes).fill(0);
 
-                for (let x = 0; x < dots; x++) {
-                    if (modules[Math.floor(y / scale)][Math.floor(x / scale)]) {
-                        row[x >> 3] |= 0x80 >> (x & 7);
-                    }
+            for (let x = 0; x < dots; x++) {
+                if (modules[Math.floor(y / scale)][Math.floor(x / scale)]) {
+                    row[x >> 3] |= 0x80 >> (x & 7);
                 }
-
-                this.bytes.push(...row);
             }
+
+            this.bytes.push(...row);
         }
 
         return this.feed(1);
