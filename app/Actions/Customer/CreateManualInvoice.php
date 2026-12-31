@@ -9,21 +9,19 @@ use App\Models\Invoice;
 use App\Models\User;
 use App\Services\Billing\InvoiceGeneratorService;
 use App\Services\Network\IsolationService;
-use App\Services\Whatsapp\CustomerNotifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Menerbitkan invoice manual untuk satu pelanggan dengan periode dan jatuh tempo pilihan admin.
- * Jatuh tempo yang sudah lewat langsung memicu isolir (dan WhatsApp isolir) lewat jalur isolir biasa; jatuh tempo
- * yang belum lewat mengirim pesan tagihan seperti invoice terjadwal.
+ * Jatuh tempo yang sudah lewat langsung memicu isolir (dan WhatsApp isolir) lewat jalur isolir biasa. Jatuh tempo
+ * yang belum lewat (mis. pelanggan membayar lebih awal) tidak mengirim pesan tagihan; pesan itu bisa dikirim dari Tagihan & Invoice.
  */
 class CreateManualInvoice
 {
     public function __construct(
         private readonly InvoiceGeneratorService $generator,
         private readonly IsolationService $isolation,
-        private readonly CustomerNotifier $notifier,
     ) {}
 
     /**
@@ -62,8 +60,6 @@ class CreateManualInvoice
 
         if ($isolating) {
             IsolateCustomerJob::dispatch($customer);
-        } elseif (! $overdue) {
-            $this->notifier->invoiceIssued($invoice->setRelation('customer', $customer));
         }
 
         return ['invoice' => $invoice, 'isolating' => $isolating];

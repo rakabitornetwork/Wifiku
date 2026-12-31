@@ -129,6 +129,8 @@ export function ManualInvoiceModal({ customer, onClose }: Props) {
                         <Input type="number" min={1} value={form.data.amount} onChange={(event) => form.setData('amount', event.target.value)} />
                     </Field>
 
+                    {!overdue && <p className="text-xs text-muted-foreground">Tagihan dibuat tanpa mengirim WhatsApp ke pelanggan. Bila perlu, kirim dari menu Tagihan & Invoice.</p>}
+
                     {overdue && (
                         <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
                             {defaults.under_promise

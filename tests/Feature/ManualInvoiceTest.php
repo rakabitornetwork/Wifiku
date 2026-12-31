@@ -114,14 +114,15 @@ class ManualInvoiceTest extends TestCase
         $this->assertSame(0, WhatsappMessage::count(), 'pesan isolir dikirim oleh job isolir, bukan pesan tagihan');
     }
 
-    public function test_a_future_due_date_sends_the_invoice_message_and_does_not_isolate(): void
+    public function test_a_future_due_date_neither_messages_nor_isolates_the_customer(): void
     {
         $customer = $this->customer();
 
         $this->actingAs($this->admin())->post("/customers/{$customer->id}/manual-invoice", $this->payload(['due_date' => '2026-12-05']))->assertSessionHasNoErrors();
 
         Queue::assertNotPushed(IsolateCustomerJob::class);
-        $this->assertSame(1, WhatsappMessage::where('type', 'invoice')->count());
+        $this->assertSame(1, Invoice::where('customer_id', $customer->id)->count());
+        $this->assertSame(0, WhatsappMessage::count());
     }
 
     public function test_customer_under_a_payment_promise_is_not_isolated(): void
