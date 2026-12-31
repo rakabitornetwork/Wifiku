@@ -46,6 +46,19 @@ type SelectedInvoice = { id: number; invoice_number: string; name: string; remai
 /** Pilihan bertahan saat pindah halaman (komponen dibuat ulang tiap kunjungan GET), dibuang saat pengguna meninggalkan menu Tagihan. */
 let persistedSelection: Record<number, SelectedInvoice> = {};
 
+/**
+ * Kolom tabel menyesuaikan lebar ruang (container query) agar tidak perlu digulir ke samping: kolom yang disembunyikan
+ * tampil sebagai baris kecil di bawah kolom utamanya (`below*`).
+ */
+const wideColumn = "hidden @min-[1180px]:table-cell";
+const belowWide = "@min-[1180px]:hidden";
+const mediumColumn = "hidden @min-[1010px]:table-cell";
+const belowMedium = "@min-[1010px]:hidden";
+const statusColumn = "hidden @min-[800px]:table-cell";
+const belowStatus = "@min-[800px]:hidden";
+const tabletColumn = "hidden @min-[690px]:table-cell";
+const belowTablet = "@min-[690px]:hidden";
+
 const isPayable = (invoice: InvoiceRow): boolean => invoice.status === "unpaid" || invoice.status === "partial";
 
 /** Jumlah hari periode invoice (inklusif), dasar tarif harian untuk diskon berdasarkan hari. */
@@ -66,6 +79,25 @@ const discountAmount = (invoice: InvoiceRow, type: string, value: string): numbe
 /** Sisa tagihan setelah diskon dari form; bila kolom diskon kosong, diskon yang sudah ada pada invoice tidak berubah. */
 const remainingAfterDiscount = (invoice: InvoiceRow, type: string, value: string): number =>
     value === "" ? invoice.total - invoice.amount_paid : invoice.subtotal - discountAmount(invoice, type, value) + invoice.tax - invoice.amount_paid;
+
+function CustomerCode({ invoice }: { invoice: InvoiceRow }) {
+    if (invoice.customer) {
+        return invoice.customer.customer_code;
+    }
+
+    return <Badge tone="blue">{invoice.mitra ? "Mitra" : "VPN"}</Badge>;
+}
+
+function CustomerName({ invoice }: { invoice: InvoiceRow }) {
+    const detail = invoice.customer ? null : invoice.mitra ? "Biaya akses mitra" : invoice.vpn_account?.username;
+
+    return (
+        <>
+            {invoice.customer?.name ?? invoice.mitra?.name ?? invoice.vpn_account?.name}
+            {detail && <span className="num ml-1.5 text-xs text-muted-foreground">{detail}</span>}
+        </>
+    );
+}
 
 export default function InvoicesIndex({
     invoices,
@@ -417,137 +449,127 @@ export default function InvoicesIndex({
                         description="Invoice muncul setelah generator harian berjalan untuk pelanggan aktif."
                     />
                 ) : (
-                    <TableWrap>
-                        <Table>
-                            <thead>
-                                <tr>
-                                    {canCollect && (
-                                        <Th className="w-10">
-                                            <input
-                                                type="checkbox"
-                                                checked={allPageSelected}
-                                                disabled={payableRows.length === 0}
-                                                onChange={togglePage}
-                                                aria-label="Pilih semua invoice belum lunas di halaman ini"
-                                                className="size-4 rounded border-input accent-[var(--primary)]"
-                                            />
-                                        </Th>
-                                    )}
-                                    <SortTh column="invoice_number" state={sort}>No. invoice</SortTh>
-                                    <SortTh column="customer_code" state={sort}>ID pelanggan</SortTh>
-                                    <SortTh column="customer" state={sort}>Pelanggan</SortTh>
-                                    <SortTh column="period" state={sort}>Periode</SortTh>
-                                    <SortTh column="due_date" state={sort}>Jatuh tempo</SortTh>
-                                    <SortTh column="total" state={sort} className="text-right">Total</SortTh>
-                                    <SortTh column="remaining" state={sort} className="text-right">Sisa</SortTh>
-                                    <SortTh column="status" state={sort}>Status</SortTh>
-                                    <Th className="text-right">Aksi</Th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {invoices.data.map((invoice) => (
-                                    <tr
-                                        key={invoice.id}
-                                        className="hover:bg-muted/40"
-                                    >
+                    <div className="@container">
+                        <TableWrap>
+                            <Table className="[&_td]:px-1 [&_th]:px-1 @min-[690px]:[&_td]:px-2.5 @min-[690px]:[&_th]:px-2.5">
+                                <thead>
+                                    <tr>
                                         {canCollect && (
-                                            <Td className="text-center">
-                                                {isPayable(invoice) && (
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={Boolean(selected[invoice.id])}
-                                                        onChange={() => toggleSelected(invoice)}
-                                                        aria-label={`Pilih ${invoice.invoice_number}`}
-                                                        className="size-4 rounded border-input accent-[var(--primary)]"
-                                                    />
+                                            <Th className="w-7 @min-[690px]:w-10">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={allPageSelected}
+                                                    disabled={payableRows.length === 0}
+                                                    onChange={togglePage}
+                                                    aria-label="Pilih semua invoice belum lunas di halaman ini"
+                                                    className="size-4 rounded border-input accent-[var(--primary)]"
+                                                />
+                                            </Th>
+                                        )}
+                                        <SortTh column="invoice_number" state={sort}>No. invoice</SortTh>
+                                        <SortTh column="customer_code" state={sort} className={wideColumn}>ID pelanggan</SortTh>
+                                        <SortTh column="customer" state={sort} className={tabletColumn}>Pelanggan</SortTh>
+                                        <SortTh column="period" state={sort} className={mediumColumn}>Periode</SortTh>
+                                        <SortTh column="due_date" state={sort} className={tabletColumn}>Jatuh tempo</SortTh>
+                                        <SortTh column="total" state={sort} className={mediumColumn}>Total</SortTh>
+                                        <SortTh column="remaining" state={sort} className="text-right">Sisa</SortTh>
+                                        <SortTh column="status" state={sort} className={statusColumn}>Status</SortTh>
+                                        <Th className="text-right">Aksi</Th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {invoices.data.map((invoice) => (
+                                        <tr
+                                            key={invoice.id}
+                                            className="hover:bg-muted/40"
+                                        >
+                                            {canCollect && (
+                                                <Td className="text-center">
+                                                    {isPayable(invoice) && (
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={Boolean(selected[invoice.id])}
+                                                            onChange={() => toggleSelected(invoice)}
+                                                            aria-label={`Pilih ${invoice.invoice_number}`}
+                                                            className="size-4 rounded border-input accent-[var(--primary)]"
+                                                        />
+                                                    )}
+                                                </Td>
+                                            )}
+                                            <Td className="whitespace-normal">
+                                                <div className="num text-xs font-medium whitespace-nowrap @min-[690px]:text-sm">{invoice.invoice_number}</div>
+                                                <div className={belowTablet}>
+                                                    <CustomerName invoice={invoice} />
+                                                </div>
+                                                <div className={`num text-xs text-muted-foreground ${belowMedium}`}>
+                                                    {formatDate(invoice.period_start)} –
+                                                    <br />
+                                                    {formatDate(invoice.period_end)}
+                                                </div>
+                                                {invoice.is_prorated && (
+                                                    <Badge tone="blue" className="mt-1">
+                                                        Prorata
+                                                    </Badge>
                                                 )}
                                             </Td>
-                                        )}
-                                        <Td className="num font-medium whitespace-nowrap">
-                                            {invoice.invoice_number}
-                                            {invoice.is_prorated && (
-                                                <Badge
-                                                    tone="blue"
-                                                    className="ml-2"
-                                                >
-                                                    Prorata
-                                                </Badge>
-                                            )}
-                                        </Td>
-                                        <Td className="num whitespace-nowrap text-muted-foreground">
-                                            {invoice.customer ? (
-                                                invoice.customer.customer_code
-                                            ) : invoice.mitra ? (
-                                                <Badge tone="blue">Mitra</Badge>
-                                            ) : (
-                                                <Badge tone="blue">VPN</Badge>
-                                            )}
-                                        </Td>
-                                        <Td className="whitespace-nowrap">
-                                            {invoice.customer ? (
-                                                invoice.customer.name
-                                            ) : invoice.mitra ? (
-                                                <>
-                                                    {invoice.mitra.name}
-                                                    <span className="ml-1.5 text-xs text-muted-foreground">Biaya akses mitra</span>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    {invoice.vpn_account?.name}
-                                                    <span className="num ml-1.5 text-xs text-muted-foreground">
-                                                        {invoice.vpn_account?.username}
-                                                    </span>
-                                                </>
-                                            )}
-                                        </Td>
-                                        <Td className="whitespace-nowrap text-muted-foreground">
-                                            {formatDate(invoice.period_start)} –{" "}
-                                            {formatDate(invoice.period_end)}
-                                        </Td>
-                                        <Td className="whitespace-nowrap">
-                                            {formatDate(invoice.due_date)}
-                                            {isOverdue(invoice) && (
-                                                <Badge
-                                                    tone="red"
-                                                    className="ml-2"
-                                                >
-                                                    Lewat
-                                                </Badge>
-                                            )}
-                                        </Td>
-                                        <Td className="num text-right whitespace-nowrap">
-                                            {formatRupiah(invoice.total)}
-                                        </Td>
-                                        <Td className="num text-right font-medium whitespace-nowrap">
-                                            {formatRupiah(
-                                                invoice.total -
-                                                    invoice.amount_paid,
-                                            )}
-                                        </Td>
-                                        <Td className="text-center whitespace-nowrap">
-                                            <StatusBadge
-                                                status={invoice.status}
-                                            />
-                                        </Td>
-                                        <Td className="whitespace-nowrap">
-                                            <div className="flex justify-end gap-1.5">
-                                                {canCollect && isPayable(invoice) ? (
-                                                    <Button variant="save" size="sm" onClick={() => openPayment(invoice)} title="Catat pembayaran tunai atau transfer">
-                                                        <Banknote className="size-3.5" /> Bayar
-                                                    </Button>
-                                                ) : (
-                                                    <a href={`/invoices/${invoice.id}/print`} target="_blank" rel="noreferrer" className={buttonClass("outline", "sm")} title="Cetak invoice">
-                                                        <Printer className="size-3.5" /> Cetak
-                                                    </a>
+                                            <Td className={`num text-muted-foreground ${wideColumn}`}>
+                                                <CustomerCode invoice={invoice} />
+                                            </Td>
+                                            <Td className={`whitespace-normal ${tabletColumn}`}>
+                                                <CustomerName invoice={invoice} />
+                                                <div className={`num text-xs text-muted-foreground ${belowWide}`}>
+                                                    <CustomerCode invoice={invoice} />
+                                                </div>
+                                            </Td>
+                                            <Td className={`text-muted-foreground ${mediumColumn}`}>
+                                                {formatDate(invoice.period_start)} –
+                                                <br />
+                                                {formatDate(invoice.period_end)}
+                                            </Td>
+                                            <Td className={tabletColumn}>
+                                                <div>{formatDate(invoice.due_date)}</div>
+                                                {isOverdue(invoice) && (
+                                                    <Badge tone="red" className="mt-1">
+                                                        Lewat
+                                                    </Badge>
                                                 )}
-                                                <ActionMenu title={invoice.invoice_number} items={rowActions(invoice)} />
-                                            </div>
-                                        </Td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </Table>
-                    </TableWrap>
+                                            </Td>
+                                            <Td className={`num text-right ${mediumColumn}`}>{formatRupiah(invoice.total)}</Td>
+                                            <Td className="num text-right">
+                                                <div className="font-medium">{formatRupiah(invoice.total - invoice.amount_paid)}</div>
+                                                <div className={`text-xs text-muted-foreground ${belowMedium}`}>dari {formatRupiah(invoice.total)}</div>
+                                                <div className={`mt-1 ${belowStatus}`}>
+                                                    <StatusBadge status={invoice.status} />
+                                                </div>
+                                                <div className={`mt-1 text-xs ${belowTablet} ${isOverdue(invoice) ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+                                                    Jatuh tempo
+                                                    <br />
+                                                    {formatDate(invoice.due_date)}
+                                                </div>
+                                            </Td>
+                                            <Td className={`text-center ${statusColumn}`}>
+                                                <StatusBadge status={invoice.status} />
+                                            </Td>
+                                            <Td className="whitespace-nowrap">
+                                                <div className="flex flex-col items-end justify-end gap-1.5 @min-[690px]:flex-row">
+                                                    {canCollect && isPayable(invoice) ? (
+                                                        <Button variant="save" size="sm" onClick={() => openPayment(invoice)} title="Catat pembayaran tunai atau transfer">
+                                                            <Banknote className="hidden size-3.5 @min-[345px]:block" /> Bayar
+                                                        </Button>
+                                                    ) : (
+                                                        <a href={`/invoices/${invoice.id}/print`} target="_blank" rel="noreferrer" className={buttonClass("outline", "sm")} title="Cetak invoice">
+                                                            <Printer className="hidden size-3.5 @min-[345px]:block" /> Cetak
+                                                        </a>
+                                                    )}
+                                                    <ActionMenu title={invoice.invoice_number} items={rowActions(invoice)} />
+                                                </div>
+                                            </Td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </Table>
+                        </TableWrap>
+                    </div>
                 )}
                 <Pagination meta={invoices} />
             </Card>
