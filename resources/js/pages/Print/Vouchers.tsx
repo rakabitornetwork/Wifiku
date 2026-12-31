@@ -2,6 +2,8 @@ import { Head, router } from '@inertiajs/react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Printer } from 'lucide-react';
 
+import { DirectPrintBar } from '@/Components/DirectPrintBar';
+import { voucherReceipt } from '@/lib/thermalReceipts';
 import { formatDuration, formatRupiah } from '@/lib/utils';
 
 type Props = {
@@ -170,6 +172,7 @@ export default function PrintVouchers({ batch, company, contact, loginUrl, vouch
     const layout = readLayout();
     const ink = readInk();
     const thermal = layout !== 'a4';
+    const paper = layout === 'thermal58' ? 58 : 80;
     const sheets = Array.from({ length: Math.ceil(vouchers.length / PER_SHEET) }, (_, index) => vouchers.slice(index * PER_SHEET, (index + 1) * PER_SHEET));
     const qrSize = layout === 'thermal58' ? 84 : layout === 'thermal80' ? 104 : 72;
 
@@ -229,6 +232,18 @@ export default function PrintVouchers({ batch, company, contact, loginUrl, vouch
                 <button type="button" onClick={() => window.print()} className="inline-flex h-9 items-center gap-2 rounded-lg bg-neutral-900 px-4 text-sm font-medium text-white">
                     <Printer className="size-4" /> Cetak
                 </button>
+                {thermal && (
+                    <DirectPrintBar
+                        paper={paper}
+                        count={vouchers.length}
+                        noun="voucher"
+                        receipt={(index) => {
+                            const { code, password } = vouchers[index];
+
+                            return voucherReceipt({ company, profile: batch.profile, code, qr: autoLoginUrl(loginUrl, code, password), contact }, paper);
+                        }}
+                    />
+                )}
             </div>
 
             {thermal ? (

@@ -4,9 +4,9 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useSyncExternalStore } from 'react';
 
 import { BrandLogo, useBrand } from '@/Components/BrandLogo';
+import { DirectPrintBar } from '@/Components/DirectPrintBar';
+import { invoiceReceipt, type InvoiceStatus, invoiceStatusLabels, receiptMethodLabels } from '@/lib/thermalReceipts';
 import { formatDate, formatRupiah } from '@/lib/utils';
-
-type Status = 'unpaid' | 'partial' | 'paid' | 'cancelled';
 
 type Doc = {
     invoice: {
@@ -24,7 +24,7 @@ type Doc = {
         tax: number;
         total: number;
         amount_paid: number;
-        status: Status;
+        status: InvoiceStatus;
         paid_at: string | null;
         notes: string | null;
         items: { description: string; quantity: number; unit_price: number; amount: number }[];
@@ -60,14 +60,12 @@ const FONT = "'Plus Jakarta Sans', Inter, system-ui, sans-serif";
 /** Layout setengah halaman memuat paling banyak sekian baris item; sisanya diringkas dalam satu baris. */
 const HALF_MAX_ITEMS = 4;
 
-const statusStamp: Record<Status, { label: string; color: string }> = {
-    paid: { label: 'LUNAS', color: '#2a9a70' },
-    partial: { label: 'DIBAYAR SEBAGIAN', color: '#c58a22' },
-    unpaid: { label: 'BELUM LUNAS', color: '#d8564f' },
-    cancelled: { label: 'DIBATALKAN', color: '#64748b' },
+const statusStamp: Record<InvoiceStatus, { label: string; color: string }> = {
+    paid: { label: invoiceStatusLabels.paid, color: '#2a9a70' },
+    partial: { label: invoiceStatusLabels.partial, color: '#c58a22' },
+    unpaid: { label: invoiceStatusLabels.unpaid, color: '#d8564f' },
+    cancelled: { label: invoiceStatusLabels.cancelled, color: '#64748b' },
 };
-
-const methodLabel: Record<string, string> = { cash: 'Tunai', gateway: 'Payment Gateway', transfer: 'Transfer' };
 
 function readLayout(): Layout {
     const value = new URLSearchParams(window.location.search).get('layout');
@@ -231,7 +229,7 @@ function FullInvoice({ doc, company }: { doc: Doc; company: Company }) {
                                     {invoice.payments.map((payment, index) => (
                                         <li key={index} className="flex justify-between gap-3 border-b border-dashed border-slate-200 pb-1">
                                             <span>
-                                                {formatDate(payment.paid_at)} · {methodLabel[payment.method] ?? payment.method}
+                                                {formatDate(payment.paid_at)} · {receiptMethodLabels[payment.method] ?? payment.method}
                                                 {payment.channel ? ` (${payment.channel})` : ''}
                                             </span>
                                             <span className="num font-semibold">{formatRupiah(payment.amount)}</span>
@@ -487,7 +485,7 @@ function HalfInvoice({ doc, company }: { doc: Doc; company: Company }) {
                                 {invoice.payments.slice(0, 3).map((payment, index) => (
                                     <li key={index} className="flex justify-between gap-3 border-b border-dashed border-slate-200 pb-0.5">
                                         <span>
-                                            {formatDate(payment.paid_at)} · {methodLabel[payment.method] ?? payment.method}
+                                            {formatDate(payment.paid_at)} · {receiptMethodLabels[payment.method] ?? payment.method}
                                         </span>
                                         <span className="num font-semibold">{formatRupiah(payment.amount)}</span>
                                     </li>
@@ -623,7 +621,7 @@ function ThermalInvoice({ doc, company, narrow }: { doc: Doc; company: Company; 
                 <>
                     <Rule />
                     {invoice.payments.map((payment, index) => (
-                        <ReceiptRow key={index} label={`${formatDate(payment.paid_at)} ${methodLabel[payment.method] ?? payment.method}`} value={formatRupiah(payment.amount)} />
+                        <ReceiptRow key={index} label={`${formatDate(payment.paid_at)} ${receiptMethodLabels[payment.method] ?? payment.method}`} value={formatRupiah(payment.amount)} />
                     ))}
                 </>
             )}
@@ -675,6 +673,7 @@ function printReceipts(paperWidth: number): void {
 type Props = { documents: Doc[]; company: Company };
 
 export default function PrintInvoice({ documents, company }: Props) {
+    const brand = useBrand();
     const layout = readLayout();
     const half = layout === 'half';
     const paperWidth = layout === 'thermal58' ? 58 : layout === 'thermal80' ? 80 : null;
@@ -745,6 +744,12 @@ export default function PrintInvoice({ documents, company }: Props) {
                     </button>
                 </div>
             </div>
+
+            {paperWidth && (
+                <div className="no-print mx-auto mb-4 max-w-md px-2">
+                    <DirectPrintBar paper={paperWidth} count={documents.length} noun="invoice" receipt={(index) => invoiceReceipt(documents[index], { ...company, name: company.name || brand.name }, paperWidth)} />
+                </div>
+            )}
 
             {paperWidth ? (
                 <div className="space-y-4 print:space-y-0">
