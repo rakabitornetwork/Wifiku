@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, CheckCircle2, ChevronRight, Activity, BarChart3, BellRing, Megaphone, MessageSquareWarning, SignalLow, TrendingUp, Wallet, PhoneOff, Radio, Ticket, UserPlus, WifiOff, type LucideIcon } from 'lucide-react';
 
+import { CollectionRing } from '@/Components/dashboard/CollectionRing';
 import { FinanceChart } from '@/Components/dashboard/FinanceChart';
 import { Card, CardHeader } from '@/Components/ui/Card';
 import { type RevenueBySource, revenueSources } from '@/lib/revenue';
@@ -168,34 +169,18 @@ export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> 
 }
 
 export function CollectionWidget({ data }: { data: NonNullable<Widgets['collection']> }) {
-    const radius = 54;
-    const circumference = 2 * Math.PI * radius;
-    const [drawn, setDrawn] = useState(false);
     const shownPercent = useCountUp(data.percent);
-
-    // Lingkaran mulai kosong lalu terisi setelah tampil, agar transisi stroke-dashoffset berjalan.
-    useEffect(() => {
-        const frame = requestAnimationFrame(() => setDrawn(true));
-
-        return () => cancelAnimationFrame(frame);
-    }, []);
-    const tone = data.invoices === 0 ? 'stroke-muted-foreground/40' : data.percent >= 80 ? 'stroke-emerald-500' : data.percent >= 50 ? 'stroke-amber-500' : 'stroke-rose-500';
+    const color = data.percent >= 80 ? '#10b981' : data.percent >= 50 ? '#f59e0b' : '#f43f5e';
     const text = data.invoices === 0 ? 'text-muted-foreground' : data.percent >= 80 ? 'text-emerald-600 dark:text-emerald-400' : data.percent >= 50 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400';
 
     return (
         <Card className="flex min-w-0 flex-col">
             <CardHeader tone="green" icon={<Wallet />} title="Penagihan bulan ini" description="Tagihan yang terbit bulan ini dan sudah tertagih." />
             <div className="flex flex-1 flex-col items-center justify-center px-6 py-6">
-                <div className="relative size-40">
-                    <svg viewBox="0 0 140 140" className="size-full -rotate-90" aria-hidden="true">
-                        <circle cx="70" cy="70" r={radius} fill="none" strokeWidth="13" className="stroke-muted" />
-                        <circle cx="70" cy="70" r={radius} fill="none" strokeWidth="13" strokeLinecap="round" className={cn('transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none', tone)} strokeDasharray={circumference} strokeDashoffset={circumference * (1 - (drawn ? Math.min(100, data.percent) : 0) / 100)} />
-                    </svg>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className={cn('num text-4xl font-semibold tracking-tight', text)}>{data.invoices === 0 ? '–' : `${shownPercent}%`}</span>
-                        <span className="text-xs text-muted-foreground">tertagih</span>
-                    </div>
-                </div>
+                <CollectionRing percent={data.percent} color={color}>
+                    <span className={cn('num text-3xl font-semibold tracking-tight', text)}>{data.invoices === 0 ? '–' : `${shownPercent}%`}</span>
+                    <span className="text-xs text-muted-foreground">tertagih</span>
+                </CollectionRing>
                 {data.invoices === 0 ? (
                     <p className="mt-4 text-center text-sm text-muted-foreground">Belum ada tagihan terbit bulan ini.</p>
                 ) : (
