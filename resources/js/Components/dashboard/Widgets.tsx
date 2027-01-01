@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, CheckCircle2, ChevronRight, Activity, BarChart3, BellRing, Megaphone, MessageSquareWarning, SignalLow, TrendingUp, Wallet, PhoneOff, Radio, Ticket, UserPlus, WifiOff, type LucideIcon } from 'lucide-react';
 
+import { FinanceChart } from '@/Components/dashboard/FinanceChart';
 import { Card, CardHeader } from '@/Components/ui/Card';
 import { type RevenueBySource, revenueSources } from '@/lib/revenue';
 import { cn, formatBytes, formatRupiah } from '@/lib/utils';
@@ -80,8 +81,6 @@ function ViewAll({ href, children }: { href: string; children: React.ReactNode }
     );
 }
 
-const monthLabel = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('id-ID', { month: 'short' });
-
 /** Nilai 0 → target dengan easing (untuk angka yang menyertai animasi lingkaran); langsung final bila reduced motion. */
 function useCountUp(target: number, duration = 900): number {
     const [value, setValue] = useState(0);
@@ -111,36 +110,7 @@ function useCountUp(target: number, duration = 900): number {
     return value;
 }
 
-/** Tinggi minimum dan jarak antar tumpukan, supaya sumber bernilai kecil tidak tampak seperti garis. */
-const MIN_SEGMENT = 6;
-const SEGMENT_GAP = 2;
-
-/** Susunan batang pendapatan dari bawah ke atas; sumber bernilai nol dilewati. */
-function stackSegments(row: RevenueBySource, toHeight: (value: number) => number) {
-    let offset = 0;
-
-    return revenueSources
-        .filter((source) => row[source.key] > 0)
-        .map((source) => {
-            const segment = { source, offset, height: Math.max(MIN_SEGMENT, toHeight(row[source.key])) };
-            offset += segment.height + SEGMENT_GAP;
-
-            return segment;
-        });
-}
-
 export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> }) {
-    const max = Math.max(1, ...data.trend.flatMap((row) => [row.revenue, row.expenses]));
-    const empty = data.trend.every((row) => row.revenue === 0 && row.expenses === 0);
-    const W = 600;
-    const H = 230;
-    const top = 24;
-    const bottom = 30;
-    const left = 58;
-    const plot = H - top - bottom;
-    const group = (W - left) / data.trend.length;
-    const barWidth = Math.min(26, group / 3);
-    const y = (value: number) => top + plot - (value / max) * plot;
     const change = data.revenue_change;
     const profitable = data.current.net_profit >= 0;
 
@@ -192,52 +162,7 @@ export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> 
                 </div>
             </div>
 
-            <div className="px-4 pt-4 pb-5">
-                <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Grafik pendapatan dan pengeluaran enam bulan terakhir" className="h-auto w-full">
-                    {[0, 0.25, 0.5, 0.75, 1].map((step) => (
-                        <g key={step}>
-                            <line x1={left} x2={W} y1={y(max * step)} y2={y(max * step)} className="stroke-border" strokeDasharray={step === 0 ? undefined : '3 4'} />
-                            <text x={left - 8} y={y(max * step) + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">
-                                {step === 0 ? '0' : compactRupiah(max * step).replace('Rp ', '')}
-                            </text>
-                        </g>
-                    ))}
-                    {data.trend.map((row, index) => {
-                        const x = left + group * index + group / 2;
-
-                        return (
-                            <g key={row.month}>
-                                {stackSegments(row, (value) => (value / max) * plot).map(({ source, height, offset }) => (
-                                    <rect key={source.key} x={x - barWidth - 2} y={top + plot - offset - height} width={barWidth} height={height} rx={Math.min(3, height / 2)} fill={source.color} className="animate-bar-grow" style={{ animationDelay: `${index * 90}ms` }}>
-                                        <title>{`${monthLabel(row.month)}: ${source.label} ${formatRupiah(row[source.key])}`}</title>
-                                    </rect>
-                                ))}
-                                <rect x={x + 2} y={y(row.expenses)} width={barWidth} height={Math.max(0, top + plot - y(row.expenses))} rx={5} className="animate-bar-grow fill-rose-400" style={{ animationDelay: `${index * 90 + 60}ms` }}>
-                                    <title>{`${monthLabel(row.month)}: pengeluaran ${formatRupiah(row.expenses)}`}</title>
-                                </rect>
-                                <text x={x} y={H - 8} textAnchor="middle" className={cn('text-[12px]', index === data.trend.length - 1 ? 'fill-foreground font-semibold' : 'fill-muted-foreground')}>
-                                    {monthLabel(row.month)}
-                                </text>
-                            </g>
-                        );
-                    })}
-                    {empty && (
-                        <text x={(W + left) / 2} y={top + plot / 2} textAnchor="middle" className="fill-muted-foreground text-[13px]">
-                            Belum ada pemasukan atau pengeluaran tercatat
-                        </text>
-                    )}
-                </svg>
-                <div className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
-                    {revenueSources.map((source) => (
-                        <span key={source.key} className="flex items-center gap-1.5">
-                            <span className="size-2.5 rounded-sm" style={{ background: source.color }} /> {source.label}
-                        </span>
-                    ))}
-                    <span className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-sm bg-rose-400" /> Pengeluaran
-                    </span>
-                </div>
-            </div>
+            <FinanceChart trend={data.trend} formatTick={(value) => compactRupiah(value).replace('Rp ', '')} />
         </Card>
     );
 }
