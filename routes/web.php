@@ -256,6 +256,7 @@ Route::middleware(['auth', 'not-mitra'])->group(function () {
     Route::get('/customers/billing-preview', CustomerBillingPreviewController::class)->middleware('can:customers.manage')->name('customers.billing-preview');
     Route::delete('/customers', [CustomerController::class, 'destroyMany'])->middleware('can:customers.manage')->name('customers.destroy-many');
     Route::post('/customers/move-owner', [CustomerController::class, 'moveOwner'])->middleware('can:customers.manage')->name('customers.move-owner');
+    Route::post('/customers/isolation-bypass', [CustomerController::class, 'setIsolationBypass'])->middleware('can:customers.manage')->name('customers.isolation-bypass');
     Route::resource('customers', CustomerController::class)->except(['index', 'show'])->middleware('can:customers.manage');
 
     Route::middleware('can:assets.manage')->group(function () {

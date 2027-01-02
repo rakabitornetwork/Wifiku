@@ -11,7 +11,7 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Collection;
 
 /**
- * Mencari pelanggan yang melewati jatuh tempo (di luar masa Janji Bayar) lalu men-dispatch IsolateCustomerJob.
+ * Mencari pelanggan yang melewati jatuh tempo (di luar masa Janji Bayar dan tanpa bypass isolir) lalu men-dispatch IsolateCustomerJob.
  */
 class ProcessOverdueCustomersJob implements ShouldQueue
 {
@@ -36,6 +36,7 @@ class ProcessOverdueCustomersJob implements ShouldQueue
 
         Customer::query()
             ->where('status', CustomerStatus::Active)
+            ->where('is_isolation_bypassed', false)
             ->where(fn ($query) => $query->whereNull('promise_to_pay_until')->orWhere('promise_to_pay_until', '<', $today))
             ->whereHas('invoices', fn ($query) => $query
                 ->whereIn('status', [InvoiceStatus::Unpaid, InvoiceStatus::Partial])

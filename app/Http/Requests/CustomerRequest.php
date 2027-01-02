@@ -73,6 +73,7 @@ class CustomerRequest extends FormRequest
             'installed_at' => ['required', 'date'],
             'installed_on' => ['nullable', 'date', 'before_or_equal:today'],
             'status' => ['required', Rule::enum(CustomerStatus::class)],
+            'is_isolation_bypassed' => ['sometimes', 'boolean'],
         ];
     }
 

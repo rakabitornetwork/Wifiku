@@ -18,6 +18,7 @@ type Defaults = {
     period_days: number | null;
     existing: string | null;
     under_promise: boolean;
+    is_isolation_bypassed: boolean;
 };
 
 type Props = { customer: { id: number; name: string } | null; onClose: () => void };
@@ -135,9 +136,11 @@ export function ManualInvoiceModal({ customer, onClose }: Props) {
                         <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
                             {defaults.under_promise
                                 ? 'Pelanggan sedang dalam masa Janji Bayar, jadi tidak diisolir sampai masa itu berakhir.'
-                                : defaults.status === 'isolated'
-                                  ? 'Jatuh tempo sudah lewat. Pelanggan sudah berstatus isolir, jadi hanya tagihannya yang dicatat.'
-                                  : 'Jatuh tempo sudah lewat: pelanggan akan langsung diisolir di router, dan pesan isolir dikirim lewat WhatsApp.'}
+                                : defaults.is_isolation_bypassed && defaults.status !== 'isolated'
+                                  ? 'Pelanggan ini memakai bypass isolir, jadi tidak diisolir walaupun jatuh tempo sudah lewat.'
+                                  : defaults.status === 'isolated'
+                                    ? 'Jatuh tempo sudah lewat. Pelanggan sudah berstatus isolir, jadi hanya tagihannya yang dicatat.'
+                                    : 'Jatuh tempo sudah lewat: pelanggan akan langsung diisolir di router, dan pesan isolir dikirim lewat WhatsApp.'}
                         </div>
                     )}
                 </form>

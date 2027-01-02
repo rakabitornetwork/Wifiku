@@ -355,6 +355,56 @@ class MessageTemplates
     }
 
     /**
+     * Seperti render(), tetapi tanpa kalimat ancaman isolir; untuk pelanggan dengan bypass isolir otomatis.
+     * Teks dibersihkan sebelum variabel diisi, sehingga tautan bayar (/isolir/...) tidak ikut terhapus.
+     *
+     * @param  array<string, scalar|null>  $variables
+     */
+    public function renderWithoutIsolationWarning(string $key, array $variables): string
+    {
+        $definition = $this->definition($key);
+        $body = $this->stripIsolationWarning($this->body($key));
+
+        // Suntingan Owner bisa menaruh variabel penting di dalam kalimat isolir; pakai teks bawaan agar tidak hilang.
+        foreach ($definition['required'] as $placeholder) {
+            if (! str_contains($body, '{'.$placeholder.'}')) {
+                $body = $this->stripIsolationWarning($definition['default']);
+
+                break;
+            }
+        }
+
+        return $this->fill($body, $variables);
+    }
+
+    /**
+     * Buang anak kalimat "agar/supaya ... isolir"; kalimat lain yang masih menyebut isolir atau pemutusan dibuang utuh.
+     */
+    private function stripIsolationWarning(string $body): string
+    {
+        $warning = '(?:isolir|(?:di|ter)putus|pemutusan)';
+        $lines = [];
+
+        foreach (preg_split('/\R/u', $body) as $line) {
+            if (preg_match("/{$warning}/iu", $line) !== 1) {
+                $lines[] = $line;
+
+                continue;
+            }
+
+            $sentences = preg_split('/(?<=[.!?])\s+/u', $line);
+            $sentences = array_map(fn (string $sentence): string => (string) preg_replace("/[,\s]+(?:agar|supaya)\b.*{$warning}.*?([.!?]*)$/iu", '$1', $sentence), $sentences);
+            $kept = array_filter($sentences, fn (string $sentence): bool => preg_match("/{$warning}/iu", $sentence) !== 1);
+
+            if ($kept !== []) {
+                $lines[] = implode(' ', $kept);
+            }
+        }
+
+        return trim((string) preg_replace('/\n{3,}/', "\n\n", implode("\n", $lines)));
+    }
+
+    /**
      * @param  array<string, scalar|null>  $variables
      */
     public function fill(string $body, array $variables): string

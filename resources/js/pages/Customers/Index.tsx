@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { Activity, ArrowDown, ArrowUp, CalendarClock, FilePlus2, MessageCircle, Pencil, Plus, Trash2, UserCog } from 'lucide-react';
+import { Activity, ArrowDown, ArrowUp, CalendarClock, FilePlus2, MessageCircle, Pencil, Plus, ShieldCheck, ShieldOff, Trash2, UserCog } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { ConfirmDeleteModal } from '@/Components/ConfirmDelete';
@@ -32,6 +32,7 @@ type CustomerRow = {
     billing_day: number;
     status: string;
     promise_to_pay_until: string | null;
+    is_isolation_bypassed: boolean;
     router: { name: string } | null;
     package: { name: string } | null;
     odp: { name: string } | null;
@@ -44,7 +45,7 @@ type Props = {
     routers: { id: number; name: string }[];
     mitras: { id: number; name: string }[];
     can_assign_mitra: boolean;
-    filters: { pemilik: string; search: string; status: string; router_id: string; kontak: string; sort: string; direction: 'asc' | 'desc' };
+    filters: { pemilik: string; search: string; status: string; router_id: string; kontak: string; bypass: string; sort: string; direction: 'asc' | 'desc' };
 };
 
 export default function CustomersIndex({ customers, routers, mitras, can_assign_mitra, filters }: Props) {
@@ -53,6 +54,7 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
     const [confirming, setConfirming] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [movingOpen, setMovingOpen] = useState(false);
+    const [bypassing, setBypassing] = useState(false);
     const [moving, setMoving] = useState(false);
     const [moveTarget, setMoveTarget] = useState('');
     const [live, setLive] = useState<{ id: number; name: string; usage: { download: number; upload: number } } | null>(null);
@@ -61,7 +63,7 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
     useEffect(() => {
         setSelected([]);
         setSelectAll(false);
-    }, [customers.current_page, filters.search, filters.status, filters.router_id, filters.pemilik]);
+    }, [customers.current_page, filters.search, filters.status, filters.router_id, filters.pemilik, filters.kontak, filters.bypass]);
 
     const pageIds = customers.data.map((customer) => customer.id);
     const pageSelected = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
@@ -77,7 +79,22 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
         setSelectAll(false);
     };
 
-    const selectionData = () => (selectAll ? { select_all: true, search: filters.search || undefined, status: filters.status || undefined, router_id: filters.router_id || undefined, kontak: filters.kontak || undefined, pemilik: filters.pemilik || undefined } : { ids: selected });
+    const selectionData = () => (selectAll ? { select_all: true, search: filters.search || undefined, status: filters.status || undefined, router_id: filters.router_id || undefined, kontak: filters.kontak || undefined, pemilik: filters.pemilik || undefined, bypass: filters.bypass || undefined } : { ids: selected });
+
+    const bypassSelected = (enabled: boolean) =>
+        router.post(
+            '/customers/isolation-bypass',
+            { ...selectionData(), enabled },
+            {
+                preserveScroll: true,
+                onStart: () => setBypassing(true),
+                onFinish: () => setBypassing(false),
+                onSuccess: () => {
+                    setSelected([]);
+                    setSelectAll(false);
+                },
+            },
+        );
 
     const moveSelected = () =>
         router.post(
@@ -112,7 +129,7 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
             },
         });
 
-    const applyFilter = (key: 'status' | 'router_id' | 'kontak' | 'pemilik', value: string) =>
+    const applyFilter = (key: 'status' | 'router_id' | 'kontak' | 'pemilik' | 'bypass', value: string) =>
         router.get('/customers', { ...filters, [key]: value || undefined, search: filters.search || undefined, sort: filters.sort || undefined, direction: filters.sort ? filters.direction : undefined, page: undefined }, { preserveState: true, replace: true });
 
     const sort = useServerSort();
@@ -164,7 +181,7 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
 
             <Card>
                 <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
-                    <SearchInput value={filters.search} placeholder="Cari nama, kode, username, WhatsApp..." extra={{ pemilik: filters.pemilik || undefined, status: filters.status || undefined, router_id: filters.router_id || undefined, kontak: filters.kontak || undefined, sort: filters.sort || undefined, direction: filters.sort ? filters.direction : undefined }} />
+                    <SearchInput value={filters.search} placeholder="Cari nama, kode, username, WhatsApp..." extra={{ pemilik: filters.pemilik || undefined, status: filters.status || undefined, router_id: filters.router_id || undefined, kontak: filters.kontak || undefined, bypass: filters.bypass || undefined, sort: filters.sort || undefined, direction: filters.sort ? filters.direction : undefined }} />
                     <Select className="sm:w-48" value={filters.router_id} onChange={(event) => applyFilter('router_id', event.target.value)} aria-label="Filter router">
                         <option value="">Semua router</option>
                         {routers.map((item) => (
@@ -188,6 +205,10 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
                             </option>
                         ))}
                     </Select>
+                    <Select className="sm:w-52" value={filters.bypass} onChange={(event) => applyFilter('bypass', event.target.value)} aria-label="Filter bypass isolir">
+                        <option value="">Dengan & tanpa bypass</option>
+                        <option value="1">Bypass isolir saja</option>
+                    </Select>
                 </div>
                 {selectedCount > 0 && (
                     <div className="flex flex-col gap-2 border-b bg-accent/40 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
@@ -204,9 +225,15 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
                                 </button>
                             )}
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                             <Button variant="outline" size="sm" onClick={() => togglePage(false)}>
                                 Batal pilih
+                            </Button>
+                            <Button variant="secondary" size="sm" onClick={() => bypassSelected(true)} disabled={bypassing}>
+                                <ShieldCheck className="size-3.5" /> Aktifkan bypass
+                            </Button>
+                            <Button variant="secondary" size="sm" onClick={() => bypassSelected(false)} disabled={bypassing}>
+                                <ShieldOff className="size-3.5" /> Matikan bypass
                             </Button>
                             {can_assign_mitra && (
                                 <Button variant="secondary" size="sm" onClick={() => setMovingOpen(true)}>
@@ -283,6 +310,11 @@ export default function CustomersIndex({ customers, routers, mitras, can_assign_
                                         </Td>
                                         <Td className="text-center">
                                             <StatusBadge status={customer.status} />
+                                            {customer.is_isolation_bypassed && (
+                                                <Badge tone="blue" className="ml-1.5">
+                                                    Bypass
+                                                </Badge>
+                                            )}
                                             {customer.promise_to_pay_until && customer.promise_to_pay_until.slice(0, 10) >= new Date().toISOString().slice(0, 10) && (
                                                 <span className="num ml-2 text-[11px] text-muted-foreground">Janji s.d. {formatDate(customer.promise_to_pay_until)}</span>
                                             )}

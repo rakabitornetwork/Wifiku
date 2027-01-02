@@ -32,6 +32,7 @@ type Customer = {
     installed_at: string;
     installed_on: string;
     promise_to_pay_until: string | null;
+    is_isolation_bypassed: boolean;
     status: string;
 };
 
@@ -83,6 +84,7 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
         installed_at: customer?.installed_at ?? new Date().toISOString().slice(0, 10),
         installed_on: customer?.installed_on ?? new Date().toISOString().slice(0, 10),
         status: customer?.status ?? 'active',
+        is_isolation_bypassed: customer?.is_isolation_bypassed ?? false,
     });
 
     const routerId = Number(form.data.router_id);
@@ -303,6 +305,17 @@ export default function CustomerForm({ customer, routers, packages, odps, mitras
                                 <option value="isolated">Isolir</option>
                                 <option value="inactive">Nonaktif</option>
                             </Select>
+                        </Field>
+                        <Field label="Bypass isolir otomatis" error={form.errors.is_isolation_bypassed} hint="Tagihan tetap terbit dan tunggakan tetap tercatat. Isolir manual tetap bisa dilakukan.">
+                            <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    checked={form.data.is_isolation_bypassed}
+                                    onChange={(event) => form.setData('is_isolation_bypassed', event.target.checked)}
+                                    className="size-4 rounded border-input accent-[var(--primary)]"
+                                />
+                                Jangan isolir pelanggan ini secara otomatis
+                            </label>
                         </Field>
                         {customer?.promise_to_pay_until && (
                             <div className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">

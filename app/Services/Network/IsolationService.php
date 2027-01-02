@@ -39,24 +39,26 @@ class IsolationService
     }
 
     /**
-     * Apakah pelanggan wajib diisolir (aktif, lewat jatuh tempo, dan tidak dalam masa Janji Bayar).
+     * Apakah pelanggan wajib diisolir (aktif, lewat jatuh tempo, tidak di-bypass, dan tidak dalam masa Janji Bayar).
      */
     public function shouldIsolate(Customer $customer, ?CarbonImmutable $today = null): bool
     {
         return $customer->status === CustomerStatus::Active
             && ! $customer->trashed()
+            && ! $customer->is_isolation_bypassed
             && ! $this->isUnderPromise($customer, $today)
             && $this->hasOverdueInvoices($customer, $today);
     }
 
     /**
-     * Apakah pelanggan terisolir boleh dibuka (lunas semua tunggakan atau sedang Janji Bayar).
+     * Apakah pelanggan terisolir boleh dibuka (lunas semua tunggakan, sedang Janji Bayar,
+     * atau di-bypass dan isolirnya bukan isolir manual).
      */
     public function canReopen(Customer $customer, ?CarbonImmutable $today = null): bool
     {
         return $customer->status === CustomerStatus::Isolated
             && ! $customer->trashed()
-            && ($this->isUnderPromise($customer, $today) || ! $this->hasOverdueInvoices($customer, $today));
+            && (($customer->is_isolation_bypassed && ! $customer->is_manually_isolated) || $this->isUnderPromise($customer, $today) || ! $this->hasOverdueInvoices($customer, $today));
     }
 
     /**

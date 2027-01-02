@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Customer\AssignCustomerMitra;
 use App\Actions\Customer\CreateCustomer;
 use App\Actions\Customer\DeleteCustomer;
+use App\Actions\Customer\SetIsolationBypass;
 use App\Actions\Customer\UpdateCustomer;
 use App\Enums\CustomerStatus;
 use App\Http\Requests\CustomerRequest;
@@ -60,7 +61,7 @@ class CustomerController extends Controller
             'routers' => Router::orderBy('name')->get(['id', 'name']),
             'mitras' => $this->mitraOptions(),
             'can_assign_mitra' => (bool) $request->user()->hasRole('Owner'),
-            'filters' => ['pemilik' => $this->ownerFilter($request), 'search' => trim((string) $request->query('search')), 'status' => $status?->value ?? '', 'router_id' => $routerId ? (string) $routerId : '', 'kontak' => $request->query('kontak') === 'tanpa-wa' ? 'tanpa-wa' : '', 'sort' => $sort, 'direction' => $direction],
+            'filters' => ['pemilik' => $this->ownerFilter($request), 'search' => trim((string) $request->query('search')), 'status' => $status?->value ?? '', 'router_id' => $routerId ? (string) $routerId : '', 'kontak' => $request->query('kontak') === 'tanpa-wa' ? 'tanpa-wa' : '', 'bypass' => $request->boolean('bypass') ? '1' : '', 'sort' => $sort, 'direction' => $direction],
         ]);
     }
 
@@ -87,7 +88,7 @@ class CustomerController extends Controller
         return Inertia::render('Customers/Form', [
             'customer' => $customer->only([
                 'id', 'customer_code', 'router_id', 'mitra_id', 'package_id', 'odp_id', 'odp_port', 'nik', 'name', 'whatsapp', 'address', 'village',
-                'latitude', 'longitude', 'pppoe_username', 'billing_cycle', 'billing_day', 'due_days', 'status',
+                'latitude', 'longitude', 'pppoe_username', 'billing_cycle', 'billing_day', 'due_days', 'status', 'is_isolation_bypassed',
             ]) + [
                 'installed_at' => $customer->installed_at->toDateString(),
                 'installed_on' => $customer->installed_on?->toDateString() ?? '',
@@ -217,6 +218,42 @@ class CustomerController extends Controller
     }
 
     /**
+     * Aktifkan atau matikan bypass isolir otomatis untuk banyak pelanggan sekaligus.
+     */
+    public function setIsolationBypass(Request $request, SetIsolationBypass $setBypass): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required_without:select_all', 'array', 'max:'.self::BULK_LIMIT],
+            'ids.*' => ['integer'],
+            'select_all' => ['sometimes', 'boolean'],
+            'enabled' => ['required', 'boolean'],
+        ]);
+
+        $enabled = $request->boolean('enabled');
+
+        $query = ($validated['select_all'] ?? false)
+            ? $this->filteredQuery($request)
+            : Customer::query()->whereIn('id', $validated['ids'] ?? []);
+
+        $customers = $query->limit(self::BULK_LIMIT + 1)->get();
+
+        if ($customers->count() > self::BULK_LIMIT) {
+            return back()->withErrors(['ids' => 'Maksimal '.self::BULK_LIMIT.' pelanggan per perubahan bypass. Persempit filter lalu ulangi.']);
+        }
+
+        $changed = $customers->filter(fn (Customer $customer): bool => $setBypass->handle($customer, $enabled))->count();
+        $action = $enabled ? 'diaktifkan' : 'dimatikan';
+
+        if ($changed > 0) {
+            activity('Pelanggan')->causedBy($request->user())->withProperties(['count' => $changed])->log("Bypass isolir {$action} untuk {$changed} pelanggan");
+        }
+
+        Toast::success("Bypass isolir {$action} untuk {$changed} pelanggan.");
+
+        return back();
+    }
+
+    /**
      * Nilai filter pemilik yang valid: '' (semua), 'saya' (milik Owner), atau id mitra.
      */
     private function ownerFilter(Request $request): string
@@ -237,7 +274,7 @@ class CustomerController extends Controller
     }
 
     /**
-     * Pelanggan sesuai filter pencarian, status, dan router pada daftar.
+     * Pelanggan sesuai filter pencarian, status, router, pemilik, dan bypass isolir pada daftar.
      *
      * @return Builder<Customer>
      */
@@ -250,6 +287,7 @@ class CustomerController extends Controller
         $owner = $this->ownerFilter($request);
 
         return Customer::query()
+            ->when($request->boolean('bypass'), fn ($query) => $query->where('is_isolation_bypassed', true))
             ->when($withoutWhatsapp, fn ($query) => $query->where(fn ($query) => $query->whereNull('whatsapp')->orWhere('whatsapp', '')))
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('name', 'like', "%{$search}%")

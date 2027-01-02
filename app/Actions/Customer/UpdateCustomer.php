@@ -9,6 +9,8 @@ use App\Models\Customer;
 
 class UpdateCustomer
 {
+    public function __construct(private readonly SetIsolationBypass $isolationBypass) {}
+
     /**
      * Perbarui pelanggan, jaga penanda waktu isolir konsisten dengan status, lalu sinkronkan ke router.
      *
@@ -46,6 +48,10 @@ class UpdateCustomer
         // Janji Bayar baru untuk pelanggan terisolir membuka layanannya; job memeriksa ulang masa berlakunya.
         if ($status === CustomerStatus::Isolated && $customer->wasChanged('promise_to_pay_until') && $customer->promise_to_pay_until !== null) {
             ReopenCustomerJob::dispatch($customer);
+        }
+
+        if ($customer->wasChanged('is_isolation_bypassed')) {
+            $this->isolationBypass->reopenIfIsolatedForArrears($customer);
         }
 
         return $customer;

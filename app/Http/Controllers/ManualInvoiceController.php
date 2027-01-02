@@ -35,6 +35,7 @@ class ManualInvoiceController extends Controller
             'prorata_days' => $proposal['prorata']['days'] ?? null,
             'period_days' => $proposal['prorata']['period_days'] ?? null,
             'existing' => $generator->existingFor($customer, $end)?->invoice_number,
+            'is_isolation_bypassed' => $customer->is_isolation_bypassed,
             'under_promise' => $customer->promise_to_pay_until !== null && $customer->promise_to_pay_until->greaterThanOrEqualTo($today),
         ]);
     }

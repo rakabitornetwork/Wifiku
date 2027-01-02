@@ -23,6 +23,11 @@ use Carbon\CarbonInterface;
  */
 class CustomerNotifier
 {
+    /**
+     * Pesan yang dapat memuat peringatan isolir otomatis.
+     */
+    private const ISOLATION_WARNING_TEMPLATES = ['invoice_issued', 'invoice_reminder', 'invoice_due_today', 'extension_granted', 'extension_ending'];
+
     public function __construct(
         private readonly WhatsappNotificationService $whatsapp,
         private readonly SettingService $settings,
@@ -141,7 +146,7 @@ class CustomerNotifier
             'reopened' => ['reopened', $this->base($customer)],
         };
 
-        return $this->whatsapp->queue($customer->whatsapp, $this->templates->definition($templateKey)['type'], $this->templates->render($templateKey, $variables), $customer, immediate: true);
+        return $this->whatsapp->queue($customer->whatsapp, $this->templates->definition($templateKey)['type'], $this->render($customer, $templateKey, $variables), $customer, immediate: true);
     }
 
     /**
@@ -280,6 +285,18 @@ class CustomerNotifier
     }
 
     /**
+     * Isi pesan tagihan dan pengingat; pelanggan dengan bypass isolir tidak menerima kalimat ancaman isolir.
+     *
+     * @param  array<string, scalar|null>  $variables
+     */
+    private function render(Customer $customer, string $templateKey, array $variables): string
+    {
+        return $customer->is_isolation_bypassed && in_array($templateKey, self::ISOLATION_WARNING_TEMPLATES, true)
+            ? $this->templates->renderWithoutIsolationWarning($templateKey, $variables)
+            : $this->templates->render($templateKey, $variables);
+    }
+
+    /**
      * Kirim ke WhatsApp dan/atau Telegram (bila pelanggan menautkannya sesuai pengaturan pengiriman).
      * Salinan Telegram diberi ikon sesuai fungsi pesan; WhatsApp tetap teks apa adanya.
      *
@@ -294,7 +311,7 @@ class CustomerNotifier
             return;
         }
 
-        $body = $this->templates->render($templateKey, $variables);
+        $body = $this->render($customer, $templateKey, $variables);
         $telegramSent = $this->telegram->send($customer, "{$template['icon']} {$body}", $template['type']);
 
         // Pelanggan hasil migrasi bisa belum punya nomor WhatsApp; bila Telegram diutamakan dan sudah terkirim, WhatsApp dilewati.
