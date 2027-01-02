@@ -57,7 +57,7 @@ class InvoiceController extends Controller
     /**
      * Ringkasan kartu atas daftar: jumlah dan nilai tagihan per status pada bulan/pencarian/router aktif (filter status sengaja diabaikan
      * agar kartu tetap menampilkan seluruh sebaran). Tagihan batal tidak dihitung.
-     * Tunggakan bulan sebelumnya dihitung terpisah agar tidak terlewat saat satu bulan dipilih.
+     * Bagian yang terbawa dari bulan sebelumnya ikut dirinci.
      *
      * @return array{total_count: int, total_amount: int, unpaid_count: int, unpaid_remaining: int, paid_count: int, paid_amount: int, earlier_unpaid_count: int, earlier_unpaid_remaining: int}
      */
@@ -134,8 +134,8 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Invoice lunas masuk bulan pelunasannya, selain itu bulan terbitnya; jadi tagihan yang terbit akhir Desember dan
-     * dibayar Januari tampil di Januari, dan setiap invoice hanya dihitung di satu bulan.
+     * Invoice lunas masuk bulan pelunasannya. Yang belum lunas tampil sejak bulan terbitnya dan terus terbawa ke bulan
+     * berikutnya sampai dilunasi, agar seluruh tagihan yang belum tertagih terlihat. Yang batal hanya di bulan terbitnya.
      *
      * @param  Builder<Invoice>  $query
      */
@@ -149,6 +149,9 @@ class InvoiceController extends Controller
                 ->where('status', InvoiceStatus::Paid)
                 ->where('paid_at', '>=', $start)
                 ->where('paid_at', '<', $end))
+            ->orWhere(fn ($query) => $query
+                ->whereIn('status', [InvoiceStatus::Unpaid, InvoiceStatus::Partial])
+                ->where('issue_date', '<', $end))
             ->orWhere(fn ($query) => $query
                 ->where(fn ($query) => $query->where('status', '!=', InvoiceStatus::Paid)->orWhereNull('paid_at'))
                 ->where('issue_date', '>=', $start)

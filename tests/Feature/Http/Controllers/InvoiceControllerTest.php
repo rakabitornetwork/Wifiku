@@ -31,7 +31,7 @@ class InvoiceControllerTest extends TestCase
         );
     }
 
-    public function test_month_filter_follows_the_issue_date_and_reports_earlier_arrears_separately(): void
+    public function test_month_view_carries_unpaid_invoices_over_until_they_are_settled(): void
     {
         $this->travelTo('2027-01-31 10:00:00');
         $customer = Customer::factory()->create();
@@ -46,14 +46,15 @@ class InvoiceControllerTest extends TestCase
 
         foreach (['/invoices', '/invoices?month=2027-01', '/invoices?month=ngawur'] as $url) {
             $this->get($url)->assertInertia(fn (Assert $page) => $page
-                ->has('invoices.data', 2)
+                ->has('invoices.data', 3)
                 ->where('invoices.data.0.id', $last->id)
                 ->where('invoices.data.1.id', $first->id)
+                ->where('invoices.data.2.id', $december->id)
                 ->where('filters.month', '2027-01')
                 ->where('current_month', '2027-01')
-                ->where('summary.total_amount', 200000)
-                ->where('summary.unpaid_remaining', 100000)
-                ->where('summary.paid_amount', 100000)
+                ->where('summary.total_amount', 300000)
+                ->where('summary.unpaid_remaining', 170000)
+                ->where('summary.paid_amount', 130000)
                 ->where('summary.earlier_unpaid_count', 1)
                 ->where('summary.earlier_unpaid_remaining', 70000));
         }
@@ -96,7 +97,7 @@ class InvoiceControllerTest extends TestCase
             ->has('invoices.data', 1)->where('invoices.data.0.id', $unpaid->id));
     }
 
-    public function test_select_all_only_picks_payable_invoices_of_the_selected_month(): void
+    public function test_select_all_picks_the_same_payable_invoices_as_the_selected_month(): void
     {
         $this->travelTo('2027-01-15 10:00:00');
         $customer = Customer::factory()->create();
@@ -104,8 +105,8 @@ class InvoiceControllerTest extends TestCase
         $current = Invoice::factory()->for($customer)->create(['period_start' => '2027-01-01', 'status' => InvoiceStatus::Unpaid]);
         $this->actingAs($this->admin());
 
-        $this->getJson('/invoices/payable-ids')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('items.0.id', $current->id);
-        $this->getJson('/invoices/payable-ids?month=all')->assertOk()->assertJsonPath('total', 2)->assertJsonPath('items.0.id', $old->id);
+        $this->getJson('/invoices/payable-ids')->assertOk()->assertJsonPath('total', 2)->assertJsonPath('items.1.id', $current->id);
+        $this->getJson('/invoices/payable-ids?month=2026-12')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('items.0.id', $old->id);
     }
 
     public function test_prints_invoice_with_items_and_payment_history(): void

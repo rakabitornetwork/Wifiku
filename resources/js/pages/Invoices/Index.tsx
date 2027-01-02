@@ -370,7 +370,7 @@ export default function InvoicesIndex({
 
             <div className="mb-4 grid gap-4 sm:grid-cols-3">
                 <StatCard tone="blue" label="Total tagihan" value={formatRupiah(summary.total_amount)} hint={`${summary.total_count.toLocaleString("id-ID")} invoice`} icon={<FileText className="size-4" />} />
-                <StatCard tone="amber" label="Belum dibayar" value={formatRupiah(summary.unpaid_remaining)} hint={`${summary.unpaid_count.toLocaleString("id-ID")} invoice${summary.earlier_unpaid_count > 0 ? ` · + ${formatRupiah(summary.earlier_unpaid_remaining)} tunggakan bulan sebelumnya (${summary.earlier_unpaid_count.toLocaleString("id-ID")} invoice)` : ""}`} icon={<Hourglass className="size-4" />} />
+                <StatCard tone="amber" label="Belum dibayar" value={formatRupiah(summary.unpaid_remaining)} hint={`${summary.unpaid_count.toLocaleString("id-ID")} invoice${summary.earlier_unpaid_count > 0 ? `, termasuk ${formatRupiah(summary.earlier_unpaid_remaining)} dari bulan sebelumnya (${summary.earlier_unpaid_count.toLocaleString("id-ID")} invoice)` : ""}`} icon={<Hourglass className="size-4" />} />
                 <StatCard tone="green" label="Sudah dibayar" value={formatRupiah(summary.paid_amount)} hint={`${summary.paid_count.toLocaleString("id-ID")} invoice lunas`} icon={<CircleCheck className="size-4" />} />
             </div>
 
@@ -388,7 +388,7 @@ export default function InvoicesIndex({
                             value={filters.month === "all" ? "" : filters.month}
                             onChange={(event) => event.target.value && applyFilter({ month: event.target.value })}
                             aria-label="Filter bulan"
-                            title="Invoice lunas mengikuti bulan pembayarannya, selain itu bulan terbitnya"
+                            title="Invoice lunas mengikuti bulan pembayarannya; yang belum lunas terbawa terus sampai dilunasi"
                         />
                         <Button variant="outline" className="shrink-0" onClick={() => applyFilter({ month: filters.month === "all" ? current_month : "all" })}>
                             {filters.month === "all" ? "Bulan ini" : "Semua bulan"}
