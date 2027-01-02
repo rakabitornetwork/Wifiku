@@ -118,7 +118,7 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Awal bulan terbit yang dipilih: bulan berjalan bila tidak diisi atau tidak valid, null untuk semua bulan.
+     * Awal bulan yang dipilih: bulan berjalan bila tidak diisi atau tidak valid, null untuk semua bulan.
      */
     private function selectedMonth(Request $request): ?CarbonImmutable
     {
@@ -134,7 +134,29 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Query dasar daftar invoice dengan filter bulan terbit, pencarian, status, dan router (router milik pelanggan; invoice VPN/mitra tidak punya router).
+     * Invoice lunas masuk bulan pelunasannya, selain itu bulan terbitnya; jadi tagihan yang terbit akhir Desember dan
+     * dibayar Januari tampil di Januari, dan setiap invoice hanya dihitung di satu bulan.
+     *
+     * @param  Builder<Invoice>  $query
+     */
+    private function whereInMonth(Builder $query, CarbonImmutable $month): void
+    {
+        $start = $month->toDateString();
+        $end = $month->addMonth()->toDateString();
+
+        $query->where(fn ($query) => $query
+            ->where(fn ($query) => $query
+                ->where('status', InvoiceStatus::Paid)
+                ->where('paid_at', '>=', $start)
+                ->where('paid_at', '<', $end))
+            ->orWhere(fn ($query) => $query
+                ->where(fn ($query) => $query->where('status', '!=', InvoiceStatus::Paid)->orWhereNull('paid_at'))
+                ->where('issue_date', '>=', $start)
+                ->where('issue_date', '<', $end)));
+    }
+
+    /**
+     * Query dasar daftar invoice dengan filter bulan, pencarian, status, dan router (router milik pelanggan; invoice VPN/mitra tidak punya router).
      *
      * @return Builder<Invoice>
      */
@@ -146,9 +168,7 @@ class InvoiceController extends Controller
         $month = $withMonth ? $this->selectedMonth($request) : null;
 
         return Invoice::query()
-            ->when($month, fn ($query) => $query
-                ->where('issue_date', '>=', $month->toDateString())
-                ->where('issue_date', '<', $month->addMonth()->toDateString()))
+            ->when($month, fn ($query) => $this->whereInMonth($query, $month))
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('invoice_number', 'like', "%{$search}%")
                     ->orWhereHas('customer', fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('customer_code', 'like', "%{$search}%"))

@@ -69,6 +69,33 @@ class InvoiceControllerTest extends TestCase
             ->where('summary.earlier_unpaid_count', 0));
     }
 
+    public function test_paid_invoices_are_listed_in_the_month_they_were_paid(): void
+    {
+        $this->travelTo('2027-01-15 10:00:00');
+        $customer = Customer::factory()->create();
+        $create = fn (string $period, string $issued, InvoiceStatus $status, ?string $paidAt): Invoice => Invoice::factory()->for($customer)->create([
+            'period_start' => $period, 'issue_date' => $issued, 'status' => $status, 'paid_at' => $paidAt, 'total' => 100000, 'amount_paid' => $status === InvoiceStatus::Paid ? 100000 : 0,
+        ]);
+        $paidInJanuary = $create('2026-11-28', '2026-12-29', InvoiceStatus::Paid, '2027-01-02 09:00:00');
+        $paidInDecember = $create('2026-10-28', '2026-11-29', InvoiceStatus::Paid, '2026-12-31 23:30:00');
+        $unpaid = $create('2026-09-28', '2026-12-28', InvoiceStatus::Unpaid, null);
+        $url = "/invoices?status=paid&router={$customer->router_id}";
+        $this->actingAs($this->admin());
+
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->has('invoices.data', 1)
+            ->where('invoices.data.0.id', $paidInJanuary->id)
+            ->where('summary.paid_count', 1)
+            ->where('summary.paid_amount', 100000)
+            ->where('summary.earlier_unpaid_remaining', 100000));
+
+        $this->get("{$url}&month=2026-12")->assertInertia(fn (Assert $page) => $page
+            ->has('invoices.data', 1)->where('invoices.data.0.id', $paidInDecember->id));
+
+        $this->get('/invoices?month=2026-12&status=unpaid')->assertInertia(fn (Assert $page) => $page
+            ->has('invoices.data', 1)->where('invoices.data.0.id', $unpaid->id));
+    }
+
     public function test_select_all_only_picks_payable_invoices_of_the_selected_month(): void
     {
         $this->travelTo('2027-01-15 10:00:00');

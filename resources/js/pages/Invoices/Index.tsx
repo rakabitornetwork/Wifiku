@@ -26,6 +26,7 @@ type InvoiceRow = {
     period_start: string;
     period_end: string;
     due_date: string;
+    paid_at: string | null;
     is_prorated: boolean;
     subtotal: number;
     discount: number;
@@ -386,8 +387,8 @@ export default function InvoicesIndex({
                             className="sm:w-44"
                             value={filters.month === "all" ? "" : filters.month}
                             onChange={(event) => event.target.value && applyFilter({ month: event.target.value })}
-                            aria-label="Filter bulan terbit"
-                            title="Bulan terbit invoice"
+                            aria-label="Filter bulan"
+                            title="Invoice lunas mengikuti bulan pembayarannya, selain itu bulan terbitnya"
                         />
                         <Button variant="outline" className="shrink-0" onClick={() => applyFilter({ month: filters.month === "all" ? current_month : "all" })}>
                             {filters.month === "all" ? "Bulan ini" : "Semua bulan"}
@@ -555,10 +556,12 @@ export default function InvoicesIndex({
                                                 <div className={`text-xs text-muted-foreground ${belowMedium}`}>dari {formatRupiah(invoice.total)}</div>
                                                 <div className={`mt-1 ${belowStatus}`}>
                                                     <StatusBadge status={invoice.status} />
+                                                    {invoice.status === "paid" && invoice.paid_at && <div className="num mt-1 text-xs whitespace-nowrap text-muted-foreground">Dibayar {formatDate(invoice.paid_at)}</div>}
                                                 </div>
                                             </Td>
                                             <Td className={`text-center ${statusColumn}`}>
                                                 <StatusBadge status={invoice.status} />
+                                                {invoice.status === "paid" && invoice.paid_at && <div className="num mt-1 text-xs whitespace-nowrap text-muted-foreground">Dibayar {formatDate(invoice.paid_at)}</div>}
                                             </Td>
                                             <Td className="whitespace-nowrap">
                                                 <div className="flex justify-end gap-1.5">
