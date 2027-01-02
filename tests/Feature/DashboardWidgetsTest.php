@@ -130,6 +130,28 @@ class DashboardWidgetsTest extends TestCase
             ->where('summary.paid_amount', 100000));
     }
 
+    public function test_collection_widget_breaks_totals_down_per_router(): void
+    {
+        $north = Router::factory()->create(['name' => 'A Utara']);
+        $south = Router::factory()->create(['name' => 'B Selatan']);
+        Router::factory()->create(['name' => 'C Kosong']);
+        $northCustomer = Customer::factory()->for($north)->create();
+        $southCustomer = Customer::factory()->for($south)->create();
+        Invoice::factory()->for($northCustomer)->create(['total' => 100000, 'amount_paid' => 100000, 'status' => InvoiceStatus::Paid, 'paid_at' => now()]);
+        Invoice::factory()->for($northCustomer)->create(['period_start' => now()->startOfMonth()->subMonth(), 'total' => 300000, 'amount_paid' => 0, 'status' => InvoiceStatus::Unpaid]);
+        Invoice::factory()->for($southCustomer)->create(['total' => 50000, 'amount_paid' => 0, 'status' => InvoiceStatus::Unpaid]);
+
+        $this->actingAs($this->owner())->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('widgets.collection.billed', 450000)
+            ->where('widgets.collection.collected', 100000)
+            ->where('widgets.collection.invoices', 3)
+            ->where('widgets.collection.routers', [
+                ['id' => $north->id, 'name' => 'A Utara', 'billed' => 400000, 'collected' => 100000, 'invoices' => 2, 'paid_invoices' => 1, 'percent' => 25],
+                ['id' => $south->id, 'name' => 'B Selatan', 'billed' => 50000, 'collected' => 0, 'invoices' => 1, 'paid_invoices' => 0, 'percent' => 0],
+                ['id' => $south->id + 1, 'name' => 'C Kosong', 'billed' => 0, 'collected' => 0, 'invoices' => 0, 'paid_invoices' => 0, 'percent' => 0],
+            ]));
+    }
+
     public function test_overdue_widget_lists_the_longest_overdue_first_and_skips_paid_or_not_yet_due(): void
     {
         $late = Invoice::factory()->create(['total' => 120000, 'amount_paid' => 20000, 'status' => InvoiceStatus::Partial, 'due_date' => now()->subDays(10), 'period_start' => now()->startOfMonth()->subMonths(3)]);

@@ -24,6 +24,7 @@ use App\Services\Reports\ProfitLossReport;
 use App\Support\Permissions;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
 
@@ -108,8 +109,9 @@ class DashboardWidgets
     /**
      * Seberapa banyak tagihan bulan ini sudah tertagih: yang dilunasi bulan ini ditambah semua yang belum lunas,
      * termasuk tunggakan bulan sebelumnya (aturan bulan sama dengan halaman Tagihan & Invoice).
+     * Rincian per router ikut dikirim agar kartu bisa berganti router tanpa memuat ulang halaman.
      *
-     * @return array{billed: int, collected: int, invoices: int, paid_invoices: int, percent: int}
+     * @return array{billed: int, collected: int, invoices: int, paid_invoices: int, percent: int, routers: list<array{id: int, name: string, billed: int, collected: int, invoices: int, paid_invoices: int, percent: int}>}
      */
     private function collection(CarbonImmutable $now): array
     {
@@ -118,18 +120,35 @@ class DashboardWidgets
             ->whereDoesntHave('customer', fn ($query) => $query->whereNotNull('mitra_id'))
             ->where('status', '!=', InvoiceStatus::Cancelled)
             ->inMonth($now)
+            ->selectRaw('(select router_id from customers where customers.id = invoices.customer_id) as router_id')
             ->selectRaw('count(*) as invoices, coalesce(sum(total), 0) as billed, coalesce(sum(amount_paid), 0) as collected')
             ->selectRaw('coalesce(sum(case when status = ? then 1 else 0 end), 0) as paid_invoices', [InvoiceStatus::Paid->value])
-            ->first();
+            ->groupBy('router_id')
+            ->toBase()
+            ->get();
 
-        $billed = (int) $rows->billed;
-        $collected = min((int) $rows->collected, $billed);
+        return [
+            ...$this->collectionTotals($rows),
+            'routers' => Router::query()->orderBy('name')->get(['id', 'name'])
+                ->map(fn (Router $router): array => ['id' => $router->id, 'name' => $router->name, ...$this->collectionTotals($rows->where('router_id', $router->id))])
+                ->all(),
+        ];
+    }
+
+    /**
+     * @param  SupportCollection<int, \stdClass>  $rows
+     * @return array{billed: int, collected: int, invoices: int, paid_invoices: int, percent: int}
+     */
+    private function collectionTotals(SupportCollection $rows): array
+    {
+        $billed = (int) $rows->sum('billed');
+        $collected = min((int) $rows->sum('collected'), $billed);
 
         return [
             'billed' => $billed,
             'collected' => $collected,
-            'invoices' => (int) $rows->invoices,
-            'paid_invoices' => (int) $rows->paid_invoices,
+            'invoices' => (int) $rows->sum('invoices'),
+            'paid_invoices' => (int) $rows->sum('paid_invoices'),
             'percent' => $billed > 0 ? (int) round($collected / $billed * 100) : 0,
         ];
     }

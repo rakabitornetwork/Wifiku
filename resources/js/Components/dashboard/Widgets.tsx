@@ -5,14 +5,17 @@ import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, CheckCircle
 import { CollectionRing } from '@/Components/dashboard/CollectionRing';
 import { FinanceChart } from '@/Components/dashboard/FinanceChart';
 import { Card, CardHeader } from '@/Components/ui/Card';
+import { Select } from '@/Components/ui/Field';
 import { type RevenueBySource, revenueSources } from '@/lib/revenue';
 import { cn, formatBytes, formatElapsed, formatRupiah } from '@/lib/utils';
 
 export type UsageRow = { name: string; code: string | null; router: string | null; download: number; upload: number; total: number };
 
+type CollectionTotals = { billed: number; collected: number; invoices: number; paid_invoices: number; percent: number };
+
 export type Widgets = {
     finance?: { trend: (RevenueBySource & { month: string; revenue: number; expenses: number; net_profit: number })[]; current: RevenueBySource & { revenue: number; expenses: number; net_profit: number }; revenue_change: number | null };
-    collection?: { billed: number; collected: number; invoices: number; paid_invoices: number; percent: number };
+    collection?: CollectionTotals & { routers: (CollectionTotals & { id: number; name: string })[] };
     overdue?: { count: number; total: number; items: { invoice_number: string; customer: string; customer_code: string; outstanding: number; days_late: number; mitra: string | null }[] };
     upcoming?: { count: number; total: number; items: { invoice_number: string; customer: string; outstanding: number; due_in_days: number; mitra: string | null }[] };
     pppoe_offline?: { tracked: number; offline: number; routers: { name: string; offline: number; tracked: number }[]; items: { name: string; code: string; router: string | null; since: string | null }[] };
@@ -168,7 +171,32 @@ export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> 
     );
 }
 
-export function CollectionWidget({ data }: { data: NonNullable<Widgets['collection']> }) {
+const COLLECTION_ROUTER_KEY = 'dashboard-collection-router';
+
+function savedCollectionRouter(): string {
+    try {
+        return localStorage.getItem(COLLECTION_ROUTER_KEY) ?? '';
+    } catch {
+        return '';
+    }
+}
+
+export function CollectionWidget({ data: all }: { data: NonNullable<Widgets['collection']> }) {
+    const [routerId, setRouterId] = useState(savedCollectionRouter);
+    // Router tersimpan yang sudah dihapus kembali ke semua router.
+    const selectedRouter = all.routers.find((router) => String(router.id) === routerId);
+    const data = selectedRouter ?? all;
+
+    const chooseRouter = (value: string) => {
+        setRouterId(value);
+
+        try {
+            localStorage.setItem(COLLECTION_ROUTER_KEY, value);
+        } catch {
+            // localStorage tidak tersedia: pilihan hanya berlaku sampai halaman ditutup.
+        }
+    };
+
     const shownPercent = useCountUp(data.percent);
     const color = data.percent >= 80 ? '#10b981' : data.percent >= 50 ? '#f59e0b' : '#f43f5e';
     const text = data.invoices === 0 ? 'text-muted-foreground' : data.percent >= 80 ? 'text-emerald-600 dark:text-emerald-400' : data.percent >= 50 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400';
@@ -176,13 +204,25 @@ export function CollectionWidget({ data }: { data: NonNullable<Widgets['collecti
     return (
         <Card className="flex min-w-0 flex-col">
             <CardHeader tone="green" icon={<Wallet />} title="Penagihan bulan ini" description="Dilunasi bulan ini dibanding seluruh tagihan, termasuk tunggakan bulan sebelumnya." />
+            {all.routers.length > 1 && (
+                <div className="px-6 pt-4">
+                    <Select value={selectedRouter ? routerId : ''} onChange={(event) => chooseRouter(event.target.value)} aria-label="Router untuk penagihan bulan ini">
+                        <option value="">Semua router</option>
+                        {all.routers.map((router) => (
+                            <option key={router.id} value={router.id}>
+                                {router.name}
+                            </option>
+                        ))}
+                    </Select>
+                </div>
+            )}
             <div className="flex flex-1 flex-col items-center justify-center px-6 py-6">
                 <CollectionRing percent={data.percent} color={color}>
                     <span className={cn('num text-3xl font-semibold tracking-tight', text)}>{data.invoices === 0 ? '–' : `${shownPercent}%`}</span>
                     <span className="text-xs text-muted-foreground">tertagih</span>
                 </CollectionRing>
                 {data.invoices === 0 ? (
-                    <p className="mt-4 text-center text-sm text-muted-foreground">Tidak ada tagihan bulan ini.</p>
+                    <p className="mt-4 text-center text-sm text-muted-foreground">{selectedRouter ? `Tidak ada tagihan bulan ini di ${selectedRouter.name}.` : 'Tidak ada tagihan bulan ini.'}</p>
                 ) : (
                     <dl className="mt-5 grid w-full grid-cols-2 gap-3 text-center">
                         <div className="rounded-xl bg-muted p-3">
