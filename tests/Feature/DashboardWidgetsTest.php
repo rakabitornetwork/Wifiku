@@ -88,6 +88,24 @@ class DashboardWidgetsTest extends TestCase
             ->where('widgets.collection.percent', 50));
     }
 
+    public function test_monthly_counts_include_the_last_day_of_the_month_but_not_the_next(): void
+    {
+        $this->travelTo('2027-01-31 10:00:00');
+        $customer = Customer::factory()->create(['installed_on' => '2027-01-31']);
+        Customer::factory()->create(['installed_on' => '2027-02-01']);
+        Invoice::factory()->for($customer)->create(['period_start' => '2026-12-31', 'total' => 100000, 'issue_date' => '2027-01-31']);
+        Invoice::factory()->for($customer)->create(['period_start' => '2027-01-31', 'total' => 100000, 'issue_date' => '2027-02-01']);
+
+        $this->actingAs($this->owner())->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('widgets.collection.invoices', 1)
+            ->where('widgets.collection.billed', 100000)
+            ->where('widgets', function ($widgets): bool {
+                $this->assertStringContainsString('"label":"Pemasangan baru bulan ini","value":1', json_encode($widgets));
+
+                return true;
+            }));
+    }
+
     public function test_overdue_widget_lists_the_longest_overdue_first_and_skips_paid_or_not_yet_due(): void
     {
         $late = Invoice::factory()->create(['total' => 120000, 'amount_paid' => 20000, 'status' => InvoiceStatus::Partial, 'due_date' => now()->subDays(10), 'period_start' => now()->startOfMonth()->subMonths(3)]);
