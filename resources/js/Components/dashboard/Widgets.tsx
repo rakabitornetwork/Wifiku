@@ -6,7 +6,7 @@ import { CollectionRing } from '@/Components/dashboard/CollectionRing';
 import { FinanceChart } from '@/Components/dashboard/FinanceChart';
 import { Card, CardHeader } from '@/Components/ui/Card';
 import { type RevenueBySource, revenueSources } from '@/lib/revenue';
-import { cn, formatBytes, formatRupiah } from '@/lib/utils';
+import { cn, formatBytes, formatElapsed, formatRupiah } from '@/lib/utils';
 
 export type UsageRow = { name: string; code: string | null; router: string | null; download: number; upload: number; total: number };
 
@@ -371,23 +371,6 @@ export function UpcomingWidget({ data }: { data: NonNullable<Widgets['upcoming']
     );
 }
 
-/** 135 menit menjadi "2 jam 15 mnt"; 3000 menit menjadi "2 hari 2 jam". Hanya dua satuan terbesar agar singkat. */
-function humanDuration(minutes: number): string {
-    const days = Math.floor(minutes / 1440);
-    const hours = Math.floor((minutes % 1440) / 60);
-    const mins = minutes % 60;
-
-    if (days > 0) {
-        return hours > 0 ? `${days} hari ${hours} jam` : `${days} hari`;
-    }
-
-    if (hours > 0) {
-        return mins > 0 ? `${hours} jam ${mins} mnt` : `${hours} jam`;
-    }
-
-    return `${mins} mnt`;
-}
-
 function offlineFor(since: string | null): string {
     if (!since) {
         return 'Lama belum diketahui';
@@ -395,7 +378,7 @@ function offlineFor(since: string | null): string {
 
     const minutes = Math.max(1, Math.round((Date.now() - new Date(since).getTime()) / 60000));
 
-    return `Putus ${humanDuration(minutes)}`;
+    return `Putus ${formatElapsed(minutes)}`;
 }
 
 export function PppoeOfflineWidget({ data }: { data: NonNullable<Widgets['pppoe_offline']> }) {

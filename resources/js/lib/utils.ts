@@ -56,3 +56,20 @@ export function formatDuration(minutes: number): string {
 
     return `${minutes} menit`;
 }
+
+/** Lama kejadian dalam dua satuan terbesar: 60 menjadi "1 jam", 135 menjadi "2 jam 15 mnt", 1440 menjadi "1 hari". */
+export function formatElapsed(minutes: number, minuteUnit: 'mnt' | 'menit' = 'mnt'): string {
+    const days = Math.floor(minutes / 1440);
+    const hours = Math.floor((minutes % 1440) / 60);
+    const mins = minutes % 60;
+
+    if (days > 0) {
+        return hours > 0 ? `${days} hari ${hours} jam` : `${days} hari`;
+    }
+
+    if (hours > 0) {
+        return mins > 0 ? `${hours} jam ${mins} ${minuteUnit}` : `${hours} jam`;
+    }
+
+    return `${mins} ${minuteUnit}`;
+}

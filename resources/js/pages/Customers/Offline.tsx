@@ -8,7 +8,7 @@ import { Card, CardHeader, StatCard } from '@/Components/ui/Card';
 import { Select } from '@/Components/ui/Field';
 import { Pagination } from '@/Components/ui/Pagination';
 import { EmptyState, Table, TableWrap, Td, Th } from '@/Components/ui/Table';
-import { formatDuration, formatNumber } from '@/lib/utils';
+import { formatElapsed, formatNumber } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
 type OfflineCustomer = {
@@ -34,7 +34,7 @@ function offlineFor(since: string | null): string {
         return 'Belum diketahui';
     }
 
-    return formatDuration(Math.max(1, Math.round((Date.now() - new Date(since).getTime()) / 60000)));
+    return formatElapsed(Math.max(1, Math.round((Date.now() - new Date(since).getTime()) / 60000)), 'menit');
 }
 
 export default function CustomersOffline({ customers, filters, routers, summary }: Props) {
