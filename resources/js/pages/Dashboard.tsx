@@ -1,8 +1,10 @@
 import { AlertTriangle, Receipt, Router, Ticket, TicketCheck, UserCheck, Users, Wifi } from 'lucide-react';
+import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { RouterLastChecked } from '@/Components/RouterLastChecked';
 import { ActivityWidget, AttentionWidget, CollectionWidget, FinanceWidget, OverdueWidget, PppoeOfflineWidget, UsageRankingWidget, UpcomingWidget, VoucherTodayWidget, WeakSignalWidget, type Widgets } from '@/Components/dashboard/Widgets';
+import { NewYearBanner } from '@/Components/newyear/NewYearBanner';
 import { PageHeader } from '@/Components/PageHeader';
 import { Card, CardHeader, StatCard } from '@/Components/ui/Card';
 import { StatusBadge } from '@/Components/ui/Badge';
@@ -27,10 +29,12 @@ type Props = {
 };
 
 export default function Dashboard({ stats, widgets, routers }: Props) {
+    const { props } = usePage();
     const sort = useClientSort(routers, { name: (row) => row.name, host: (row) => row.host, status: (row) => row.status, last_checked: (row) => row.last_checked_at });
     return (
         <>
             <PageHeader title="Dashboard" description="Ringkasan operasional jaringan dan pelanggan." />
+            <NewYearBanner name={props.auth?.user.name ?? 'tim'} />
 
             {(widgets.finance || widgets.attention) && (
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

@@ -1,7 +1,9 @@
 import { Link } from '@inertiajs/react';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Headphones, MessageCircle, Signal, Star, Wifi, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Headphones, MessageCircle, Signal, Sparkles, Star, Wifi, X } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 
+import { HeroFireworks } from '@/Components/newyear/HeroFireworks';
+import { newYearSeason } from '@/Components/newyear/season';
 import { buttonClass } from '@/Components/ui/Button';
 import { Card, cardSurface } from '@/Components/ui/Card';
 import { Field, Input, Textarea } from '@/Components/ui/Field';
@@ -40,6 +42,7 @@ export function Section({ id, className, children }: { id: string; className?: s
 
 export function Hero({ content, company, image }: { content: Sections['hero']; company: Company; image: LandingImages['hero'] }) {
     const chat = waLink(company.whatsapp, `Halo ${company.name}, saya ingin konsultasi gratis pemasangan WiFi.`);
+    const [newYear] = useState(newYearSeason);
 
     return (
         <section className={cn('relative isolate overflow-hidden px-4 pt-14 pb-16 sm:pt-20 sm:pb-24', image && 'flex min-h-[34rem] items-center sm:min-h-[40rem]')}>
@@ -47,6 +50,7 @@ export function Hero({ content, company, image }: { content: Sections['hero']; c
                 <>
                     <img src={image.url} alt="" fetchPriority="high" className="hero-zoom pointer-events-none absolute inset-0 -z-20 size-full object-cover" />
                     <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-slate-950/90 via-slate-950/65 to-slate-950/25" />
+                    {newYear !== null && <HeroFireworks year={newYear} onPhoto />}
                     {image.is_ai && <span className="absolute right-4 bottom-4 rounded bg-black/45 px-1.5 py-0.5 text-[10px] text-white">Ilustrasi</span>}
                 </>
             ) : (
@@ -54,6 +58,11 @@ export function Hero({ content, company, image }: { content: Sections['hero']; c
             )}
             <div className={cn('mx-auto grid w-full max-w-6xl items-center gap-12', !image && 'lg:grid-cols-[1.1fr_0.9fr]')}>
                 <div className={cn(image && 'max-w-2xl text-white')}>
+                    {newYear !== null && (
+                        <p style={{ '--d': 0 } as React.CSSProperties} className="hero-in mb-3 flex w-fit items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 via-rose-500 to-violet-600 px-3.5 py-1.5 text-sm font-semibold text-white shadow-lg shadow-rose-500/25">
+                            <Sparkles className="size-4" /> Selamat Tahun Baru {newYear}
+                        </p>
+                    )}
                     <span style={{ '--d': 0 } as React.CSSProperties} className={cn('hero-in inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium', image ? 'border-white/25 bg-white/10 text-white backdrop-blur' : 'bg-card text-muted-foreground')}>
                         <Wifi className="size-3.5 text-primary" /> {content.badge}
                     </span>
@@ -80,6 +89,7 @@ export function Hero({ content, company, image }: { content: Sections['hero']; c
 
                 {!image && (
                 <div style={{ '--d': 2 } as React.CSSProperties} className="hero-in pointer-events-none relative mx-auto aspect-square w-full max-w-md lg:max-w-lg" aria-hidden="true">
+                    {newYear !== null && <HeroFireworks year={newYear} />}
                     <HeroVillage />
                     <div style={{ '--d': 0 } as React.CSSProperties} className="hero-float absolute top-6 -left-3 rounded-xl border bg-card px-3 py-2 text-xs font-medium shadow-lg sm:-left-6">
                         <span className="hero-pulse mr-1.5 inline-block size-2 rounded-full bg-emerald-500" /> Sinyal merata
