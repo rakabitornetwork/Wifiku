@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\InvoiceStatus;
 use App\Models\Concerns\Audited;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\InvoiceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -75,6 +76,32 @@ class Invoice extends Model
     public function scopeExtendingPast(Builder $query, CarbonInterface $date): void
     {
         $query->where('status', '!=', InvoiceStatus::Cancelled)->where('period_end', '>', $date);
+    }
+
+    /**
+     * Invoice lunas masuk bulan pelunasannya. Yang belum lunas tampil sejak bulan terbitnya dan terus terbawa ke bulan
+     * berikutnya sampai dilunasi, agar seluruh tagihan yang belum tertagih terlihat. Yang batal hanya di bulan terbitnya.
+     * Dipakai halaman Tagihan & Invoice dan widget Penagihan bulan ini di Dashboard.
+     *
+     * @param  Builder<Invoice>  $query
+     */
+    public function scopeInMonth(Builder $query, CarbonImmutable $month): void
+    {
+        $start = $month->startOfMonth()->toDateString();
+        $end = $month->startOfMonth()->addMonth()->toDateString();
+
+        $query->where(fn ($query) => $query
+            ->where(fn ($query) => $query
+                ->where('status', InvoiceStatus::Paid)
+                ->where('paid_at', '>=', $start)
+                ->where('paid_at', '<', $end))
+            ->orWhere(fn ($query) => $query
+                ->whereIn('status', [InvoiceStatus::Unpaid, InvoiceStatus::Partial])
+                ->where('issue_date', '<', $end))
+            ->orWhere(fn ($query) => $query
+                ->where(fn ($query) => $query->where('status', '!=', InvoiceStatus::Paid)->orWhereNull('paid_at'))
+                ->where('issue_date', '>=', $start)
+                ->where('issue_date', '<', $end)));
     }
 
     /**

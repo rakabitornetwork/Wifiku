@@ -106,7 +106,8 @@ class DashboardWidgets
     }
 
     /**
-     * Seberapa banyak tagihan yang terbit bulan ini sudah tertagih.
+     * Seberapa banyak tagihan bulan ini sudah tertagih: yang dilunasi bulan ini ditambah semua yang belum lunas,
+     * termasuk tunggakan bulan sebelumnya (aturan bulan sama dengan halaman Tagihan & Invoice).
      *
      * @return array{billed: int, collected: int, invoices: int, paid_invoices: int, percent: int}
      */
@@ -116,8 +117,7 @@ class DashboardWidgets
             ->whereNotNull('customer_id')
             ->whereDoesntHave('customer', fn ($query) => $query->whereNotNull('mitra_id'))
             ->where('status', '!=', InvoiceStatus::Cancelled)
-            ->where('issue_date', '>=', $now->startOfMonth()->toDateString())
-            ->where('issue_date', '<', $now->startOfMonth()->addMonth()->toDateString())
+            ->inMonth($now)
             ->selectRaw('count(*) as invoices, coalesce(sum(total), 0) as billed, coalesce(sum(amount_paid), 0) as collected')
             ->selectRaw('coalesce(sum(case when status = ? then 1 else 0 end), 0) as paid_invoices', [InvoiceStatus::Paid->value])
             ->first();

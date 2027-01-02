@@ -106,6 +106,30 @@ class DashboardWidgetsTest extends TestCase
             }));
     }
 
+    public function test_collection_widget_matches_the_invoice_page_for_invoices_issued_last_month(): void
+    {
+        $this->travelTo('2027-01-15 10:00:00');
+        $customer = Customer::factory()->create();
+        $create = fn (string $period, InvoiceStatus $status, ?string $paidAt): Invoice => Invoice::factory()->for($customer)->create([
+            'period_start' => $period, 'issue_date' => '2026-12-29', 'status' => $status, 'paid_at' => $paidAt, 'total' => 100000, 'amount_paid' => $status === InvoiceStatus::Paid ? 100000 : 0,
+        ]);
+        $create('2026-11-28', InvoiceStatus::Paid, '2027-01-02 09:00:00');
+        $create('2026-10-28', InvoiceStatus::Paid, '2026-12-30 09:00:00');
+        $create('2026-09-28', InvoiceStatus::Unpaid, null);
+        $this->actingAs($this->owner());
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('widgets.collection.invoices', 2)
+            ->where('widgets.collection.paid_invoices', 1)
+            ->where('widgets.collection.billed', 200000)
+            ->where('widgets.collection.collected', 100000)
+            ->where('widgets.collection.percent', 50));
+
+        $this->get('/invoices')->assertInertia(fn (Assert $page) => $page
+            ->where('summary.total_amount', 200000)
+            ->where('summary.paid_amount', 100000));
+    }
+
     public function test_overdue_widget_lists_the_longest_overdue_first_and_skips_paid_or_not_yet_due(): void
     {
         $late = Invoice::factory()->create(['total' => 120000, 'amount_paid' => 20000, 'status' => InvoiceStatus::Partial, 'due_date' => now()->subDays(10), 'period_start' => now()->startOfMonth()->subMonths(3)]);

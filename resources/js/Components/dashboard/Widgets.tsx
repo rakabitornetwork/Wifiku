@@ -175,14 +175,14 @@ export function CollectionWidget({ data }: { data: NonNullable<Widgets['collecti
 
     return (
         <Card className="flex min-w-0 flex-col">
-            <CardHeader tone="green" icon={<Wallet />} title="Penagihan bulan ini" description="Tagihan yang terbit bulan ini dan sudah tertagih." />
+            <CardHeader tone="green" icon={<Wallet />} title="Penagihan bulan ini" description="Dilunasi bulan ini dibanding seluruh tagihan, termasuk tunggakan bulan sebelumnya." />
             <div className="flex flex-1 flex-col items-center justify-center px-6 py-6">
                 <CollectionRing percent={data.percent} color={color}>
                     <span className={cn('num text-3xl font-semibold tracking-tight', text)}>{data.invoices === 0 ? '–' : `${shownPercent}%`}</span>
                     <span className="text-xs text-muted-foreground">tertagih</span>
                 </CollectionRing>
                 {data.invoices === 0 ? (
-                    <p className="mt-4 text-center text-sm text-muted-foreground">Belum ada tagihan terbit bulan ini.</p>
+                    <p className="mt-4 text-center text-sm text-muted-foreground">Tidak ada tagihan bulan ini.</p>
                 ) : (
                     <dl className="mt-5 grid w-full grid-cols-2 gap-3 text-center">
                         <div className="rounded-xl bg-muted p-3">
