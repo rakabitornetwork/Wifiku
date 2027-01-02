@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, CheckCircle2, ChevronRight, Activity, BarChart3, BellRing, Megaphone, MessageSquareWarning, SignalLow, TrendingUp, Wallet, PhoneOff, Radio, Ticket, UserPlus, WifiOff, type LucideIcon } from 'lucide-react';
 
+import { CollectionCoins } from '@/Components/dashboard/CollectionCoins';
 import { CollectionRing } from '@/Components/dashboard/CollectionRing';
 import { FinanceChart } from '@/Components/dashboard/FinanceChart';
 import { Card, CardHeader } from '@/Components/ui/Card';
@@ -171,6 +172,22 @@ export function FinanceWidget({ data }: { data: NonNullable<Widgets['finance']> 
     );
 }
 
+function CoinLabel({ label, value, dot }: { label: string; value: number; dot: string }) {
+    const shown = useCountUp(value, 1500);
+
+    return (
+        <div className="min-w-0 px-1">
+            <dt className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                <span className={cn('size-2 rounded-full', dot)} />
+                {label}
+            </dt>
+            <dd className="num mt-0.5 text-xs font-semibold whitespace-nowrap @min-[270px]:text-sm" title={formatRupiah(value)}>
+                {compactRupiah(shown)}
+            </dd>
+        </div>
+    );
+}
+
 const COLLECTION_ROUTER_KEY = 'dashboard-collection-router';
 
 function savedCollectionRouter(): string {
@@ -224,19 +241,19 @@ export function CollectionWidget({ data: all }: { data: NonNullable<Widgets['col
                 {data.invoices === 0 ? (
                     <p className="mt-4 text-center text-sm text-muted-foreground">{selectedRouter ? `Tidak ada tagihan bulan ini di ${selectedRouter.name}.` : 'Tidak ada tagihan bulan ini.'}</p>
                 ) : (
-                    <dl className="mt-5 grid w-full grid-cols-2 gap-3 text-center">
-                        <div className="rounded-xl bg-muted p-3">
-                            <dt className="text-xs text-muted-foreground">Tertagih</dt>
-                            <dd className="num mt-0.5 text-sm font-semibold">{compactRupiah(data.collected)}</dd>
+                    <>
+                        <div className="mt-5 w-full">
+                            <CollectionCoins collected={data.collected} remaining={data.billed - data.collected} total={data.billed} />
                         </div>
-                        <div className="rounded-xl bg-muted p-3">
-                            <dt className="text-xs text-muted-foreground">Total tagihan</dt>
-                            <dd className="num mt-0.5 text-sm font-semibold">{compactRupiah(data.billed)}</dd>
-                        </div>
-                        <p className="col-span-2 text-xs text-muted-foreground">
+                        <dl className="@container grid w-full grid-cols-3 text-center">
+                            <CoinLabel label="Tertagih" value={data.collected} dot="bg-emerald-500" />
+                            <CoinLabel label="Belum" value={data.billed - data.collected} dot="bg-amber-500" />
+                            <CoinLabel label="Total" value={data.billed} dot="bg-blue-500" />
+                        </dl>
+                        <p className="num mt-3 text-center text-xs text-muted-foreground">
                             {data.paid_invoices} dari {data.invoices} invoice sudah lunas
                         </p>
-                    </dl>
+                    </>
                 )}
             </div>
         </Card>
