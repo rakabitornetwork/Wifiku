@@ -7,6 +7,7 @@ use App\Jobs\Billing\GenerateMonthlyInvoicesJob;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Services\Settings\SettingService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -28,6 +29,56 @@ class InvoiceControllerTest extends TestCase
         $this->actingAs($this->admin())->get('/invoices?status=unpaid&search=Budi')->assertInertia(
             fn (Assert $page) => $page->component('Invoices/Index')->has('invoices.data', 1)->where('invoices.data.0.customer.name', 'Budi Santoso'),
         );
+    }
+
+    public function test_month_filter_follows_the_issue_date_and_reports_earlier_arrears_separately(): void
+    {
+        $this->travelTo('2027-01-31 10:00:00');
+        $customer = Customer::factory()->create();
+        $create = fn (string $issued, InvoiceStatus $status, int $paid): Invoice => Invoice::factory()->for($customer)->create([
+            'period_start' => CarbonImmutable::parse($issued)->subMonthNoOverflow(), 'issue_date' => $issued, 'status' => $status, 'total' => 100000, 'amount_paid' => $paid,
+        ]);
+        $create('2026-11-10', InvoiceStatus::Paid, 100000);
+        $december = $create('2026-12-31', InvoiceStatus::Partial, 30000);
+        $first = $create('2027-01-01', InvoiceStatus::Paid, 100000);
+        $last = $create('2027-01-31', InvoiceStatus::Unpaid, 0);
+        $this->actingAs($this->admin());
+
+        foreach (['/invoices', '/invoices?month=2027-01', '/invoices?month=ngawur'] as $url) {
+            $this->get($url)->assertInertia(fn (Assert $page) => $page
+                ->has('invoices.data', 2)
+                ->where('invoices.data.0.id', $last->id)
+                ->where('invoices.data.1.id', $first->id)
+                ->where('filters.month', '2027-01')
+                ->where('current_month', '2027-01')
+                ->where('summary.total_amount', 200000)
+                ->where('summary.unpaid_remaining', 100000)
+                ->where('summary.paid_amount', 100000)
+                ->where('summary.earlier_unpaid_count', 1)
+                ->where('summary.earlier_unpaid_remaining', 70000));
+        }
+
+        $this->get('/invoices?month=2026-12')->assertInertia(fn (Assert $page) => $page
+            ->has('invoices.data', 1)->where('invoices.data.0.id', $december->id)->where('summary.earlier_unpaid_count', 0));
+
+        $this->get('/invoices?month=all')->assertInertia(fn (Assert $page) => $page
+            ->has('invoices.data', 4)
+            ->where('filters.month', 'all')
+            ->where('summary.total_amount', 400000)
+            ->where('summary.unpaid_remaining', 170000)
+            ->where('summary.earlier_unpaid_count', 0));
+    }
+
+    public function test_select_all_only_picks_payable_invoices_of_the_selected_month(): void
+    {
+        $this->travelTo('2027-01-15 10:00:00');
+        $customer = Customer::factory()->create();
+        $old = Invoice::factory()->for($customer)->create(['period_start' => '2026-12-01', 'status' => InvoiceStatus::Unpaid]);
+        $current = Invoice::factory()->for($customer)->create(['period_start' => '2027-01-01', 'status' => InvoiceStatus::Unpaid]);
+        $this->actingAs($this->admin());
+
+        $this->getJson('/invoices/payable-ids')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('items.0.id', $current->id);
+        $this->getJson('/invoices/payable-ids?month=all')->assertOk()->assertJsonPath('total', 2)->assertJsonPath('items.0.id', $old->id);
     }
 
     public function test_prints_invoice_with_items_and_payment_history(): void

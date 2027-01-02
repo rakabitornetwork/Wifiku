@@ -228,7 +228,7 @@ export function OverdueWidget({ data }: { data: NonNullable<Widgets['overdue']> 
                             </li>
                         ))}
                     </ul>
-                    <ViewAll href="/invoices?status=unpaid">Lihat semua tagihan</ViewAll>
+                    <ViewAll href="/invoices?status=unpaid&month=all">Lihat semua tagihan</ViewAll>
                 </>
             )}
         </Card>
@@ -364,7 +364,7 @@ export function UpcomingWidget({ data }: { data: NonNullable<Widgets['upcoming']
                             </li>
                         ))}
                     </ul>
-                    <ViewAll href="/invoices?status=unpaid">Lihat semua tagihan</ViewAll>
+                    <ViewAll href="/invoices?status=unpaid&month=all">Lihat semua tagihan</ViewAll>
                 </>
             )}
         </Card>

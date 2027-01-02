@@ -39,7 +39,7 @@ type InvoiceRow = {
     has_cash_payments: boolean;
 };
 
-type Filters = { search: string; status: string; router: string };
+type Filters = { search: string; status: string; router: string; month: string };
 
 type SelectedInvoice = { id: number; invoice_number: string; name: string; remaining: number };
 
@@ -104,6 +104,7 @@ export default function InvoicesIndex({
     summary,
     routers,
     filters,
+    current_month,
 }: {
     invoices: Paginated<InvoiceRow>;
     summary: {
@@ -113,9 +114,12 @@ export default function InvoicesIndex({
         unpaid_remaining: number;
         paid_count: number;
         paid_amount: number;
+        earlier_unpaid_count: number;
+        earlier_unpaid_remaining: number;
     };
     routers: { id: number; name: string }[];
     filters: Filters;
+    current_month: string;
 }) {
     const sort = useServerSort();
     const { props } = usePage();
@@ -244,6 +248,7 @@ export default function InvoicesIndex({
                 status: next.status || undefined,
                 router: next.router || undefined,
                 search: next.search || undefined,
+                month: next.month === current_month ? undefined : next.month,
             },
             { preserveState: true, replace: true },
         );
@@ -330,7 +335,7 @@ export default function InvoicesIndex({
         <>
             <PageHeader
                 title="Tagihan & Invoice"
-                description="Invoice terbit otomatis setiap hari pukul 00:10 sesuai tanggal tagihan pelanggan, termasuk prorata bulan pertama."
+                description="Invoice terbit otomatis setiap hari pukul 08:00 sesuai tanggal tagihan pelanggan, termasuk prorata bulan pertama."
                 actions={
                     <>
                         {invoices.data.length > 0 && (
@@ -364,7 +369,7 @@ export default function InvoicesIndex({
 
             <div className="mb-4 grid gap-4 sm:grid-cols-3">
                 <StatCard tone="blue" label="Total tagihan" value={formatRupiah(summary.total_amount)} hint={`${summary.total_count.toLocaleString("id-ID")} invoice`} icon={<FileText className="size-4" />} />
-                <StatCard tone="amber" label="Belum dibayar" value={formatRupiah(summary.unpaid_remaining)} hint={`${summary.unpaid_count.toLocaleString("id-ID")} invoice`} icon={<Hourglass className="size-4" />} />
+                <StatCard tone="amber" label="Belum dibayar" value={formatRupiah(summary.unpaid_remaining)} hint={`${summary.unpaid_count.toLocaleString("id-ID")} invoice${summary.earlier_unpaid_count > 0 ? ` · + ${formatRupiah(summary.earlier_unpaid_remaining)} tunggakan bulan sebelumnya (${summary.earlier_unpaid_count.toLocaleString("id-ID")} invoice)` : ""}`} icon={<Hourglass className="size-4" />} />
                 <StatCard tone="green" label="Sudah dibayar" value={formatRupiah(summary.paid_amount)} hint={`${summary.paid_count.toLocaleString("id-ID")} invoice lunas`} icon={<CircleCheck className="size-4" />} />
             </div>
 
@@ -373,8 +378,21 @@ export default function InvoicesIndex({
                     <SearchInput
                         value={filters.search}
                         placeholder="Cari no. invoice, nama pelanggan/mitra, atau kode..."
-                        extra={{ status: filters.status || undefined, router: filters.router || undefined }}
+                        extra={{ status: filters.status || undefined, router: filters.router || undefined, month: filters.month === current_month ? undefined : filters.month }}
                     />
+                    <div className="flex gap-2">
+                        <Input
+                            type="month"
+                            className="sm:w-44"
+                            value={filters.month === "all" ? "" : filters.month}
+                            onChange={(event) => event.target.value && applyFilter({ month: event.target.value })}
+                            aria-label="Filter bulan terbit"
+                            title="Bulan terbit invoice"
+                        />
+                        <Button variant="outline" className="shrink-0" onClick={() => applyFilter({ month: filters.month === "all" ? current_month : "all" })}>
+                            {filters.month === "all" ? "Bulan ini" : "Semua bulan"}
+                        </Button>
+                    </div>
                     <Select
                         className="sm:w-52"
                         value={filters.router}
@@ -445,8 +463,8 @@ export default function InvoicesIndex({
                 )}
                 {invoices.data.length === 0 ? (
                     <EmptyState
-                        title="Belum ada invoice"
-                        description="Invoice muncul setelah generator harian berjalan untuk pelanggan aktif."
+                        title={filters.month === "all" ? "Belum ada invoice" : "Tidak ada invoice pada bulan yang dipilih"}
+                        description={filters.month === "all" ? "Invoice muncul setelah generator harian berjalan untuk pelanggan aktif." : "Pilih bulan lain atau klik Semua bulan untuk mencari invoice lama."}
                     />
                 ) : (
                     <div className="@container">

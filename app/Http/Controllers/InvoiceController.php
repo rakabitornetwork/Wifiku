@@ -12,6 +12,7 @@ use App\Models\Invoice;
 use App\Models\Router;
 use App\Services\Settings\SettingService;
 use App\Support\Toast;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Expression;
@@ -25,6 +26,9 @@ use Inertia\Response;
 
 class InvoiceController extends Controller
 {
+    /** Nilai filter bulan untuk menampilkan invoice dari semua bulan. */
+    private const ALL_MONTHS = 'all';
+
     public function index(Request $request): Response
     {
         $invoices = $this->filteredQuery($request)
@@ -44,15 +48,18 @@ class InvoiceController extends Controller
                 'search' => trim((string) $request->query('search')),
                 'status' => InvoiceStatus::tryFrom((string) $request->query('status'))?->value ?? '',
                 'router' => $request->query('router') ? (string) (int) $request->query('router') : '',
+                'month' => $this->selectedMonth($request)?->format('Y-m') ?? self::ALL_MONTHS,
             ],
+            'current_month' => now()->format('Y-m'),
         ]);
     }
 
     /**
-     * Ringkasan kartu atas daftar: jumlah dan nilai tagihan per status pada pencarian/router aktif (filter status sengaja diabaikan
+     * Ringkasan kartu atas daftar: jumlah dan nilai tagihan per status pada bulan/pencarian/router aktif (filter status sengaja diabaikan
      * agar kartu tetap menampilkan seluruh sebaran). Tagihan batal tidak dihitung.
+     * Tunggakan bulan sebelumnya dihitung terpisah agar tidak terlewat saat satu bulan dipilih.
      *
-     * @return array{total_count: int, total_amount: int, unpaid_count: int, unpaid_remaining: int, paid_count: int, paid_amount: int}
+     * @return array{total_count: int, total_amount: int, unpaid_count: int, unpaid_remaining: int, paid_count: int, paid_amount: int, earlier_unpaid_count: int, earlier_unpaid_remaining: int}
      */
     private function summary(Request $request): array
     {
@@ -66,6 +73,14 @@ class InvoiceController extends Controller
             ->selectRaw('coalesce(sum(amount_paid), 0) as paid_amount')
             ->first();
 
+        $month = $this->selectedMonth($request);
+        $earlier = $month === null ? null : $this->filteredQuery($request, false, false)
+            ->whereIn('status', [InvoiceStatus::Unpaid, InvoiceStatus::Partial])
+            ->where('issue_date', '<', $month->toDateString())
+            ->toBase()
+            ->selectRaw('count(*) as unpaid_count, coalesce(sum(total - amount_paid), 0) as unpaid_remaining')
+            ->first();
+
         return [
             'total_count' => (int) $row->total_count,
             'total_amount' => (int) $row->total_amount,
@@ -73,6 +88,8 @@ class InvoiceController extends Controller
             'unpaid_remaining' => (int) $row->unpaid_remaining,
             'paid_count' => (int) $row->paid_count,
             'paid_amount' => (int) $row->paid_amount,
+            'earlier_unpaid_count' => (int) $earlier?->unpaid_count,
+            'earlier_unpaid_remaining' => (int) $earlier?->unpaid_remaining,
         ];
     }
 
@@ -101,17 +118,37 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Query dasar daftar invoice dengan filter pencarian, status, dan router (router milik pelanggan; invoice VPN/mitra tidak punya router).
+     * Awal bulan terbit yang dipilih: bulan berjalan bila tidak diisi atau tidak valid, null untuk semua bulan.
+     */
+    private function selectedMonth(Request $request): ?CarbonImmutable
+    {
+        $month = $request->query('month');
+
+        if ($month === self::ALL_MONTHS) {
+            return null;
+        }
+
+        return is_string($month) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) === 1
+            ? CarbonImmutable::parse("{$month}-01")
+            : CarbonImmutable::now()->startOfMonth();
+    }
+
+    /**
+     * Query dasar daftar invoice dengan filter bulan terbit, pencarian, status, dan router (router milik pelanggan; invoice VPN/mitra tidak punya router).
      *
      * @return Builder<Invoice>
      */
-    private function filteredQuery(Request $request, bool $withStatus = true): Builder
+    private function filteredQuery(Request $request, bool $withStatus = true, bool $withMonth = true): Builder
     {
         $search = trim((string) $request->query('search'));
         $status = InvoiceStatus::tryFrom((string) $request->query('status'));
         $routerId = (int) $request->query('router');
+        $month = $withMonth ? $this->selectedMonth($request) : null;
 
         return Invoice::query()
+            ->when($month, fn ($query) => $query
+                ->where('issue_date', '>=', $month->toDateString())
+                ->where('issue_date', '<', $month->addMonth()->toDateString()))
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('invoice_number', 'like', "%{$search}%")
                     ->orWhereHas('customer', fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('customer_code', 'like', "%{$search}%"))
@@ -205,7 +242,7 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Jalankan generator invoice harian sekarang (biasanya otomatis pukul 00:10).
+     * Jalankan generator invoice harian sekarang (biasanya otomatis pukul 08:00).
      */
     public function generate(): RedirectResponse
     {
